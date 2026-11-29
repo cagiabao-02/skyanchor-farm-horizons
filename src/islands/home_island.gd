@@ -1,26 +1,27 @@
 class_name HomeIsland
 extends Node2D
-## P0 Home Island scene: floating sky island TileMapLayer, perimeter collision,
-## cozy farm clearing, cottage, balloon dock pier, and contextual interactables.
+## Home Island scene: floating sky island TileMapLayer, perimeter collision,
+## farmable meadow (FarmLayerController), cottage (sleep), balloon dock pier, and signpost.
 
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String)
+signal sleep_requested()
 
 const ISLAND_WIDTH: int = 20
 const ISLAND_HEIGHT: int = 12
+const FARMABLE_AREA: Rect2i = Rect2i(6, 5, 8, 6)
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
-const DIRT_TEXTURE: Texture2D = preload("res://assets/tilesets/tilled_dirt.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const HOUSE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 
-const TOOL_FEEDBACK: Dictionary = {
-	&"tool_hoe": { "label": "Cuốc đất", "color": Color(0.76, 0.56, 0.36) },
-	&"tool_watering_can": { "label": "Tưới nước", "color": Color(0.45, 0.78, 0.96) },
-	&"tool_axe": { "label": "Chặt bằng rìu", "color": Color(0.86, 0.68, 0.42) },
-	&"tool_pickaxe": { "label": "Đào bằng cuốc chim", "color": Color(0.78, 0.84, 0.90) },
+const TOOL_COLORS: Dictionary = {
+	&"tool_hoe": Color(0.76, 0.56, 0.36),
+	&"tool_watering_can": Color(0.45, 0.78, 0.96),
+	&"tool_axe": Color(0.86, 0.68, 0.42),
+	&"tool_pickaxe": Color(0.78, 0.84, 0.90),
 }
 
 @onready var _ground_layer: TileMapLayer = $GroundLayer
@@ -31,24 +32,31 @@ const TOOL_FEEDBACK: Dictionary = {
 @onready var _arrival_point: Marker2D = $ArrivalPoint
 @onready var _clouds_layer: Node2D = $SkyBackdrop/Clouds
 
-var _cloud_time: float = 0.0
+var _farm_controller: FarmLayerController = null
 
 
 func _ready() -> void:
 	_build_sky_clouds()
 	_build_island_tiles()
 	_build_perimeter_walls()
+	_build_farm_controller()
 	_build_props_and_interactables()
 
 	_player.global_position = _arrival_point.global_position
 	_player.tool_action_triggered.connect(_on_player_tool_action)
 
 	_tile_targeter.set_player(_player)
+	_tile_targeter.set_farm_controller(_farm_controller)
 	_tile_targeter.hovered_prompt_changed.connect(func(text: String) -> void: prompt_changed.emit(text))
+	_tile_targeter.seed_plant_requested.connect(_on_seed_plant_requested)
+	_tile_targeter.crop_harvest_requested.connect(_on_crop_harvest_requested)
+
+
+func move_player_to_arrival() -> void:
+	_player.global_position = _arrival_point.global_position
 
 
 func _process(delta: float) -> void:
-	_cloud_time += delta
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
 		if cloud != null:
@@ -88,7 +96,6 @@ func _build_sky_clouds() -> void:
 
 
 func _build_island_tiles() -> void:
-	# Ground TileSet from Sprout Lands hills.png (16x16 floating island edges & cliff wall)
 	var ground_ts: TileSet = TileSet.new()
 	ground_ts.tile_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
 	var hills_src: TileSetAtlasSource = TileSetAtlasSource.new()
@@ -98,7 +105,6 @@ func _build_island_tiles() -> void:
 		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
 		Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1),
 		Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2),
-		Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3),
 		Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(5, 5),
 	]
 	for coord in hills_coords:
@@ -106,7 +112,6 @@ func _build_island_tiles() -> void:
 	ground_ts.add_source(hills_src, 0)
 	_ground_layer.tile_set = ground_ts
 
-	# Paint 20x12 walkable grass top + 1 cliff wall row underneath
 	for y in range(ISLAND_HEIGHT):
 		for x in range(ISLAND_WIDTH):
 			var atlas: Vector2i = Vector2i(1, 1)
@@ -126,7 +131,7 @@ func _build_island_tiles() -> void:
 				atlas = Vector2i(0, 1)
 			elif x == ISLAND_WIDTH - 1:
 				atlas = Vector2i(2, 1)
-			else:
+			elif not FARMABLE_AREA.has_point(Vector2i(x, y)):
 				var h: int = (x * 31 + y * 17) % 19
 				if h == 0:
 					atlas = Vector2i(0, 5)
@@ -136,24 +141,16 @@ func _build_island_tiles() -> void:
 					atlas = Vector2i(5, 5)
 			_ground_layer.set_cell(Vector2i(x, y), 0, atlas)
 
-	# Farm clearing preview patch (ready for P1 farming plots)
-	var dirt_ts: TileSet = TileSet.new()
-	dirt_ts.tile_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
-	var dirt_src: TileSetAtlasSource = TileSetAtlasSource.new()
-	dirt_src.texture = DIRT_TEXTURE
-	dirt_src.texture_region_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
-	for dy in range(3):
-		for dx in range(3):
-			dirt_src.create_tile(Vector2i(dx, dy))
-	dirt_ts.add_source(dirt_src, 0)
-	_soil_layer.tile_set = dirt_ts
 
-	# 6x4 farm plot clearing at (7..12, 6..9)
-	for fy in range(6, 10):
-		for fx in range(7, 13):
-			var ax: int = 0 if fx == 7 else (2 if fx == 12 else 1)
-			var ay: int = 0 if fy == 6 else (2 if fy == 9 else 1)
-			_soil_layer.set_cell(Vector2i(fx, fy), 0, Vector2i(ax, ay))
+func _build_farm_controller() -> void:
+	_farm_controller = FarmLayerController.new()
+	_farm_controller.name = "FarmLayerController"
+	add_child(_farm_controller)
+	_farm_controller.setup(_soil_layer, _entities, FARMABLE_AREA)
+
+	# Pre-till a starter 4-plot row so the player immediately spots the farm clearing
+	for fx in range(8, 12):
+		_farm_controller.try_till(Vector2i(fx, 7))
 
 
 func _build_perimeter_walls() -> void:
@@ -165,14 +162,11 @@ func _build_perimeter_walls() -> void:
 	var h: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE)
 	var thickness: float = 16.0
 
-	# Top, Bottom, Left, Right borders (keeping player safely on walkable grass top)
 	_add_wall_rect(walls, Vector2(w * 0.5, -thickness * 0.5 + 4.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 12.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, h * 0.5), Vector2(thickness, h + 32.0))
-	# East side leaves a walkway onto the Balloon Dock pier (around y = 96)
 	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 42.0), Vector2(thickness, 84.0))
 	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 150.0), Vector2(thickness, 84.0))
-	# Pier end-cap and side railings aligned with 16px-tall pier
 	_add_wall_rect(walls, Vector2(w + 48.0, 96.0), Vector2(thickness, 36.0))
 	_add_wall_rect(walls, Vector2(w + 22.0, 82.0), Vector2(48.0, 10.0))
 	_add_wall_rect(walls, Vector2(w + 22.0, 110.0), Vector2(48.0, 10.0))
@@ -188,19 +182,19 @@ func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
 
 
 func _build_props_and_interactables() -> void:
-	# 1. Cozy Wooden Cottage (top-left of island)
+	# 1. Cozy Wooden Cottage (Right-Click to sleep to next day!)
 	var house: InteractableProp = InteractableProp.new()
 	house.name = "Farmhouse"
 	house.prop_id = &"farmhouse"
-	house.prompt_text = "[Chuột phải] Nhà nông trại (Ngủ qua ngày - mở ở P1)"
-	house.feedback_message = "Ngôi nhà ấm cúng! Cơ chế ngủ qua ngày sẽ mở ở mốc P1."
+	house.prompt_text = "[Chuột phải] Ngủ qua ngày mới"
+	house.feedback_message = ""
 	house.footprint_size = Vector2i(4, 3)
 	house.position = GridConstants.cell_to_world_center(Vector2i(4, 3))
 
 	var house_sprite: Sprite2D = Sprite2D.new()
 	house_sprite.texture = HOUSE_TEXTURE
 	house_sprite.region_enabled = true
-	house_sprite.region_rect = Rect2(64, 128, 64, 64) # Sky-blue roof wooden cottage
+	house_sprite.region_rect = Rect2(64, 128, 64, 64)
 	house_sprite.offset = Vector2(0, -16)
 	house.add_child(house_sprite)
 
@@ -213,7 +207,7 @@ func _build_props_and_interactables() -> void:
 	house.interacted.connect(_on_prop_interacted)
 	_entities.add_child(house)
 
-	# 2. East Balloon Dock Pier (extends past east cliff)
+	# 2. East Balloon Dock Pier
 	var pier_sprite: Sprite2D = Sprite2D.new()
 	pier_sprite.name = "BalloonPier"
 	pier_sprite.texture = BRIDGE_TEXTURE
@@ -233,12 +227,12 @@ func _build_props_and_interactables() -> void:
 	dock.interacted.connect(_on_prop_interacted)
 	_entities.add_child(dock)
 
-	# 3. Welcome Signpost near the farm clearing
+	# 3. Welcome Signpost
 	var sign_prop: InteractableProp = InteractableProp.new()
 	sign_prop.name = "WelcomeSign"
 	sign_prop.prop_id = &"welcome_sign"
 	sign_prop.prompt_text = "[Chuột phải] Đọc biển chỉ dẫn"
-	sign_prop.feedback_message = "Skyanchor Farm: WASD đi 8 hướng • Chuột trái dùng công cụ • 1-4 hoặc cuộn chuột đổi đồ."
+	sign_prop.feedback_message = "Cuốc (1) -> Gieo hạt (5-8) -> Tưới (2) -> Ngủ ở nhà -> Chuột phải thu hoạch • Tab mở túi."
 	sign_prop.footprint_size = Vector2i(1, 1)
 	sign_prop.position = GridConstants.cell_to_world_center(Vector2i(14, 5))
 
@@ -255,7 +249,7 @@ func _build_props_and_interactables() -> void:
 	sign_prop.interacted.connect(_on_prop_interacted)
 	_entities.add_child(sign_prop)
 
-	# 4. Decorative Oak Trees around the edges (with Y-sort and trunk collision)
+	# 4. Decorative Oak Trees
 	var tree_cells: Array[Vector2i] = [
 		Vector2i(2, 8),
 		Vector2i(3, 10),
@@ -283,14 +277,50 @@ func _build_props_and_interactables() -> void:
 		_entities.add_child(tree)
 
 
-func _on_prop_interacted(_prop_id: StringName, message: String) -> void:
-	feedback_emitted.emit(message)
+func _spawn_fx(cell: Vector2i, color: Color) -> void:
+	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+	fx.accent_color = color
+	fx.global_position = GridConstants.cell_to_world_center(cell)
+	add_child(fx)
+
+
+func _on_prop_interacted(prop_id: StringName, message: String) -> void:
+	if prop_id == &"farmhouse":
+		sleep_requested.emit()
+		return
+	if not message.is_empty():
+		feedback_emitted.emit(message)
 
 
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
-	var info: Dictionary = TOOL_FEEDBACK.get(tool_id, { "label": str(tool_id), "color": Color.WHITE })
-	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
-	fx.accent_color = info["color"]
-	fx.global_position = GridConstants.cell_to_world_center(target_cell)
-	add_child(fx)
-	feedback_emitted.emit("%s tại ô (%d, %d)" % [info["label"], target_cell.x, target_cell.y])
+	var fx_color: Color = TOOL_COLORS.get(tool_id, Color.WHITE)
+	if tool_id == &"tool_hoe":
+		var res: Dictionary = _farm_controller.try_till(target_cell)
+		if res["ok"]:
+			_spawn_fx(target_cell, fx_color)
+		feedback_emitted.emit(res["message"])
+	elif tool_id == &"tool_watering_can":
+		var res: Dictionary = _farm_controller.try_water(target_cell)
+		if res["ok"]:
+			_spawn_fx(target_cell, fx_color)
+		feedback_emitted.emit(res["message"])
+	else:
+		_spawn_fx(target_cell, fx_color)
+		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
+		var tool_name: String = item_data.display_name if item_data != null else String(tool_id)
+		feedback_emitted.emit("%s tại ô (%d, %d)" % [tool_name, target_cell.x, target_cell.y])
+
+
+func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
+	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
+	if res["ok"]:
+		_spawn_fx(target_cell, Color(0.62, 0.90, 0.48))
+	feedback_emitted.emit(res["message"])
+
+
+func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
+	var res: Dictionary = _farm_controller.try_harvest(target_cell)
+	if res["ok"]:
+		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
+	if not String(res["message"]).is_empty():
+		feedback_emitted.emit(res["message"])

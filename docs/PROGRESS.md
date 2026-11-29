@@ -9,7 +9,7 @@
 | **Docs** | Bộ tài liệu nền tảng trước khi code | 🟢 Done | 8/8 | Hoàn tất sau phiên review GDD |
 | **Pre-P0** | Khởi tạo Git, thư mục, `project.godot`, test runner | 🟢 Done | 3/3 | Đã nạp Sprout Lands (16×16), cấu hình 480×270 & `git init` |
 | **P0** | Di chuyển & Tương tác lõi (Stardew-style) | 🟢 Done | 4/4 | Nhánh `feat/p0-home-island-movement` |
-| **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | ⚪ Not Started | 0/4 | |
+| **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | 🟢 Done | 4/4 | Nhánh `feat/p1-farming-day-night` |
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | ⚪ Not Started | 0/4 | |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
 | **P4** | Chế tạo, Kinh tế, Neo đảo & Save/Load | ⚪ Not Started | 0/4 | |
@@ -31,10 +31,10 @@
 - [x] **P0.4** Thanh Hotbar cơ bản (`1–9` & cuộn chuột)
 
 ### P1 — Nông trại, Vật phẩm & Nhịp Ngày Đêm
-- [ ] **P1.1** `TimeManager` (06:00–22:00, ngủ sang ngày, tint ánh sáng ngày/đêm)
-- [ ] **P1.2** `ItemData` / `CropData` (`.tres`) & `InventoryManager` lõi (20 ô, stack 99)
-- [ ] **P1.3** `FarmPlot` & `Crop` (xới → gieo → tưới → lớn qua ngày → thu hoạch)
-- [ ] **P1.4** HUD cơ bản & Unit tests (`test_time_manager.gd`, `test_inventory_manager.gd`)
+- [x] **P1.1** `TimeManager` (06:00–22:00, ngủ sang ngày, tint ánh sáng ngày/đêm)
+- [x] **P1.2** `ItemData` / `CropData` (`.tres`) & `InventoryManager` lõi (20 ô, stack 99)
+- [x] **P1.3** `FarmPlot` & `Crop` (xới → gieo → tưới → lớn qua ngày → thu hoạch)
+- [x] **P1.4** HUD cơ bản & Unit tests (`test_time_manager.gd`, `test_inventory_manager.gd`, `test_farming.gd`)
 
 ### P2 — Hệ thống Đảo & Bản đồ Thế giới
 - [ ] **P2.1** `IslandData` (`.tres` cho 4 đảo phụ MVP) & `IslandInstance`

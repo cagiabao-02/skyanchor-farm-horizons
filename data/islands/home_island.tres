@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"home_island"
+display_name = "Đảo Nhà Skyanchor"
+archetype = 0
+description = "Nông trại trung tâm ấm áp giữa tầng mây với ngôi nhà nhỏ, khu ruộng và bến khinh khí cầu."
+scene_paths = Array[String](["res://scenes/islands/home_island.tscn"])
+spawn_weight = 0
+required_balloon_tier = 1
+unlock_flag = &""
+can_anchor = false
+accessible_duration_days = 0
+preview_resources = Array[String](["Ruộng trồng", "Nhà nghỉ", "Bến khí cầu"])
+badge_color = Color(0.54, 0.82, 0.56, 1)

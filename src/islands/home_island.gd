@@ -6,6 +6,7 @@ extends Node2D
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String)
 signal sleep_requested()
+signal dock_map_requested()
 
 const ISLAND_WIDTH: int = 20
 const ISLAND_HEIGHT: int = 12
@@ -220,8 +221,8 @@ func _build_props_and_interactables() -> void:
 	var dock: InteractableProp = InteractableProp.new()
 	dock.name = "BalloonDock"
 	dock.prop_id = &"balloon_dock"
-	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu (Bản đồ đảo - mở ở P2/P3)"
-	dock.feedback_message = "Bến khinh khí cầu sẵn sàng! Bản đồ và chuyến bay sẽ mở ở P2/P3."
+	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu — Mở Bản đồ đảo"
+	dock.feedback_message = ""
 	dock.footprint_size = Vector2i(2, 2)
 	dock.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 28.0, 96.0)
 	dock.interacted.connect(_on_prop_interacted)
@@ -232,7 +233,7 @@ func _build_props_and_interactables() -> void:
 	sign_prop.name = "WelcomeSign"
 	sign_prop.prop_id = &"welcome_sign"
 	sign_prop.prompt_text = "[Chuột phải] Đọc biển chỉ dẫn"
-	sign_prop.feedback_message = "Cuốc (1) -> Gieo hạt (5-8) -> Tưới (2) -> Ngủ ở nhà -> Chuột phải thu hoạch • Tab mở túi."
+	sign_prop.feedback_message = "Cuốc(1) -> Gieo(5-8) -> Tưới(2) -> Ngủ ở nhà • Tab mở túi • M xem bản đồ đảo."
 	sign_prop.footprint_size = Vector2i(1, 1)
 	sign_prop.position = GridConstants.cell_to_world_center(Vector2i(14, 5))
 
@@ -287,6 +288,9 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
 		sleep_requested.emit()
+		return
+	if prop_id == &"balloon_dock":
+		dock_map_requested.emit()
 		return
 	if not message.is_empty():
 		feedback_emitted.emit(message)

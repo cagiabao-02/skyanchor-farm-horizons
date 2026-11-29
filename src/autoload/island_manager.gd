@@ -1,24 +1,357 @@
 extends Node
-## Manages island definitions, daily weighted random spawning, lifecycle, and anchoring.
+## Manages island templates, daily weighted random spawning (1/day, no reroll on reload),
+## lifecycle transitions, travel validation, player protection, and permanent anchoring.
 
-enum IslandState {
-	APPROACHING,
-	ACCESSIBLE,
-	DEPARTING,
-	DEPARTED,
-	ANCHORED,
-}
+const ISLANDS_DIR: String = "res://data/islands"
+const HOME_INSTANCE_ID: String = "home"
+const HOME_DATA_ID: StringName = &"home_island"
+const SPAWN_HOUR: int = 7
+const ACCESSIBLE_HOUR: int = 8
+const DEFAULT_DEPART_HOUR: int = 18
+const WARN_ONE_DAY_HOURS: int = 24
+const WARN_TWO_HOURS: int = 2
+const MAX_NOTIFICATION_LOG: int = 30
 
-signal island_spawned(instance: RefCounted)
-signal island_state_changed(instance_id: String, old_state: IslandState, new_state: IslandState)
+signal island_spawned(instance: IslandInstance)
+signal island_state_changed(instance_id: String, old_state: IslandInstance.IslandState, new_state: IslandInstance.IslandState)
 signal island_warning(instance_id: String, reason: String)
 signal island_anchored(instance_id: String)
+signal notification_logged(entry: Dictionary)
 
+var world_seed: int = 20261129
 var last_spawned_day: int = 0
-var active_instances: Dictionary = {}
+var balloon_tier: int = 1
+var unlock_flags: Array[StringName] = []
+var recent_spawn_ids: Array[StringName] = []
+var active_instances: Dictionary = {} # instance_id -> IslandInstance
+var departed_history: Array[String] = []
+var notification_log: Array[Dictionary] = []
+
+var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 
 
-func can_travel_to(instance_id: String) -> Dictionary:
-	if not active_instances.has(instance_id):
-		return { "allowed": false, "reason": "Island does not exist." }
+func _ready() -> void:
+	load_island_registry()
+	_ensure_home_instance()
+	if not TimeManager.hour_changed.is_connected(_on_hour_changed):
+		TimeManager.hour_changed.connect(_on_hour_changed)
+	if not TimeManager.day_started.is_connected(_on_day_started):
+		TimeManager.day_started.connect(_on_day_started)
+
+
+func load_island_registry() -> void:
+	_island_registry.clear()
+	var dir: DirAccess = DirAccess.open(ISLANDS_DIR)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var fn: String = dir.get_next()
+	while fn != "":
+		if not dir.current_is_dir() and fn.ends_with(".tres"):
+			var res: Resource = load(ISLANDS_DIR.path_join(fn))
+			if res is IslandData:
+				var data: IslandData = res as IslandData
+				if data.island_id != &"":
+					_island_registry[data.island_id] = data
+		fn = dir.get_next()
+	dir.list_dir_end()
+
+
+func register_island_data(data: IslandData) -> void:
+	if data != null and data.island_id != &"":
+		_island_registry[data.island_id] = data
+
+
+func get_island_data(data_id: StringName) -> IslandData:
+	return _island_registry.get(data_id, null) as IslandData
+
+
+func get_instance(instance_id: String) -> IslandInstance:
+	return active_instances.get(instance_id, null) as IslandInstance
+
+
+func get_all_active_instances() -> Array[IslandInstance]:
+	var list: Array[IslandInstance] = []
+	for inst in active_instances.values():
+		if inst is IslandInstance:
+			list.append(inst as IslandInstance)
+	list.sort_custom(func(a: IslandInstance, b: IslandInstance) -> bool:
+		if a.instance_id == HOME_INSTANCE_ID:
+			return true
+		if b.instance_id == HOME_INSTANCE_ID:
+			return false
+		if a.state == IslandInstance.IslandState.ANCHORED and b.state != IslandInstance.IslandState.ANCHORED:
+			return true
+		if b.state == IslandInstance.IslandState.ANCHORED and a.state != IslandInstance.IslandState.ANCHORED:
+			return false
+		return a.spawn_day > b.spawn_day
+	)
+	return list
+
+
+func reset_world(new_world_seed: int = 20261129) -> void:
+	world_seed = new_world_seed
+	last_spawned_day = 0
+	balloon_tier = 1
+	unlock_flags.clear()
+	recent_spawn_ids.clear()
+	active_instances.clear()
+	departed_history.clear()
+	notification_log.clear()
+	_ensure_home_instance()
+
+
+func _ensure_home_instance() -> void:
+	if active_instances.has(HOME_INSTANCE_ID):
+		return
+	var home: IslandInstance = IslandInstance.new()
+	home.instance_id = HOME_INSTANCE_ID
+	home.data_id = HOME_DATA_ID
+	home.seed = 1
+	home.spawn_day = 1
+	home.state = IslandInstance.IslandState.ANCHORED
+	active_instances[HOME_INSTANCE_ID] = home
+
+
+func _on_day_started(new_day: int) -> void:
+	update_lifecycles(new_day, TimeManager.START_HOUR)
+	try_spawn_daily_island(new_day)
+
+
+func _on_hour_changed(cur_day: int, cur_hour: int) -> void:
+	if cur_hour == SPAWN_HOUR:
+		try_spawn_daily_island(cur_day)
+	update_lifecycles(cur_day, cur_hour)
+
+
+## Spawns exactly ONE visiting island for `target_day`.
+## GDD Invariant: if `target_day <= last_spawned_day`, NEVER rerolls or spawns a second island.
+func try_spawn_daily_island(target_day: int) -> IslandInstance:
+	if target_day <= last_spawned_day:
+		return null
+
+	var chosen: IslandData = _pick_weighted_candidate(target_day)
+	if chosen == null:
+		return null
+
+	last_spawned_day = target_day
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = world_seed + target_day * 7919
+
+	var inst: IslandInstance = IslandInstance.new()
+	inst.instance_id = "day_%03d_%s" % [target_day, String(chosen.island_id)]
+	inst.data_id = chosen.island_id
+	inst.seed = rng.randi()
+	inst.scene_variant_index = 0 if chosen.scene_paths.is_empty() else rng.randi_range(0, chosen.scene_paths.size() - 1)
+	inst.spawn_day = target_day
+	inst.accessible_day = target_day
+	inst.accessible_hour = ACCESSIBLE_HOUR
+	inst.depart_day = target_day + maxi(1, chosen.accessible_duration_days)
+	inst.depart_hour = DEFAULT_DEPART_HOUR
+	inst.state = IslandInstance.IslandState.APPROACHING
+
+	active_instances[inst.instance_id] = inst
+	recent_spawn_ids.append(chosen.island_id)
+	if recent_spawn_ids.size() > 2:
+		recent_spawn_ids.remove_at(0)
+
+	var msg: String = "Đảo mới tiến đến: %s (sẵn sàng lúc 08:00)." % chosen.display_name
+	_log_notification(target_day, TimeManager.get_hour(), "spawn", msg)
+	island_spawned.emit(inst)
+	return inst
+
+
+func _pick_weighted_candidate(target_day: int) -> IslandData:
+	var all_spawnable: Array[IslandData] = []
+	var filtered: Array[IslandData] = []
+	var last_id: StringName = recent_spawn_ids[recent_spawn_ids.size() - 1] if not recent_spawn_ids.is_empty() else &""
+
+	for data in _island_registry.values():
+		if not (data is IslandData):
+			continue
+		var d: IslandData = data as IslandData
+		if d.spawn_weight <= 0 or d.archetype == IslandData.IslandArchetype.HOME:
+			continue
+		if d.unlock_flag != &"" and not unlock_flags.has(d.unlock_flag):
+			continue
+		if d.can_anchor and _is_data_id_already_anchored(d.island_id):
+			continue
+		all_spawnable.append(d)
+		if d.island_id != last_id:
+			filtered.append(d)
+
+	# GDD Fallback: if anti-repeat filtered everything out, fall back to any valid spawnable island
+	var pool: Array[IslandData] = filtered if not filtered.is_empty() else all_spawnable
+	if pool.is_empty():
+		return null
+
+	pool.sort_custom(func(a: IslandData, b: IslandData) -> bool:
+		return String(a.island_id) < String(b.island_id)
+	)
+
+	var total_weight: int = 0
+	for d in pool:
+		total_weight += d.spawn_weight
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = world_seed + target_day * 104729
+	var roll: int = rng.randi_range(1, total_weight)
+	var acc: int = 0
+	for d in pool:
+		acc += d.spawn_weight
+		if roll <= acc:
+			return d
+	return pool[pool.size() - 1]
+
+
+func _is_data_id_already_anchored(data_id: StringName) -> bool:
+	for inst in active_instances.values():
+		if inst is IslandInstance:
+			var i: IslandInstance = inst as IslandInstance
+			if i.data_id == data_id and i.state == IslandInstance.IslandState.ANCHORED:
+				return true
+	return false
+
+
+func update_lifecycles(current_day: int, current_hour: int, player_island_override: String = "") -> void:
+	var to_remove: Array[String] = []
+	var current_player_island: String = player_island_override if not player_island_override.is_empty() else (
+		GameManager.current_island_id if GameManager != null else HOME_INSTANCE_ID
+	)
+
+	for inst_id in active_instances.keys():
+		var inst: IslandInstance = active_instances[inst_id] as IslandInstance
+		if inst == null:
+			continue
+		if inst.state == IslandInstance.IslandState.ANCHORED or inst.state == IslandInstance.IslandState.DEPARTED:
+			continue
+
+		var data: IslandData = get_island_data(inst.data_id)
+		var display_name: String = data.display_name if data != null else inst.instance_id
+
+		# APPROACHING -> ACCESSIBLE
+		if inst.state == IslandInstance.IslandState.APPROACHING:
+			var now_total: int = current_day * 24 + current_hour
+			var ready_total: int = inst.accessible_day * 24 + inst.accessible_hour
+			if now_total >= ready_total:
+				var old_s: IslandInstance.IslandState = inst.state
+				inst.state = IslandInstance.IslandState.ACCESSIBLE
+				island_state_changed.emit(inst.instance_id, old_s, inst.state)
+				_log_notification(current_day, current_hour, "accessible", "%s đã vào tầm — có thể khởi hành!" % display_name)
+
+		var rem_hours: int = inst.get_remaining_hours(current_day, current_hour)
+
+		if rem_hours <= WARN_ONE_DAY_HOURS and rem_hours > WARN_TWO_HOURS and not inst.warned_one_day:
+			inst.warned_one_day = true
+			var w1: String = "%s sẽ rời vùng trời sau khoảng 1 ngày." % display_name
+			_log_notification(current_day, current_hour, "warning", w1)
+			island_warning.emit(inst.instance_id, w1)
+
+		if rem_hours <= WARN_TWO_HOURS and not inst.warned_two_hours:
+			inst.warned_two_hours = true
+			if inst.state != IslandInstance.IslandState.DEPARTING:
+				var old_s2: IslandInstance.IslandState = inst.state
+				inst.state = IslandInstance.IslandState.DEPARTING
+				island_state_changed.emit(inst.instance_id, old_s2, inst.state)
+			var w2: String = "Cảnh báo: %s sắp rời đi trong khoảng 2 giờ!" % display_name
+			_log_notification(current_day, current_hour, "warning", w2)
+			island_warning.emit(inst.instance_id, w2)
+
+		if rem_hours <= 0:
+			# GDD Invariant #3: NEVER remove or eject player while they are still on the island!
+			if current_player_island == inst.instance_id:
+				if inst.state != IslandInstance.IslandState.DEPARTING:
+					var old_s3: IslandInstance.IslandState = inst.state
+					inst.state = IslandInstance.IslandState.DEPARTING
+					island_state_changed.emit(inst.instance_id, old_s3, inst.state)
+			else:
+				var old_s4: IslandInstance.IslandState = inst.state
+				inst.state = IslandInstance.IslandState.DEPARTED
+				departed_history.append(inst.instance_id)
+				to_remove.append(inst.instance_id)
+				island_state_changed.emit(inst.instance_id, old_s4, inst.state)
+				_log_notification(current_day, current_hour, "departed", "%s đã rời khỏi vùng trời." % display_name)
+
+	for rem_id in to_remove:
+		active_instances.erase(rem_id)
+
+
+## Called when the player leaves an island; finalizes any expired DEPARTING island safely.
+func finalize_departing_island_if_needed(left_island_id: String, current_day: int, current_hour: int) -> void:
+	if left_island_id == HOME_INSTANCE_ID or not active_instances.has(left_island_id):
+		return
+	var inst: IslandInstance = active_instances[left_island_id] as IslandInstance
+	if inst == null or inst.state == IslandInstance.IslandState.ANCHORED:
+		return
+	if inst.get_remaining_hours(current_day, current_hour) <= 0:
+		var old_s: IslandInstance.IslandState = inst.state
+		inst.state = IslandInstance.IslandState.DEPARTED
+		departed_history.append(inst.instance_id)
+		active_instances.erase(left_island_id)
+		island_state_changed.emit(left_island_id, old_s, inst.state)
+
+
+func can_travel_to(instance_id: String, from_dock: bool = true) -> Dictionary:
+	var cur_island: String = GameManager.current_island_id if GameManager != null else HOME_INSTANCE_ID
+	if instance_id == cur_island:
+		return { "allowed": false, "reason": "Bạn đang đứng trên hòn đảo này." }
+
+	if GameManager != null and GameManager.session_state == GameManager.SessionState.TRAVELING:
+		return { "allowed": false, "reason": "Khinh khí cầu đang chuyển cảnh." }
+
+	if not from_dock:
+		return { "allowed": false, "reason": "Hãy đến Bến khinh khí cầu để khởi hành." }
+
+	# Return home is ALWAYS free & allowed
+	if instance_id == HOME_INSTANCE_ID:
+		return { "allowed": true, "reason": "" }
+
+	var inst: IslandInstance = get_instance(instance_id)
+	if inst == null:
+		return { "allowed": false, "reason": "Đảo đã rời khỏi vùng trời." }
+
+	if inst.state == IslandInstance.IslandState.APPROACHING:
+		return { "allowed": false, "reason": "Đảo đang tiến đến (sẵn sàng lúc %02d:00)." % inst.accessible_hour }
+	if inst.state == IslandInstance.IslandState.DEPARTED:
+		return { "allowed": false, "reason": "Đảo đã rời khỏi vùng trời." }
+
+	var data: IslandData = get_island_data(inst.data_id)
+	if data != null and balloon_tier < data.required_balloon_tier:
+		return {
+			"allowed": false,
+			"reason": "Thiếu cấp khinh khí cầu (cần Cấp %d, hiện Cấp %d)." % [data.required_balloon_tier, balloon_tier],
+		}
+
 	return { "allowed": true, "reason": "" }
+
+
+func anchor_island(instance_id: String) -> Dictionary:
+	var inst: IslandInstance = get_instance(instance_id)
+	if inst == null:
+		return { "ok": false, "reason": "Không tìm thấy đảo để neo." }
+	if inst.state == IslandInstance.IslandState.ANCHORED:
+		return { "ok": false, "reason": "Hòn đảo này đã được neo vĩnh viễn." }
+
+	var data: IslandData = get_island_data(inst.data_id)
+	if data == null or not data.can_anchor:
+		return { "ok": false, "reason": "Đảo thường không hỗ trợ Neo trời." }
+
+	var old_s: IslandInstance.IslandState = inst.state
+	inst.state = IslandInstance.IslandState.ANCHORED
+	island_state_changed.emit(inst.instance_id, old_s, inst.state)
+	island_anchored.emit(inst.instance_id)
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "anchored", "Đã neo vĩnh viễn %s vào quần đảo!" % data.display_name)
+	return { "ok": true, "reason": "" }
+
+
+func _log_notification(log_day: int, log_hour: int, kind: String, text: String) -> void:
+	var entry: Dictionary = {
+		"day": log_day,
+		"hour": log_hour,
+		"kind": kind,
+		"text": text,
+	}
+	notification_log.push_front(entry)
+	if notification_log.size() > MAX_NOTIFICATION_LOG:
+		notification_log.pop_back()
+	notification_logged.emit(entry)

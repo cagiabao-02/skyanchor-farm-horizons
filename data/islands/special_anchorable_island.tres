@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"special_anchorable_island"
+display_name = "Đảo Lõi Tinh Thể"
+archetype = 7
+description = "Hòn đảo đặc biệt có bệ cổ đại tương thích với Neo trời (Sky Anchor) để giữ lại vĩnh viễn!"
+scene_paths = Array[String](["res://scenes/islands/special_anchorable_01.tscn"])
+spawn_weight = 16
+required_balloon_tier = 2
+unlock_flag = &""
+can_anchor = true
+accessible_duration_days = 2
+preview_resources = Array[String](["Tinh thể tím", "Có thể Neo trời!"])
+badge_color = Color(0.76, 0.60, 0.94, 1)

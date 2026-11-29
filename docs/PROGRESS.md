@@ -10,7 +10,7 @@
 | **Pre-P0** | Khởi tạo Git, thư mục, `project.godot`, test runner | 🟢 Done | 3/3 | Đã nạp Sprout Lands (16×16), cấu hình 480×270 & `git init` |
 | **P0** | Di chuyển & Tương tác lõi (Stardew-style) | 🟢 Done | 4/4 | Nhánh `feat/p0-home-island-movement` |
 | **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | 🟢 Done | 4/4 | Nhánh `feat/p1-farming-day-night` |
-| **P2** | Hệ thống Đảo & Bản đồ thế giới | ⚪ Not Started | 0/4 | |
+| **P2** | Hệ thống Đảo & Bản đồ thế giới | 🟢 Done | 4/4 | Nhánh `feat/p2-islands-world-map` |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
 | **P4** | Chế tạo, Kinh tế, Neo đảo & Save/Load | ⚪ Not Started | 0/4 | |
 | **P5** | Alpha Polish, Art/Audio & Cân bằng | ⚪ Not Started | 0/4 | |
@@ -37,10 +37,10 @@
 - [x] **P1.4** HUD cơ bản & Unit tests (`test_time_manager.gd`, `test_inventory_manager.gd`, `test_farming.gd`)
 
 ### P2 — Hệ thống Đảo & Bản đồ Thế giới
-- [ ] **P2.1** `IslandData` (`.tres` cho 4 đảo phụ MVP) & `IslandInstance`
-- [ ] **P2.2** `IslandManager` (weighted random, 1 đảo/ngày, chống reroll, lifecycle & luật bảo vệ)
-- [ ] **P2.3** `WorldMapUI` (trạng thái, thời hạn, lý do khóa) & Toast/Nhật ký thông báo
-- [ ] **P2.4** Unit tests `test_island_manager.gd`
+- [x] **P2.1** `IslandData` (`.tres` cho 4 đảo phụ MVP) & `IslandInstance`
+- [x] **P2.2** `IslandManager` (weighted random, 1 đảo/ngày, chống reroll, lifecycle & luật bảo vệ)
+- [x] **P2.3** `WorldMapUI` (trạng thái, thời hạn, lý do khóa) & Toast/Nhật ký thông báo
+- [x] **P2.4** Unit tests `test_island_manager.gd`
 
 ### P3 — Khinh khí cầu, Đảo phụ Hybrid & Khai thác
 - [ ] **P3.1** `BalloonDock` & luồng bay tự động + chuyển cảnh + tự về an toàn lúc 22:00

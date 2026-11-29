@@ -72,6 +72,7 @@
 | 2026-11-29 | Cấu hình tile size và viewport theo **asset pack thực tế** khi nạp vào `res://assets/` | Tránh phải làm lại tileset/camera scale sau khi nạp art pack. |
 | 2026-11-29 | Chốt `TILE_SIZE = 16`, viewport `480×270` (`1440×810` window override), filter `Nearest` | Dựa theo kích thước chuẩn `16×16` của bộ Sprout Lands đã nạp vào `res://assets/`. |
 | 2026-11-29 | Đổi tên chính thức sang **Skyanchor Farm: Horizons!** & thay sprite nhân vật chính thành Cô gái nông dân trên mây | Tránh trùng tên game đã có; tạo bản sắc riêng phù hợp cơ chế Neo trời & khám phá chân trời. |
+| 2026-11-29 | Kéo dài khung giờ trong ngày thành **06:00 → 01:00 hôm sau** & đồng bộ viền nâu ấm Sprout Lands (`#865856` / `#90625d`) | Ngày chơi dài và thư giãn hơn (19 giờ game); nhân vật & biển báo hòa màu đồng nhất với nhà và cây Sprout Lands. |
 
 ---
 

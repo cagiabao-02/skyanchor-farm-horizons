@@ -1,8 +1,9 @@
 extends Node
-## Single source of truth for in-game day and time (06:00 -> 22:00).
+## Single source of truth for in-game day and time (06:00 -> 01:00 next morning).
 
 const START_HOUR: int = 6
-const DAY_LIMIT_HOUR: int = 22
+## 25 represents 01:00 AM of the following morning (19 in-game hours per day).
+const DAY_LIMIT_HOUR: int = 25
 const MINUTES_PER_HOUR: int = 60
 const START_MINUTES: int = START_HOUR * MINUTES_PER_HOUR
 const DAY_LIMIT_MINUTES: int = DAY_LIMIT_HOUR * MINUTES_PER_HOUR
@@ -12,7 +13,7 @@ signal hour_changed(day: int, hour: int)
 signal day_started(day: int)
 signal day_limit_reached(day: int)
 
-## 1.0 real second per in-game minute => 16 in-game hours = 16 real minutes (GDD 15-20 min target).
+## 1.0 real second per in-game minute => 19 in-game hours = ~19 real minutes per day.
 var seconds_per_game_minute: float = 1.0
 var day: int = 1
 var minutes_in_day: int = START_MINUTES
@@ -75,7 +76,7 @@ func reset_for_new_game() -> void:
 
 
 func get_hour() -> int:
-	return int(minutes_in_day / MINUTES_PER_HOUR)
+	return int(minutes_in_day / MINUTES_PER_HOUR) % 24
 
 
 func get_minute() -> int:
@@ -91,10 +92,13 @@ func get_daylight_tint() -> Color:
 	if hour_f < 8.0:
 		var t: float = clampf((hour_f - 6.0) / 2.0, 0.0, 1.0)
 		return Color(0.95, 0.90, 0.86, 1.0).lerp(Color.WHITE, t)
-	if hour_f < 16.5:
+	if hour_f < 17.0:
 		return Color.WHITE
-	if hour_f < 19.5:
-		var t: float = clampf((hour_f - 16.5) / 3.0, 0.0, 1.0)
+	if hour_f < 20.0:
+		var t: float = clampf((hour_f - 17.0) / 3.0, 0.0, 1.0)
 		return Color.WHITE.lerp(Color(1.0, 0.82, 0.68, 1.0), t)
-	var t: float = clampf((hour_f - 19.5) / 2.5, 0.0, 1.0)
-	return Color(1.0, 0.82, 0.68, 1.0).lerp(Color(0.56, 0.62, 0.82, 1.0), t)
+	if hour_f < 22.5:
+		var t: float = clampf((hour_f - 20.0) / 2.5, 0.0, 1.0)
+		return Color(1.0, 0.82, 0.68, 1.0).lerp(Color(0.56, 0.62, 0.82, 1.0), t)
+	var t_late: float = clampf((hour_f - 22.5) / 2.5, 0.0, 1.0)
+	return Color(0.56, 0.62, 0.82, 1.0).lerp(Color(0.44, 0.50, 0.72, 1.0), t_late)

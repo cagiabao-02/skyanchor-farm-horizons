@@ -74,7 +74,7 @@ func _on_coins_changed(_amount: int) -> void:
 func _on_day_limit_reached(_ended_day: int) -> void:
 	if _current_home_island != null:
 		_current_home_island.move_player_to_arrival()
-	_on_feedback_emitted("Đã muộn (22:00)! Bạn trở về nhà nghỉ ngơi an toàn — Ngày %d bắt đầu." % TimeManager.day)
+	_on_feedback_emitted("Đã quá khuya (01:00)! Bạn trở về nhà nghỉ ngơi an toàn — Ngày %d bắt đầu." % TimeManager.day)
 
 
 func _on_sleep_requested() -> void:

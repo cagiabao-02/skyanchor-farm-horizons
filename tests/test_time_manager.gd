@@ -39,9 +39,14 @@ func run() -> Dictionary:
 	_assert_eq(days_started.size(), 1, "sleep emits day_started")
 	_assert_eq(days_started[0], 2, "day_started reports day 2")
 
-	# Advance 16 hours (960 minutes) from 06:00 -> hits 22:00 limit -> rolls to day 3 06:00
-	tm.advance_minutes(960)
-	_assert_eq(limits_hit.size(), 1, "hits day limit at 22:00")
+	# Advance 18 hours (1080 minutes) from 06:00 -> midnight 00:00 (still Day 2)
+	tm.advance_minutes(1080)
+	_assert_eq(tm.day, 2, "midnight 00:00 is still part of day 2")
+	_assert_eq(tm.format_time(), "00:00", "clock wraps cleanly to 00:00 after 23:59")
+
+	# Advance 1 more hour (60 minutes) -> hits 01:00 limit -> rolls safely to day 3 06:00
+	tm.advance_minutes(60)
+	_assert_eq(limits_hit.size(), 1, "hits day limit at 01:00")
 	_assert_eq(limits_hit[0], 2, "day_limit_reached reports ended day 2")
 	_assert_eq(tm.day, 3, "day limit transitions safely to day 3")
 	_assert_eq(tm.format_time(), "06:00", "day 3 starts at 06:00")

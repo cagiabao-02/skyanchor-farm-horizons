@@ -1,4 +1,4 @@
-# Theo Dõi Tiến Độ (Progress Tracker) — Tiny Island Farm
+# Theo Dõi Tiến Độ (Progress Tracker) — Skyanchor Farm: Horizons!
 
 > Cập nhật file này **trong cùng PR** mỗi khi hoàn thành một đầu việc hoặc chuyển trạng thái mốc phát triển.
 
@@ -71,6 +71,7 @@
 | 2026-11-29 | Dùng **headless GDScript unit test** cho logic lõi + checklist playtest thủ công | Nhẹ, không cần cài addon ngoài, đảm bảo các bất biến quan trọng (không reroll, bảo vệ người chơi, save/load). |
 | 2026-11-29 | Cấu hình tile size và viewport theo **asset pack thực tế** khi nạp vào `res://assets/` | Tránh phải làm lại tileset/camera scale sau khi nạp art pack. |
 | 2026-11-29 | Chốt `TILE_SIZE = 16`, viewport `480×270` (`1440×810` window override), filter `Nearest` | Dựa theo kích thước chuẩn `16×16` của bộ Sprout Lands đã nạp vào `res://assets/`. |
+| 2026-11-29 | Đổi tên chính thức sang **Skyanchor Farm: Horizons!** & thay sprite nhân vật chính thành Cô gái nông dân trên mây | Tránh trùng tên game đã có; tạo bản sắc riêng phù hợp cơ chế Neo trời & khám phá chân trời. |
 
 ---
 

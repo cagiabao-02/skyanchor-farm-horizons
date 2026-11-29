@@ -1,4 +1,4 @@
-# Kế Hoạch Phát Triển (Development Plan) — Tiny Island Farm
+# Kế Hoạch Phát Triển (Development Plan) — Skyanchor Farm: Horizons!
 
 Kế hoạch triển khai bám sát 6 mốc phát triển trong [`docs/GDD.md`](GDD.md) và kiến trúc tại [`docs/ARCHITECTURE.md`](ARCHITECTURE.md). Mỗi đầu việc được chia thành **lát cắt mỏng, kiểm thử độc lập và gọn trong 1 PR**.
 

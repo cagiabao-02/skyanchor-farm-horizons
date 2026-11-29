@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless unit test runner for Tiny Island Farm.
+## Headless unit test runner for Skyanchor Farm: Horizons!.
 ## Usage: godot --headless --path . -s res://tests/run_tests.gd
 
 const TEST_SCRIPTS: Array[String] = [
@@ -11,7 +11,7 @@ func _init() -> void:
 	var total_passed: int = 0
 	var total_failed: int = 0
 
-	print("=== Tiny Island Farm Headless Test Suite ===")
+	print("=== Skyanchor Farm: Horizons! Headless Test Suite ===")
 	for script_path in TEST_SCRIPTS:
 		var script_res: Script = load(script_path)
 		if script_res == null:

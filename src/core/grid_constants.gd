@@ -1,6 +1,6 @@
 class_name GridConstants
 extends RefCounted
-## Central grid and pixel-scale constants for Tiny Island Farm.
+## Central grid and pixel-scale constants for Skyanchor Farm: Horizons!.
 ## Derived from Sprout Lands 16x16 pixel art tileset.
 
 const TILE_SIZE: int = 16

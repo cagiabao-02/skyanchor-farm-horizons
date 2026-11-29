@@ -1,4 +1,4 @@
-# Quy Ước Git, Commit, Push & GitHub PR — Tiny Island Farm
+# Quy Ước Git, Commit, Push & GitHub PR — Skyanchor Farm: Horizons!
 
 Tài liệu này quy định quy trình làm việc với Git và GitHub để giữ lịch sử repo sạch, dễ rollback và tránh xung đột file scene/resource trên **Godot 4.7**.
 

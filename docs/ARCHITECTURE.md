@@ -1,6 +1,6 @@
-# Kiến Trúc Kỹ Thuật — Tiny Island Farm (Godot 4.7)
+# Kiến Trúc Kỹ Thuật — Skyanchor Farm: Horizons! (Godot 4.7)
 
-Tài liệu này định nghĩa cấu trúc thư mục, kiến trúc scene/script, hợp đồng signal, lược đồ dữ liệu (`Resource` & `IslandInstance`), cơ chế điều khiển, lưu/tải và hướng dẫn nạp asset pack cho **Tiny Island Farm** trên **Godot 4.7** (`GL Compatibility`, GDScript).
+Tài liệu này định nghĩa cấu trúc thư mục, kiến trúc scene/script, hợp đồng signal, lược đồ dữ liệu (`Resource` & `IslandInstance`), cơ chế điều khiển, lưu/tải và hướng dẫn nạp asset pack cho **Skyanchor Farm: Horizons!** trên **Godot 4.7** (`GL Compatibility`, GDScript).
 
 ---
 

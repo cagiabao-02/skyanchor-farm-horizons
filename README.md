@@ -1,10 +1,10 @@
-# Tiny Island Farm
+# Skyanchor Farm: Horizons!
 
 > **Nông trại nhỏ giữa quần đảo trên mây** — 2D top-down pixel art cozy farming & sky-island exploration game built with **Godot 4.7** (`GL Compatibility`, GDScript).
 
 ## Tổng quan
 
-Trong **Tiny Island Farm**, bạn sống trên một hòn đảo bay nhỏ giữa tầng mây. Mỗi ngày, bầu trời mang đến đúng một hòn đảo phụ ngẫu nhiên tiến gần lại đảo chính. Bạn chăm sóc nông trại ở nhà, quan sát bản đồ, chọn điểm đến để khinh khí cầu tự động đưa bạn sang khám phá, khai thác tài nguyên và tìm kiếm những hòn đảo đặc biệt có thể neo lại vĩnh viễn để mở rộng quần đảo của riêng mình.
+Trong **Skyanchor Farm: Horizons!**, bạn sống trên một hòn đảo bay nhỏ giữa tầng mây. Mỗi ngày, bầu trời mang đến đúng một hòn đảo phụ ngẫu nhiên tiến gần lại đảo chính. Bạn chăm sóc nông trại ở nhà, quan sát bản đồ, chọn điểm đến để khinh khí cầu tự động đưa bạn sang khám phá, khai thác tài nguyên và tìm kiếm những hòn đảo đặc biệt có thể neo lại vĩnh viễn để mở rộng quần đảo của riêng mình.
 
 ## Tài liệu Dự án
 

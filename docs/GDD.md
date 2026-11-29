@@ -1,4 +1,4 @@
-# TINY ISLAND FARM — GAME DESIGN DOCUMENT
+# SKYANCHOR FARM: HORIZONS! — GAME DESIGN DOCUMENT
 
 > **Nông trại nhỏ giữa quần đảo trên mây**
 >
@@ -8,7 +8,7 @@
 | :--- | :--- | :--- | :--- |
 | 2D top-down pixel art | Godot 4.7 (`GL Compatibility`) | 1.0.1 • 29.11.2026 | GDD nền tảng (đã bổ sung quyết định kỹ thuật Pre-P0) |
 
-Tài liệu xác định trải nghiệm chơi, luật thế giới, hệ thống nội dung và cấu trúc triển khai cho **Tiny Island Farm**. Lựa chọn đã thống nhất được giữ làm quy tắc nền tảng; các con số và chi tiết chưa chốt được ghi là thông số khởi điểm cần kiểm chứng qua prototype và playtest.
+Tài liệu xác định trải nghiệm chơi, luật thế giới, hệ thống nội dung và cấu trúc triển khai cho **Skyanchor Farm: Horizons!**. Lựa chọn đã thống nhất được giữ làm quy tắc nền tảng; các con số và chi tiết chưa chốt được ghi là thông số khởi điểm cần kiểm chứng qua prototype và playtest.
 
 > **ĐỊNH HƯỚNG:** Nông trại là nhà; khinh khí cầu mở lối; mỗi ngày bầu trời mang đến một hòn đảo và một lựa chọn mới.
 
@@ -44,7 +44,7 @@ Tài liệu xác định trải nghiệm chơi, luật thế giới, hệ thốn
 
 | Thuộc tính | Mô tả |
 | :--- | :--- |
-| **Tên** | Tiny Island Farm |
+| **Tên** | Skyanchor Farm: Horizons! |
 | **Thể loại** | Mô phỏng nông trại, khám phá, chế tạo và quản lý tài nguyên; hướng cozy adventure. |
 | **Hình ảnh** | 2D top-down pixel art; các đảo là khu vực độc lập trôi giữa tầng mây. |
 | **Engine** | Godot 4.7, GDScript, scene-based, Resource-based data. |
@@ -58,7 +58,7 @@ Tài liệu xác định trải nghiệm chơi, luật thế giới, hệ thốn
 
 ## 2. High concept và mục tiêu
 
-**Tiny Island Farm** là game nông trại 2D pixel art về một người sống trên đảo bay giữa tầng mây. Người chơi chăm vườn, phát triển căn cứ, quan sát bản đồ để chọn một hòn đảo phụ mới xuất hiện mỗi ngày, rồi đi bằng khinh khí cầu tự động. Trên đảo đích, người chơi trực tiếp khám phá và khai thác trước khi trở về. Đảo ghé thăm rời đi theo chu kỳ; đảo đặc biệt có thể được neo vĩnh viễn để mở rộng quần đảo riêng.
+**Skyanchor Farm: Horizons!** là game nông trại 2D pixel art về một người sống trên đảo bay giữa tầng mây. Người chơi chăm vườn, phát triển căn cứ, quan sát bản đồ để chọn một hòn đảo phụ mới xuất hiện mỗi ngày, rồi đi bằng khinh khí cầu tự động. Trên đảo đích, người chơi trực tiếp khám phá và khai thác trước khi trở về. Đảo ghé thăm rời đi theo chu kỳ; đảo đặc biệt có thể được neo vĩnh viễn để mở rộng quần đảo riêng.
 
 ### Mục tiêu trải nghiệm
 - Nông trại là nơi an toàn và tiến triển ổn định.
@@ -486,4 +486,4 @@ Các số liệu dưới đây là giả định để dựng prototype, không 
 | Đảo tạm và đảo đặc biệt có thể neo vĩnh viễn. | |
 | Đảo tạm không biến mất khi còn người chơi; phải cảnh báo/có cơ hội về. | |
 
-> **Kết luận thiết kế:** Tiny Island Farm đặt sự ổn định của đảo nhà cạnh sự thay đổi của bầu trời. Nếu MVP khiến việc xem bản đồ, chọn chuyến đi, trực tiếp khám phá rồi mang thành quả về phát triển nông trại trở nên dễ hiểu và đáng mong chờ, dự án đã chứng minh bản sắc cốt lõi.
+> **Kết luận thiết kế:** Skyanchor Farm: Horizons! đặt sự ổn định của đảo nhà cạnh sự thay đổi của bầu trời. Nếu MVP khiến việc xem bản đồ, chọn chuyến đi, trực tiếp khám phá rồi mang thành quả về phát triển nông trại trở nên dễ hiểu và đáng mong chờ, dự án đã chứng minh bản sắc cốt lõi.

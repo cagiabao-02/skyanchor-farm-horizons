@@ -1,12 +1,12 @@
 # AGENTS.md — Hướng Dẫn Làm Việc Cho AI Coding Agents
 
-Tài liệu này là bộ quy chuẩn bắt buộc cho mọi AI coding agent (Antigravity, Claude Code, Codex, Cursor...) làm việc trên dự án **Tiny Island Farm**.
+Tài liệu này là bộ quy chuẩn bắt buộc cho mọi AI coding agent (Antigravity, Claude Code, Codex, Cursor...) làm việc trên dự án **Skyanchor Farm: Horizons!**.
 
 ---
 
 ## 1. Tổng quan Dự án & Công nghệ
 
-- **Tên dự án:** Tiny Island Farm (2D top-down pixel art cozy farming & sky-island exploration)
+- **Tên dự án:** Skyanchor Farm: Horizons! (2D top-down pixel art cozy farming & sky-island exploration)
 - **Engine:** **Godot 4.7** (`GL Compatibility`, GDScript)
 - **Ngôn ngữ quy ước:**
   - Tài liệu (`docs/*.md`, `PROGRESS.md`, phản hồi với người dùng): **Tiếng Việt**.

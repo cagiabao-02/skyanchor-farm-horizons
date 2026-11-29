@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Tiny Island-Farm"
+config/name="Skyanchor Farm: Horizons!"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -30,7 +30,6 @@ window/size/viewport_height=270
 window/size/window_width_override=1440
 window/size/window_height_override=810
 window/stretch/mode="viewport"
-window/stretch/aspect="keep"
 
 [input]
 

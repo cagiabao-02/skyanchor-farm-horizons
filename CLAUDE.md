@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-File này là điểm vào nhanh cho Claude Code khi làm việc trên **Tiny Island Farm** (Godot 4.7, GDScript, 2D top-down pixel art).
+File này là điểm vào nhanh cho Claude Code khi làm việc trên **Skyanchor Farm: Horizons!** (Godot 4.7, GDScript, 2D top-down pixel art).
 
 ## Đọc bắt buộc trước khi thực hiện thay đổi
 Toàn bộ quy chuẩn kỹ thuật, bất biến thiết kế và quy trình làm việc được tập trung tại **[`AGENTS.md`](AGENTS.md)** (nguồn quy chuẩn chung để tránh lệch tài liệu).

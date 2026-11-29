@@ -13,7 +13,8 @@ subpixel_positioning = 0
 
 [sub_resource type="FontVariation" id="FontVariation_vn_scaled"]
 base_font = SubResource("SystemFont_vn_fallback")
-variation_transform = Transform2D(0.72, 0, 0, 0.72, 0, 0)
+spacing_glyph = -1
+variation_transform = Transform2D(0.88, 0, 0, 0.74, 0, 0)
 
 [sub_resource type="FontVariation" id="FontVariation_monogram"]
 base_font = ExtResource("5_monogram")

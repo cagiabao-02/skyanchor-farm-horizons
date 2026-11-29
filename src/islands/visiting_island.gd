@@ -4,7 +4,7 @@ extends Node2D
 ## deterministically from IslandInstance.seed, with IslandInstance.node_states overrides.
 
 signal prompt_changed(prompt_text: String)
-signal feedback_emitted(message: String)
+signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal dock_map_requested()
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
@@ -486,21 +486,24 @@ func _on_resource_node_state_changed(m_id: String, new_hp: int, depleted: bool, 
 				break
 
 
-func _on_resource_feedback(message: String, world_pos: Vector2, accent_color: Color) -> void:
+func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
+	if not message.is_empty():
+		feedback_emitted.emit(message, item_ids)
+
+
+func _on_resource_feedback(message: String, world_pos: Vector2, accent_color: Color, item_ids: Array[StringName]) -> void:
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
 	fx.accent_color = accent_color
 	fx.global_position = world_pos
 	add_child(fx)
-	if not message.is_empty():
-		feedback_emitted.emit(message)
+	_emit_feedback(message, item_ids)
 
 
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()
 		return
-	if not message.is_empty():
-		feedback_emitted.emit(message)
+	_emit_feedback(message)
 
 
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
@@ -509,8 +512,7 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
 		var tier: int = item_data.tool_tier if item_data != null else 1
 		var res: Dictionary = node.hit_by_tool(tool_id, tier)
-		if not String(res.get("message", "")).is_empty():
-			feedback_emitted.emit(String(res["message"]))
+		_emit_feedback(String(res.get("message", "")))
 		return
 
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
@@ -522,5 +524,5 @@ func _on_resource_interact_requested(node: ResourceNode) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	var res: Dictionary = node.open_chest()
-	if not String(res.get("message", "")).is_empty():
-		feedback_emitted.emit(String(res["message"]))
+	if not bool(res.get("ok", false)):
+		_emit_feedback(String(res.get("message", "")))

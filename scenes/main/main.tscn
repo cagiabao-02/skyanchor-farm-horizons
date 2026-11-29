@@ -58,7 +58,8 @@ theme_override_colors/font_color = Color(0.62, 0.38, 0.1, 1)
 theme_override_font_sizes/font_size = 11
 text = "100 Xu"
 
-[node name="ToastLabel" type="Label" parent="UI/HUD"]
+[node name="ToastRow" type="HBoxContainer" parent="UI/HUD"]
+visible = false
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -68,12 +69,27 @@ offset_top = 26.0
 offset_right = 225.0
 offset_bottom = 44.0
 grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="ToastIcons" type="HBoxContainer" parent="UI/HUD/ToastRow"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="ToastLabel" type="Label" parent="UI/HUD/ToastRow"]
+layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.96, 0.78, 1)
 theme_override_colors/font_shadow_color = Color(0.15, 0.11, 0.11, 0.9)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PromptLabel" type="Label" parent="UI/HUD"]
 layout_mode = 1

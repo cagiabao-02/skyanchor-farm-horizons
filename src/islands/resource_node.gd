@@ -4,7 +4,7 @@ extends StaticBody2D
 ## Persists hp, stump, and depleted state directly into IslandInstance.node_states[marker_id].
 
 signal state_changed(marker_id: String, hp: int, depleted: bool, is_stump: bool)
-signal feedback_requested(message: String, world_pos: Vector2, accent_color: Color)
+signal feedback_requested(message: String, world_pos: Vector2, accent_color: Color, item_ids: Array[StringName])
 
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 const SMALL_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
@@ -140,7 +140,8 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 	if hp > 1:
 		hp -= 1
 		state_changed.emit(marker_id, hp, false, is_stump)
-		feedback_requested.emit("%s (%d/%d)" % [display_name, hp, max_hp], global_position, hit_color)
+		var no_items: Array[StringName] = []
+		feedback_requested.emit("%s (%d/%d)" % [display_name, hp, max_hp], global_position, hit_color, no_items)
 		return { "ok": true, "depleted": false, "message": "" }
 
 	# Final hit: check bag space BEFORE granting drop (GDD Invariant #3)
@@ -152,18 +153,19 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 	InventoryManager.add_item(drop_item_id, qty)
 	var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
+	var gained_items: Array[StringName] = [drop_item_id]
 
 	# 2-stage nodes: Full tree -> stump; Large stone/iron -> cracked smaller remnant
 	if not is_stump and (node_kind == NodeKind.TREE or node_kind == NodeKind.LARGE_STONE or node_kind == NodeKind.LARGE_IRON_ORE):
 		convert_to_stump(2)
 		state_changed.emit(marker_id, hp, false, true)
 		var rem_hint: String = "Còn gốc cây" if node_kind == NodeKind.TREE else "Vỡ thành khối nhỏ"
-		feedback_requested.emit("Nhận +%d %s! (%s)" % [qty, item_name, rem_hint], global_position, hit_color)
+		feedback_requested.emit("Nhận +%d %s! (%s)" % [qty, item_name, rem_hint], global_position, hit_color, gained_items)
 		return { "ok": true, "depleted": false, "message": "" }
 
 	hp = 0
 	state_changed.emit(marker_id, 0, true, is_stump)
-	feedback_requested.emit("Nhận +%d %s!" % [qty, item_name], global_position, hit_color)
+	feedback_requested.emit("Nhận +%d %s!" % [qty, item_name], global_position, hit_color, gained_items)
 	queue_free()
 	return { "ok": true, "depleted": true, "message": "" }
 
@@ -178,12 +180,15 @@ func open_chest() -> Dictionary:
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước." }
 
 	var parts: Array[String] = []
+	var gained_items: Array[StringName] = []
 	if drop_item_id != &"" and qty > 0:
 		InventoryManager.add_item(drop_item_id, qty)
+		gained_items.append(drop_item_id)
 		var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 		parts.append("+%d %s" % [qty, item_data.display_name if item_data != null else String(drop_item_id)])
 	if bonus_item_id != &"" and bonus_count > 0 and InventoryManager.can_add_item(bonus_item_id, bonus_count):
 		InventoryManager.add_item(bonus_item_id, bonus_count)
+		gained_items.append(bonus_item_id)
 		var b_data: ItemData = InventoryManager.get_item_data(bonus_item_id)
 		parts.append("+%d %s" % [bonus_count, b_data.display_name if b_data != null else String(bonus_item_id)])
 	if loot_coins > 0:
@@ -194,6 +199,6 @@ func open_chest() -> Dictionary:
 	state_changed.emit(marker_id, 0, true, false)
 	var prefix: String = "Mở rương" if node_kind == NodeKind.CHEST else "Hái được"
 	var msg: String = "%s: %s!" % [prefix, ", ".join(parts)]
-	feedback_requested.emit(msg, global_position, hit_color)
+	feedback_requested.emit(msg, global_position, hit_color, gained_items)
 	queue_free()
-	return { "ok": true, "message": msg }
+	return { "ok": true, "message": msg, "item_ids": gained_items }

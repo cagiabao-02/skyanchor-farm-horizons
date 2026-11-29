@@ -13,7 +13,9 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _clock_label: Label = $UI/HUD/StatusPanel/StatusRow/ClockLabel
 @onready var _coins_label: Label = $UI/HUD/StatusPanel/StatusRow/CoinsLabel
 @onready var _prompt_label: Label = $UI/HUD/PromptLabel
-@onready var _toast_label: Label = $UI/HUD/ToastLabel
+@onready var _toast_row: HBoxContainer = $UI/HUD/ToastRow
+@onready var _toast_icons: HBoxContainer = $UI/HUD/ToastRow/ToastIcons
+@onready var _toast_label: Label = $UI/HUD/ToastRow/ToastLabel
 @onready var _world_map_ui: WorldMapUI = $UI/WorldMapUI
 @onready var _storage_ui: StorageUI = $UI/StorageUI
 @onready var _flight_overlay: ColorRect = $UI/BalloonFlightOverlay
@@ -29,7 +31,7 @@ var _is_traveling: bool = false
 
 func _ready() -> void:
 	_prompt_label.text = ""
-	_toast_label.text = ""
+	_clear_toast()
 	_fade_overlay.color = Color(0.05, 0.06, 0.12, 0.0)
 	_flight_overlay.visible = false
 	_flight_overlay.modulate.a = 0.0
@@ -50,7 +52,7 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
-			_toast_label.text = ""
+			_clear_toast()
 
 
 func _load_island_instance(instance_id: String) -> void:
@@ -193,8 +195,41 @@ func _on_prompt_changed(prompt_text: String) -> void:
 	_prompt_label.text = prompt_text
 
 
-func _on_feedback_emitted(message: String) -> void:
+func _clear_toast() -> void:
+	_toast_label.text = ""
+	for child in _toast_icons.get_children():
+		child.queue_free()
+	_toast_icons.visible = false
+	_toast_row.visible = false
+
+
+func _on_feedback_emitted(message: String, item_ids: Array[StringName] = []) -> void:
+	if message.is_empty():
+		return
+	for child in _toast_icons.get_children():
+		child.queue_free()
+
+	var shown_ids: Dictionary = {}
+	var icon_count: int = 0
+	for item_id in item_ids:
+		if item_id == &"" or shown_ids.has(item_id):
+			continue
+		var data: ItemData = InventoryManager.get_item_data(item_id)
+		if data == null or data.icon == null:
+			continue
+		shown_ids[item_id] = true
+		var icon_rect: TextureRect = TextureRect.new()
+		icon_rect.texture = data.icon
+		icon_rect.custom_minimum_size = Vector2(16, 16)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_toast_icons.add_child(icon_rect)
+		icon_count += 1
+
+	_toast_icons.visible = icon_count > 0
 	_toast_label.text = message
+	_toast_row.visible = true
 	_toast_timer = TOAST_DURATION_SEC
 
 

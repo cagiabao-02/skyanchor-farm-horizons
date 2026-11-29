@@ -174,7 +174,11 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 	InventoryManager.add_item(crop_data.harvest_item_id, yield_count)
 	plot.clear_crop()
 	_refresh_cell_visual(cell)
-	return { "ok": true, "message": "Thu hoạch +%d %s!" % [yield_count, crop_data.display_name] }
+	return {
+		"ok": true,
+		"message": "Thu hoạch +%d %s!" % [yield_count, crop_data.display_name],
+		"item_id": crop_data.harvest_item_id,
+	}
 
 
 func get_cell_prompt(cell: Vector2i) -> String:

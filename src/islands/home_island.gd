@@ -4,7 +4,7 @@ extends Node2D
 ## farmable meadow (FarmLayerController), cottage (sleep), balloon dock pier, and signpost.
 
 signal prompt_changed(prompt_text: String)
-signal feedback_emitted(message: String)
+signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal sleep_requested()
 signal dock_map_requested()
 signal storage_requested()
@@ -360,6 +360,11 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 	add_child(fx)
 
 
+func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
+	if not message.is_empty():
+		feedback_emitted.emit(message, item_ids)
+
+
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
 		sleep_requested.emit()
@@ -370,8 +375,7 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"storage_chest":
 		storage_requested.emit()
 		return
-	if not message.is_empty():
-		feedback_emitted.emit(message)
+	_emit_feedback(message)
 
 
 func _on_home_tree_state_changed(m_id: String, new_hp: int, depleted: bool, is_stump: bool) -> void:
@@ -390,13 +394,12 @@ func _on_home_tree_state_changed(m_id: String, new_hp: int, depleted: bool, is_s
 				break
 
 
-func _on_home_tree_feedback(message: String, world_pos: Vector2, accent_color: Color) -> void:
+func _on_home_tree_feedback(message: String, world_pos: Vector2, accent_color: Color, item_ids: Array[StringName]) -> void:
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
 	fx.accent_color = accent_color
 	fx.global_position = world_pos
 	add_child(fx)
-	if not message.is_empty():
-		feedback_emitted.emit(message)
+	_emit_feedback(message, item_ids)
 
 
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
@@ -405,8 +408,7 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
 		var tier: int = item_data.tool_tier if item_data != null else 1
 		var res: Dictionary = node.hit_by_tool(tool_id, tier)
-		if not String(res.get("message", "")).is_empty():
-			feedback_emitted.emit(String(res["message"]))
+		_emit_feedback(String(res.get("message", "")))
 		return
 
 	var fx_color: Color = TOOL_COLORS.get(tool_id, Color.WHITE)
@@ -414,29 +416,32 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 		var res: Dictionary = _farm_controller.try_till(target_cell)
 		if res["ok"]:
 			_spawn_fx(target_cell, fx_color)
-		feedback_emitted.emit(res["message"])
+		_emit_feedback(String(res["message"]))
 	elif tool_id == &"tool_watering_can":
 		var res: Dictionary = _farm_controller.try_water(target_cell)
 		if res["ok"]:
 			_spawn_fx(target_cell, fx_color)
-		feedback_emitted.emit(res["message"])
+		_emit_feedback(String(res["message"]))
 	else:
 		_spawn_fx(target_cell, fx_color)
 		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
 		var tool_name: String = item_data.display_name if item_data != null else String(tool_id)
-		feedback_emitted.emit("%s tại ô (%d, %d)" % [tool_name, target_cell.x, target_cell.y])
+		_emit_feedback("%s tại ô (%d, %d)" % [tool_name, target_cell.x, target_cell.y])
 
 
 func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(0.62, 0.90, 0.48))
-	feedback_emitted.emit(res["message"])
+	_emit_feedback(String(res["message"]))
 
 
 func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_harvest(target_cell)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
-	if not String(res["message"]).is_empty():
-		feedback_emitted.emit(res["message"])
+	var items: Array[StringName] = []
+	var harvested_id: StringName = StringName(res.get("item_id", &""))
+	if harvested_id != &"":
+		items.append(harvested_id)
+	_emit_feedback(String(res["message"]), items)

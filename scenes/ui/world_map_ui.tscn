@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/world_map_ui.gd" id="1_map_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_close_x.tres" id="2_close_icon"]
 
 [node name="WorldMapUI" type="Control"]
 layout_mode = 3
@@ -51,10 +52,15 @@ text = "Bản đồ Quần Đảo"
 clip_text = true
 
 [node name="CloseButton" type="Button" parent="Panel/VBox/TopBar"]
-custom_minimum_size = Vector2(22, 16)
+custom_minimum_size = Vector2(20, 18)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "X"
+tooltip_text = "Đóng (Esc)"
+theme_override_colors/icon_normal_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_colors/icon_focus_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_colors/icon_pressed_color = Color(0.55, 0.16, 0.15, 1)
+theme_override_colors/icon_hover_color = Color(0.72, 0.22, 0.2, 1)
+icon = ExtResource("2_close_icon")
+icon_alignment = 1
 
 [node name="Body" type="HBoxContainer" parent="Panel/VBox"]
 layout_mode = 2

@@ -35,12 +35,23 @@ layout_mode = 2
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Header" type="Label" parent="Center/Panel/VBox"]
+[node name="TopBar" type="HBoxContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Header" type="Label" parent="Center/Panel/VBox/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
 theme_override_font_sizes/font_size = 12
-text = "Túi đồ (20 ô) — Tab/I để đóng"
+text = "Túi đồ (20 ô)"
 horizontal_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Center/Panel/VBox/TopBar"]
+custom_minimum_size = Vector2(20, 16)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "X"
 
 [node name="Grid" type="GridContainer" parent="Center/Panel/VBox"]
 layout_mode = 2

@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=12 format=3]
+[gd_resource type="Theme" load_steps=13 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/ui/panels/panel_wood_main.png" id="1_panel_main"]
 [ext_resource type="Texture2D" path="res://assets/ui/panels/button_wood_med.png" id="2_btn_med"]
@@ -7,13 +7,17 @@
 [ext_resource type="FontFile" path="res://assets/fonts/monogram.ttf" id="5_monogram"]
 
 [sub_resource type="SystemFont" id="SystemFont_vn_fallback"]
-font_names = PackedStringArray("Segoe UI", "Tahoma", "Arial")
+font_names = PackedStringArray("Tahoma", "Segoe UI", "Arial")
 antialiasing = 0
 subpixel_positioning = 0
 
+[sub_resource type="FontVariation" id="FontVariation_vn_scaled"]
+base_font = SubResource("SystemFont_vn_fallback")
+variation_transform = Transform2D(0.72, 0, 0, 0.72, 0, 0)
+
 [sub_resource type="FontVariation" id="FontVariation_monogram"]
 base_font = ExtResource("5_monogram")
-fallbacks = Array[Font]([SubResource("SystemFont_vn_fallback")])
+fallbacks = Array[Font]([SubResource("FontVariation_vn_scaled")])
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_panel_main"]
 content_margin_left = 7.0

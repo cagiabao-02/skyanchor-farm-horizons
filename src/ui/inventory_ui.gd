@@ -8,6 +8,7 @@ const SLOT_SIZE: Vector2 = Vector2(26, 26)
 
 @onready var _grid: GridContainer = $Center/Panel/VBox/Grid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
+@onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
 
 var _slot_panels: Array[PanelContainer] = []
 var _slot_icons: Array[TextureRect] = []
@@ -20,6 +21,7 @@ func _ready() -> void:
 	visible = false
 	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
 	_sb_hover = _make_slot_style(SLOT_TEX_HOVER)
+	_close_btn.pressed.connect(func() -> void: set_open(false))
 	_build_grid()
 	InventoryManager.inventory_changed.connect(_refresh)
 	_refresh()

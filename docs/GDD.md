@@ -230,7 +230,9 @@ Cây MVP đề xuất: củ cải chu kỳ ngắn, cà rốt, khoai tây và m�
 - Khi túi đầy, vật phẩm không tự biến mất; cho đổi công cụ, cất bớt hoặc quay về.
 - Bàn chế tạo tạo công cụ, rương và vật liệu; lò nung biến quặng thành thỏi.
 - Công thức hiển thị nguyên liệu có/thiếu và xác nhận trước khi tiêu hao.
-- Công trình đặt theo lưới, có xem trước; công trình trên đảo neo lưu cùng instance.
+- Công trình đặt theo lưới, có xem trước và có thể tháo/dời vị trí; áp dụng cho cả đảo chính lẫn đảo neo và lưu cùng `IslandInstance.buildings`.
+- **Trang trí cơ bản (MVP):** Ngoài công trình chức năng (Bàn chế tạo, Lò nung, Bàn nâng cấp, Rương kho), người chơi có thể chế tạo và đặt các món trang trí gọn nhẹ từ asset có sẵn (Hàng rào, Lối đi, Lửa trại, Nội thất gỗ cơ bản) để tự bày biện đảo chính và đảo neo.
+- **Mở rộng đảo chính (Đã chốt — Hướng A):** Đảo chính khởi đầu nhỏ gọn, có 2 mảnh đất phụ kế bên nối qua **cầu gỗ gãy** (*Khu Vườn Đông* và *Khu Xưởng Tây*). Người chơi dùng gỗ, đá và xu kiếm được để tương tác sửa cầu, mở khóa thêm không gian trồng trọt, đặt xưởng và trang trí (lưu bằng `unlock_flags`).
 
 | Công trình | Vai trò |
 | :--- | :--- |
@@ -348,8 +350,8 @@ Main (Node)
 │   │       └── Camera2D
 │   └── BalloonContainer (Node2D)
 └── UI (CanvasLayer)
-    ├── HUD / WorldMap / Inventory / Crafting
-    └── Dialog / Notifications / PauseMenu
+	├── HUD / WorldMap / Inventory / Crafting
+	└── Dialog / Notifications / PauseMenu
 ```
 
 ### Autoload managers
@@ -401,14 +403,14 @@ Main (Node)
 
 | Thành phần | Nội dung |
 | :--- | :--- |
-| **Đảo chính** | Một scene có nhà, ruộng, bến, kho, xưởng. |
+| **Đảo chính** | Một scene có nhà, ruộng, bến, kho, xưởng và 2 khu mở rộng bằng cách sửa cầu gỗ gãy. |
 | **Đảo phụ** | Rừng, đá/sắt, hoang và một biến thể đặc biệt neo được. |
 | **Spawn/lifecycle** | Một đảo mới/ngày; weighted random; cảnh báo và bảo vệ khi người chơi còn trên đảo. |
 | **Di chuyển** | Bản đồ chọn, khí cầu tự động, hoạt ảnh chuyển scene. |
 | **Gameplay** | Di chuyển, tương tác, chặt cây, khai thác, nhặt đồ, trở về. |
 | **Nông trại** | 3–4 cây; gieo, tưới, tăng trưởng, thu hoạch. |
 | **Kinh tế** | Túi, kho, tiền, cửa bán đơn giản. |
-| **Chế tạo** | Bàn chế tạo, lò nung, nâng cấp công cụ/khí cầu, Neo trời. |
+| **Chế tạo & Xây dựng** | Bàn chế tạo, lò nung, nâng cấp công cụ/khí cầu, Neo trời; đặt & tháo/dời công trình + trang trí cơ bản trên đảo chính và đảo neo. |
 | **Neo đảo** | Neo một loại; ít nhất một công trình đặt được trên đảo neo. |
 | **Save và UX** | Lưu/tải, HUD, bản đồ, thông báo, menu, art/audio cốt lõi. |
 
@@ -485,5 +487,6 @@ Các số liệu dưới đây là giả định để dựng prototype, không 
 | Đảo phụ dựng theo mô hình Hybrid (`.tscn` dựng tay + `seed` sinh tài nguyên). | Cơ chế chi tiết ở giờ giới hạn và nhịp nhắc. |
 | Đảo tạm và đảo đặc biệt có thể neo vĩnh viễn. | |
 | Đảo tạm không biến mất khi còn người chơi; phải cảnh báo/có cơ hội về. | |
+| Mở rộng đảo chính bằng sửa cầu gỗ mở khóa khu đất phụ (Hướng A) + đặt/tháo công trình & trang trí cơ bản trong MVP. | Chi phí gỗ/đá/xu cho từng cầu mở rộng và danh sách món trang trí. |
 
 > **Kết luận thiết kế:** Skyanchor Farm: Horizons! đặt sự ổn định của đảo nhà cạnh sự thay đổi của bầu trời. Nếu MVP khiến việc xem bản đồ, chọn chuyến đi, trực tiếp khám phá rồi mang thành quả về phát triển nông trại trở nên dễ hiểu và đáng mong chờ, dự án đã chứng minh bản sắc cốt lõi.

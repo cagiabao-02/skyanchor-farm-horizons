@@ -7,12 +7,16 @@ signal state_changed(marker_id: String, hp: int, depleted: bool, is_stump: bool)
 signal feedback_requested(message: String, world_pos: Vector2, accent_color: Color)
 
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
+const SMALL_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
+const SMALL_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
 const STUMP_REGION: Rect2 = Rect2(64, 32, 16, 16)
 
 enum NodeKind {
 	TREE,
 	STONE,
+	LARGE_STONE,
 	IRON_ORE,
+	LARGE_IRON_ORE,
 	COAL_ORE,
 	CRYSTAL,
 	CHEST,
@@ -61,17 +65,36 @@ func setup_visual(tex: Texture2D, region: Rect2, sprite_offset: Vector2, col_siz
 
 func convert_to_stump(saved_hp: int = 2) -> void:
 	is_stump = true
-	display_name = "Gốc cây sồi"
 	max_hp = 2
 	hp = clampi(saved_hp, 1, max_hp)
-	drop_item_id = &"material_wood"
-	drop_min = 1
-	drop_max = 1
-	if _sprite != null:
-		_sprite.texture = PROPS_TEXTURE
-		_sprite.region_enabled = true
-		_sprite.region_rect = STUMP_REGION
-		_sprite.offset = Vector2(0, -4)
+	if node_kind == NodeKind.LARGE_STONE:
+		display_name = "Đá vỡ nhỏ"
+		drop_item_id = &"material_stone"
+		drop_min = 1
+		drop_max = 2
+		if _sprite != null:
+			_sprite.texture = SMALL_STONE_TEX
+			_sprite.region_enabled = false
+			_sprite.offset = Vector2(0, -3)
+	elif node_kind == NodeKind.LARGE_IRON_ORE:
+		display_name = "Mảnh quặng sắt nhỏ"
+		drop_item_id = &"ore_iron"
+		drop_min = 1
+		drop_max = 2
+		if _sprite != null:
+			_sprite.texture = SMALL_IRON_TEX
+			_sprite.region_enabled = false
+			_sprite.offset = Vector2(0, -3)
+	else:
+		display_name = "Gốc cây sồi"
+		drop_item_id = &"material_wood"
+		drop_min = 1
+		drop_max = 1
+		if _sprite != null:
+			_sprite.texture = PROPS_TEXTURE
+			_sprite.region_enabled = true
+			_sprite.region_rect = STUMP_REGION
+			_sprite.offset = Vector2(0, -4)
 
 
 func _process(delta: float) -> void:
@@ -120,11 +143,12 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 	var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
 
-	# Full tree turns into a choppable stump (2 hits -> +1 wood)
-	if node_kind == NodeKind.TREE and not is_stump:
+	# 2-stage nodes: Full tree -> stump; Large stone/iron -> cracked smaller remnant
+	if not is_stump and (node_kind == NodeKind.TREE or node_kind == NodeKind.LARGE_STONE or node_kind == NodeKind.LARGE_IRON_ORE):
 		convert_to_stump(2)
 		state_changed.emit(marker_id, hp, false, true)
-		feedback_requested.emit("Đốn cây +%d %s! (Còn gốc cây)" % [qty, item_name], global_position, hit_color)
+		var rem_hint: String = "Còn gốc cây" if node_kind == NodeKind.TREE else "Vỡ thành khối nhỏ"
+		feedback_requested.emit("Nhận +%d %s! (%s)" % [qty, item_name, rem_hint], global_position, hit_color)
 		return { "ok": true, "depleted": false, "message": "" }
 
 	hp = 0

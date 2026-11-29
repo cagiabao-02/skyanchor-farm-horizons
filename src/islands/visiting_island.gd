@@ -14,8 +14,10 @@ const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_b
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
 const CHEST_TEXTURE: Texture2D = preload("res://assets/sprites/resources/chests/chest_oak.png")
 const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
+const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
 const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
 const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
+const LARGE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_iron.png")
 const CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
 
 @export var island_width: int = 18
@@ -319,10 +321,14 @@ static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandDat
 				return ResourceNode.NodeKind.STONE
 			return ResourceNode.NodeKind.CHEST
 		IslandData.IslandArchetype.STONE_IRON:
-			if r <= 42:
+			if r <= 24:
 				return ResourceNode.NodeKind.STONE
-			if r <= 78:
+			if r <= 44:
+				return ResourceNode.NodeKind.LARGE_STONE
+			if r <= 66:
 				return ResourceNode.NodeKind.IRON_ORE
+			if r <= 84:
+				return ResourceNode.NodeKind.LARGE_IRON_ORE
 			if r <= 94:
 				return ResourceNode.NodeKind.COAL_ORE
 			return ResourceNode.NodeKind.CHEST
@@ -369,6 +375,16 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = 3
 			node.hit_color = Color(0.80, 0.82, 0.85)
 			node.setup_visual(ROCK_STONE_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.LARGE_STONE:
+			node.display_name = "Tảng đá lớn"
+			node.max_hp = 5
+			node.hp = 5
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"material_stone"
+			node.drop_min = 3
+			node.drop_max = 5
+			node.hit_color = Color(0.82, 0.84, 0.86)
+			node.setup_visual(LARGE_STONE_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
 		ResourceNode.NodeKind.COAL_ORE:
 			node.display_name = "Mỏ than"
 			node.max_hp = 3
@@ -389,6 +405,16 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = 3
 			node.hit_color = Color(0.84, 0.72, 0.60)
 			node.setup_visual(ORE_IRON_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.LARGE_IRON_ORE:
+			node.display_name = "Mỏ sắt lớn"
+			node.max_hp = 6
+			node.hp = 6
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"ore_iron"
+			node.drop_min = 3
+			node.drop_max = 5
+			node.hit_color = Color(0.88, 0.74, 0.56)
+			node.setup_visual(LARGE_IRON_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
 		ResourceNode.NodeKind.CRYSTAL:
 			node.display_name = "Cụm Tinh Thể Tím"
 			node.max_hp = 4

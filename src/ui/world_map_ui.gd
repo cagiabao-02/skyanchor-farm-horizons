@@ -174,7 +174,8 @@ func _refresh_detail_panel() -> void:
 		anchor_str = "Đã neo vĩnh viễn" if inst.instance_id != IslandManager.HOME_INSTANCE_ID else "Căn cứ chính"
 
 	_detail_name.text = name_str
-	_detail_meta.text = "%s • %s" % [arch_str, anchor_str]
+	var spawn_info: String = "" if inst.instance_id == IslandManager.HOME_INSTANCE_ID else " • Xuất hiện Ngày %d" % inst.spawn_day
+	_detail_meta.text = "%s • %s%s" % [arch_str, anchor_str, spawn_info]
 	_detail_desc.text = data.description if data != null else ""
 
 	var res_list: Array[String] = data.preview_resources if data != null else []

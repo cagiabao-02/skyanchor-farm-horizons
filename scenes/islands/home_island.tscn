@@ -15,6 +15,7 @@ offset_left = -240.0
 offset_top = -180.0
 offset_right = 640.0
 offset_bottom = 420.0
+mouse_filter = 2
 color = Color(0.568627, 0.819608, 0.92549, 1)
 
 [node name="Clouds" type="Node2D" parent="SkyBackdrop"]

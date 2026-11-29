@@ -8,12 +8,12 @@ signal feedback_emitted(message: String)
 
 const ISLAND_WIDTH: int = 20
 const ISLAND_HEIGHT: int = 12
-const CLIFF_ROW: int = ISLAND_HEIGHT
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const DIRT_TEXTURE: Texture2D = preload("res://assets/tilesets/tilled_dirt.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const HOUSE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
+const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 
 const TOOL_FEEDBACK: Dictionary = {
@@ -74,12 +74,14 @@ func _build_sky_clouds() -> void:
 		var base: ColorRect = ColorRect.new()
 		base.color = Color(0.96, 0.98, 1.0, 0.72)
 		base.size = sz
+		base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(base)
 
 		var puff: ColorRect = ColorRect.new()
 		puff.color = Color(1.0, 1.0, 1.0, 0.85)
 		puff.position = Vector2(sz.x * 0.18, -sz.y * 0.35)
 		puff.size = Vector2(sz.x * 0.55, sz.y * 0.65)
+		puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(puff)
 
 		_clouds_layer.add_child(holder)
@@ -134,15 +136,6 @@ func _build_island_tiles() -> void:
 					atlas = Vector2i(5, 5)
 			_ground_layer.set_cell(Vector2i(x, y), 0, atlas)
 
-	# Floating cliff underside row
-	for x in range(ISLAND_WIDTH):
-		var cliff_atlas: Vector2i = Vector2i(1, 3)
-		if x == 0:
-			cliff_atlas = Vector2i(0, 3)
-		elif x == ISLAND_WIDTH - 1:
-			cliff_atlas = Vector2i(2, 3)
-		_ground_layer.set_cell(Vector2i(x, CLIFF_ROW), 0, cliff_atlas)
-
 	# Farm clearing preview patch (ready for P1 farming plots)
 	var dirt_ts: TileSet = TileSet.new()
 	dirt_ts.tile_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
@@ -172,17 +165,17 @@ func _build_perimeter_walls() -> void:
 	var h: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE)
 	var thickness: float = 16.0
 
-	# Top, Bottom, Left, Right borders (keeping player safely inside the grass top)
+	# Top, Bottom, Left, Right borders (keeping player safely on walkable grass top)
 	_add_wall_rect(walls, Vector2(w * 0.5, -thickness * 0.5 + 4.0), Vector2(w + 32.0, thickness))
-	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 4.0), Vector2(w + 32.0, thickness))
+	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 12.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, h * 0.5), Vector2(thickness, h + 32.0))
-	# East side leaves a 2-tile walkway onto the Balloon Dock pier (rows 5..6)
-	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 40.0), Vector2(thickness, 80.0))
-	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 152.0), Vector2(thickness, 80.0))
-	# Pier end-cap and side railings
-	_add_wall_rect(walls, Vector2(w + 48.0, 96.0), Vector2(thickness, 48.0))
-	_add_wall_rect(walls, Vector2(w + 20.0, 74.0), Vector2(48.0, 12.0))
-	_add_wall_rect(walls, Vector2(w + 20.0, 118.0), Vector2(48.0, 12.0))
+	# East side leaves a walkway onto the Balloon Dock pier (around y = 96)
+	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 42.0), Vector2(thickness, 84.0))
+	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 150.0), Vector2(thickness, 84.0))
+	# Pier end-cap and side railings aligned with 16px-tall pier
+	_add_wall_rect(walls, Vector2(w + 48.0, 96.0), Vector2(thickness, 36.0))
+	_add_wall_rect(walls, Vector2(w + 22.0, 82.0), Vector2(48.0, 10.0))
+	_add_wall_rect(walls, Vector2(w + 22.0, 110.0), Vector2(48.0, 10.0))
 
 
 func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
@@ -225,8 +218,8 @@ func _build_props_and_interactables() -> void:
 	pier_sprite.name = "BalloonPier"
 	pier_sprite.texture = BRIDGE_TEXTURE
 	pier_sprite.region_enabled = true
-	pier_sprite.region_rect = Rect2(32, 0, 48, 24)
-	pier_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 18.0, 96.0)
+	pier_sprite.region_rect = Rect2(32, 0, 48, 16)
+	pier_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 20.0, 96.0)
 	pier_sprite.z_index = -1
 	add_child(pier_sprite)
 
@@ -250,9 +243,7 @@ func _build_props_and_interactables() -> void:
 	sign_prop.position = GridConstants.cell_to_world_center(Vector2i(14, 5))
 
 	var sign_sprite: Sprite2D = Sprite2D.new()
-	sign_sprite.texture = PROPS_TEXTURE
-	sign_sprite.region_enabled = true
-	sign_sprite.region_rect = Rect2(64, 32, 16, 16) # Wooden stump/post marker
+	sign_sprite.texture = SIGN_TEXTURE
 	sign_sprite.offset = Vector2(0, -4)
 	sign_prop.add_child(sign_sprite)
 

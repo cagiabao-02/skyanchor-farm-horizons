@@ -4,7 +4,7 @@ extends Control
 
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
 const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
-const SLOT_SIZE: Vector2 = Vector2(26, 26)
+const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _grid: GridContainer = $Center/Panel/VBox/Grid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
@@ -78,23 +78,23 @@ func _build_grid() -> void:
 		panel.add_theme_stylebox_override("panel", _sb_normal)
 
 		var box: Control = Control.new()
-		box.custom_minimum_size = Vector2(20, 20)
+		box.custom_minimum_size = Vector2(22, 22)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(box)
 
 		var icon: TextureRect = TextureRect.new()
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.position = Vector2(2, 2)
+		icon.position = Vector2(3, 3)
 		icon.size = Vector2(16, 16)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(icon)
 
 		var cnt_lbl: Label = Label.new()
 		cnt_lbl.position = Vector2(6, 10)
-		cnt_lbl.size = Vector2(13, 10)
+		cnt_lbl.size = Vector2(15, 11)
 		cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		cnt_lbl.add_theme_font_size_override("font_size", 7)
+		cnt_lbl.add_theme_font_size_override("font_size", 10)
 		cnt_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
 		cnt_lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.86, 0.9))
 		cnt_lbl.add_theme_constant_override("shadow_offset_x", 1)

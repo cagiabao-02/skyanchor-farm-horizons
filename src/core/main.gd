@@ -1,9 +1,12 @@
 class_name Main
 extends Node
 ## Root game scene matching ARCHITECTURE.md Scene Tree.
+## Orchestrates HomeIsland & Hybrid VisitingIsland loading, automated Balloon travel,
+## safe 01:00 return, sleep transitions, and UI overlays.
 
 const HOME_ISLAND_SCENE: PackedScene = preload("res://scenes/islands/home_island.tscn")
-const TOAST_DURATION_SEC: float = 2.8
+const FALLBACK_VISITING_SCENE: PackedScene = preload("res://scenes/islands/forest_01.tscn")
+const TOAST_DURATION_SEC: float = 3.0
 
 @onready var _island_container: Node2D = $WorldRoot/IslandContainer
 @onready var _daylight_modulate: CanvasModulate = $WorldRoot/DaylightModulate
@@ -12,17 +15,24 @@ const TOAST_DURATION_SEC: float = 2.8
 @onready var _prompt_label: Label = $UI/HUD/PromptLabel
 @onready var _toast_label: Label = $UI/HUD/ToastLabel
 @onready var _world_map_ui: WorldMapUI = $UI/WorldMapUI
+@onready var _storage_ui: StorageUI = $UI/StorageUI
+@onready var _flight_overlay: ColorRect = $UI/BalloonFlightOverlay
+@onready var _flight_balloon: TextureRect = $UI/BalloonFlightOverlay/FlightBalloon
+@onready var _flight_label: Label = $UI/BalloonFlightOverlay/FlightLabel
 @onready var _fade_overlay: ColorRect = $UI/FadeOverlay
 
-var _current_home_island: HomeIsland = null
+var _current_island_node: Node2D = null
 var _toast_timer: float = 0.0
 var _is_sleeping: bool = false
+var _is_traveling: bool = false
 
 
 func _ready() -> void:
 	_prompt_label.text = ""
 	_toast_label.text = ""
 	_fade_overlay.color = Color(0.05, 0.06, 0.12, 0.0)
+	_flight_overlay.visible = false
+	_flight_overlay.modulate.a = 0.0
 
 	TimeManager.time_changed.connect(_on_time_changed)
 	TimeManager.day_limit_reached.connect(_on_day_limit_reached)
@@ -31,7 +41,7 @@ func _ready() -> void:
 	IslandManager.island_warning.connect(_on_island_warning)
 	_world_map_ui.travel_requested.connect(_on_travel_requested)
 
-	_load_home_island()
+	_load_island_instance(IslandManager.HOME_INSTANCE_ID)
 	_refresh_status_hud()
 	_update_daylight()
 
@@ -43,18 +53,45 @@ func _process(delta: float) -> void:
 			_toast_label.text = ""
 
 
-func _load_home_island() -> void:
+func _load_island_instance(instance_id: String) -> void:
+	# Persist HomeIsland farm plots before unloading
+	if _current_island_node is HomeIsland:
+		(_current_island_node as HomeIsland).sync_farm_to_instance()
+
 	for child in _island_container.get_children():
 		child.queue_free()
+	_current_island_node = null
+	_prompt_label.text = ""
 
-	var island: HomeIsland = HOME_ISLAND_SCENE.instantiate() as HomeIsland
-	_island_container.add_child(island)
-	island.prompt_changed.connect(_on_prompt_changed)
-	island.feedback_emitted.connect(_on_feedback_emitted)
-	island.sleep_requested.connect(_on_sleep_requested)
-	island.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
-	_current_home_island = island
-	GameManager.current_island_id = "home"
+	if instance_id == IslandManager.HOME_INSTANCE_ID:
+		var home: HomeIsland = HOME_ISLAND_SCENE.instantiate() as HomeIsland
+		_island_container.add_child(home)
+		home.prompt_changed.connect(_on_prompt_changed)
+		home.feedback_emitted.connect(_on_feedback_emitted)
+		home.sleep_requested.connect(_on_sleep_requested)
+		home.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
+		home.storage_requested.connect(func() -> void: _storage_ui.open_storage())
+		_current_island_node = home
+		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
+		return
+
+	var inst: IslandInstance = IslandManager.get_instance(instance_id)
+	var data: IslandData = IslandManager.get_island_data(inst.data_id) if inst != null else null
+	var scene_res: PackedScene = FALLBACK_VISITING_SCENE
+	if data != null and not data.scene_paths.is_empty():
+		var idx: int = clampi(inst.scene_variant_index, 0, data.scene_paths.size() - 1)
+		var loaded: Resource = load(data.scene_paths[idx])
+		if loaded is PackedScene:
+			scene_res = loaded as PackedScene
+
+	var visit: VisitingIsland = scene_res.instantiate() as VisitingIsland
+	visit.hydrate(data, inst)
+	_island_container.add_child(visit)
+	visit.prompt_changed.connect(_on_prompt_changed)
+	visit.feedback_emitted.connect(_on_feedback_emitted)
+	visit.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
+	_current_island_node = visit
+	GameManager.current_island_id = instance_id
 
 
 func _refresh_status_hud() -> void:
@@ -77,13 +114,17 @@ func _on_coins_changed(_amount: int) -> void:
 
 
 func _on_day_limit_reached(_ended_day: int) -> void:
-	if _current_home_island != null:
-		_current_home_island.move_player_to_arrival()
-	_on_feedback_emitted("Đã quá khuya (01:00)! Bạn trở về nhà nghỉ ngơi an toàn — Ngày %d bắt đầu." % TimeManager.day)
+	var prev_id: String = GameManager.current_island_id
+	if prev_id != IslandManager.HOME_INSTANCE_ID:
+		_load_island_instance(IslandManager.HOME_INSTANCE_ID)
+		IslandManager.finalize_departing_island_if_needed(prev_id, TimeManager.day, TimeManager.get_hour())
+	elif _current_island_node is HomeIsland:
+		(_current_island_node as HomeIsland).move_player_to_arrival()
+	_on_feedback_emitted("Đã quá khuya (01:00)! Bạn trở về Đảo Nhà an toàn không mất đồ — Ngày %d bắt đầu." % TimeManager.day)
 
 
 func _on_sleep_requested() -> void:
-	if _is_sleeping:
+	if _is_sleeping or _is_traveling:
 		return
 	_is_sleeping = true
 	GameManager.push_control_lock()
@@ -102,7 +143,50 @@ func _on_sleep_requested() -> void:
 
 	GameManager.pop_control_lock()
 	_is_sleeping = false
-	_on_feedback_emitted("Chào buổi sáng! Ngày %d bắt đầu — hãy kiểm tra luống cây." % TimeManager.day)
+	_on_feedback_emitted("Chào buổi sáng! Ngày %d bắt đầu — hãy kiểm tra luống cây và bản đồ đảo." % TimeManager.day)
+
+
+func _on_travel_requested(target_instance_id: String) -> void:
+	if _is_traveling or _is_sleeping:
+		return
+	var check: Dictionary = IslandManager.can_travel_to(target_instance_id, true)
+	if not bool(check.get("allowed", false)):
+		_on_feedback_emitted(String(check.get("reason", "Không thể khởi hành.")))
+		return
+
+	_is_traveling = true
+	var from_id: String = GameManager.current_island_id
+	GameManager.set_session_state(GameManager.SessionState.TRAVELING)
+	GameManager.travel_started.emit(from_id, target_instance_id)
+
+	var target_inst: IslandInstance = IslandManager.get_instance(target_instance_id)
+	var target_data: IslandData = IslandManager.get_island_data(target_inst.data_id) if target_inst != null else null
+	var dest_name: String = target_data.display_name if target_data != null else target_instance_id
+
+	# Cozy automated Balloon flight animation
+	_flight_label.text = "Khinh khí cầu đang bay tới %s..." % dest_name
+	_flight_balloon.position = Vector2(216.0, 124.0)
+	_flight_overlay.visible = true
+	_flight_overlay.modulate.a = 0.0
+
+	var tween_in: Tween = create_tween()
+	tween_in.set_parallel(true)
+	tween_in.tween_property(_flight_overlay, "modulate:a", 1.0, 0.28)
+	tween_in.tween_property(_flight_balloon, "position:y", 86.0, 0.85).set_trans(Tween.TRANS_SINE)
+	await tween_in.finished
+
+	_load_island_instance(target_instance_id)
+	IslandManager.finalize_departing_island_if_needed(from_id, TimeManager.day, TimeManager.get_hour())
+
+	var tween_out: Tween = create_tween()
+	tween_out.tween_property(_flight_overlay, "modulate:a", 0.0, 0.3)
+	await tween_out.finished
+	_flight_overlay.visible = false
+
+	GameManager.set_session_state(GameManager.SessionState.PLAYING)
+	GameManager.travel_completed.emit(target_instance_id)
+	_is_traveling = false
+	_on_feedback_emitted("Đã đáp xuống %s!" % dest_name)
 
 
 func _on_prompt_changed(prompt_text: String) -> void:
@@ -122,10 +206,3 @@ func _on_island_spawned(instance: IslandInstance) -> void:
 
 func _on_island_warning(_instance_id: String, reason: String) -> void:
 	_on_feedback_emitted(reason)
-
-
-func _on_travel_requested(instance_id: String) -> void:
-	var inst: IslandInstance = IslandManager.get_instance(instance_id)
-	var data: IslandData = IslandManager.get_island_data(inst.data_id) if inst != null else null
-	var name_str: String = data.display_name if data != null else instance_id
-	_on_feedback_emitted("Điểm đến hợp lệ: %s — Chuyến bay khinh khí cầu sẽ kích hoạt ở mốc P3!" % name_str)

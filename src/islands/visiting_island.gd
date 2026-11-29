@@ -1,0 +1,456 @@
+class_name VisitingIsland
+extends Node2D
+## Hybrid visiting island scene: hand-crafted silhouette & SpawnMarkers hydrated
+## deterministically from IslandInstance.seed, with IslandInstance.node_states overrides.
+
+signal prompt_changed(prompt_text: String)
+signal feedback_emitted(message: String)
+signal dock_map_requested()
+
+const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
+const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
+const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
+const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
+const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const CHEST_TEXTURE: Texture2D = preload("res://assets/sprites/resources/chests/chest_oak.png")
+const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
+const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
+const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
+const CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
+
+@export var island_width: int = 18
+@export var island_height: int = 12
+@export var ground_tint: Color = Color.WHITE
+@export var archetype_override: IslandData.IslandArchetype = IslandData.IslandArchetype.FOREST
+
+var island_data: IslandData = null
+var island_instance: IslandInstance = null
+
+@onready var _ground_layer: TileMapLayer = $GroundLayer
+@onready var _entities: Node2D = $YSortEntities
+@onready var _player: PlayerController = $YSortEntities/Player
+@onready var _tile_targeter: TileTargeter = $TileTargeter
+@onready var _arrival_point: Marker2D = $ArrivalPoint
+@onready var _spawn_markers_root: Node2D = $SpawnMarkers
+@onready var _clouds_layer: Node2D = $SkyBackdrop/Clouds
+
+var _balloon_sprite: Sprite2D = null
+var _balloon_base_y: float = 0.0
+var _balloon_time: float = 0.0
+var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
+
+
+func hydrate(data: IslandData, instance: IslandInstance) -> void:
+	island_data = data
+	island_instance = instance
+	if is_node_ready():
+		_populate_from_instance()
+
+
+func _ready() -> void:
+	_build_sky_clouds()
+	_build_island_tiles()
+	_build_perimeter_walls()
+	_build_return_dock_and_landmarks()
+
+	_player.global_position = _arrival_point.global_position
+	_player.tool_action_triggered.connect(_on_player_tool_action)
+
+	_tile_targeter.set_player(_player)
+	_tile_targeter.hovered_prompt_changed.connect(func(text: String) -> void: prompt_changed.emit(text))
+	_tile_targeter.resource_interact_requested.connect(_on_resource_interact_requested)
+
+	if island_instance != null:
+		_populate_from_instance()
+
+
+func _process(delta: float) -> void:
+	_balloon_time += delta
+	if _balloon_sprite != null:
+		_balloon_sprite.position.y = _balloon_base_y + sin(_balloon_time * 2.2) * 2.5
+		_balloon_sprite.frame = int(_balloon_time * 4.0) % 2
+
+	for i in range(_clouds_layer.get_child_count()):
+		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
+		if cloud != null:
+			cloud.position.x += (3.5 + float(i % 3) * 2.0) * delta
+			if cloud.position.x > 460.0:
+				cloud.position.x = -120.0
+
+
+func _build_sky_clouds() -> void:
+	var cloud_specs: Array[Dictionary] = [
+		{ "pos": Vector2(-50, -40), "size": Vector2(72, 16) },
+		{ "pos": Vector2(150, -44), "size": Vector2(88, 18) },
+		{ "pos": Vector2(-40, 214), "size": Vector2(90, 20) },
+		{ "pos": Vector2(210, 224), "size": Vector2(96, 18) },
+	]
+	for spec in cloud_specs:
+		var holder: Node2D = Node2D.new()
+		holder.position = spec["pos"]
+		var sz: Vector2 = spec["size"]
+
+		var base: ColorRect = ColorRect.new()
+		base.color = Color(0.96, 0.98, 1.0, 0.72)
+		base.size = sz
+		base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(base)
+
+		var puff: ColorRect = ColorRect.new()
+		puff.color = Color(1.0, 1.0, 1.0, 0.85)
+		puff.position = Vector2(sz.x * 0.18, -sz.y * 0.35)
+		puff.size = Vector2(sz.x * 0.55, sz.y * 0.65)
+		puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(puff)
+
+		_clouds_layer.add_child(holder)
+
+
+func _build_island_tiles() -> void:
+	var ground_ts: TileSet = TileSet.new()
+	ground_ts.tile_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+	var hills_src: TileSetAtlasSource = TileSetAtlasSource.new()
+	hills_src.texture = HILLS_TEXTURE
+	hills_src.texture_region_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+	var hills_coords: Array[Vector2i] = [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
+		Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1),
+		Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2),
+		Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(5, 5),
+	]
+	for coord in hills_coords:
+		hills_src.create_tile(coord)
+	ground_ts.add_source(hills_src, 0)
+	_ground_layer.tile_set = ground_ts
+	_ground_layer.modulate = ground_tint
+
+	for y in range(island_height):
+		for x in range(island_width):
+			var atlas: Vector2i = Vector2i(1, 1)
+			if y == 0 and x == 0:
+				atlas = Vector2i(0, 0)
+			elif y == 0 and x == island_width - 1:
+				atlas = Vector2i(2, 0)
+			elif y == 0:
+				atlas = Vector2i(1, 0)
+			elif y == island_height - 1 and x == 0:
+				atlas = Vector2i(0, 2)
+			elif y == island_height - 1 and x == island_width - 1:
+				atlas = Vector2i(2, 2)
+			elif y == island_height - 1:
+				atlas = Vector2i(1, 2)
+			elif x == 0:
+				atlas = Vector2i(0, 1)
+			elif x == island_width - 1:
+				atlas = Vector2i(2, 1)
+			else:
+				var h: int = (x * 29 + y * 13) % 17
+				if h == 0:
+					atlas = Vector2i(0, 5)
+				elif h == 4:
+					atlas = Vector2i(1, 5)
+				elif h == 9:
+					atlas = Vector2i(5, 5)
+			_ground_layer.set_cell(Vector2i(x, y), 0, atlas)
+
+
+func _build_perimeter_walls() -> void:
+	var walls: StaticBody2D = StaticBody2D.new()
+	walls.name = "IslandBorderWalls"
+	add_child(walls)
+
+	var w: float = float(island_width * GridConstants.TILE_SIZE)
+	var h: float = float(island_height * GridConstants.TILE_SIZE)
+	var thickness: float = 16.0
+
+	_add_wall_rect(walls, Vector2(w * 0.5, -thickness * 0.5 + 4.0), Vector2(w + 32.0, thickness))
+	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 12.0), Vector2(w + 32.0, thickness))
+	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, h * 0.5), Vector2(thickness, h + 32.0))
+	# West side leaves a walkway onto the return Balloon Dock pier (around y = 96)
+	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, 42.0), Vector2(thickness, 84.0))
+	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, 150.0), Vector2(thickness, 84.0))
+	# West pier end-cap and side railings
+	_add_wall_rect(walls, Vector2(-48.0, 96.0), Vector2(thickness, 36.0))
+	_add_wall_rect(walls, Vector2(-22.0, 82.0), Vector2(48.0, 10.0))
+	_add_wall_rect(walls, Vector2(-22.0, 110.0), Vector2(48.0, 10.0))
+
+
+func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
+	var col: CollisionShape2D = CollisionShape2D.new()
+	var shape: RectangleShape2D = RectangleShape2D.new()
+	shape.size = sz
+	col.shape = shape
+	col.position = pos
+	parent.add_child(col)
+
+
+func _build_return_dock_and_landmarks() -> void:
+	# West return Balloon Dock Pier
+	var pier_sprite: Sprite2D = Sprite2D.new()
+	pier_sprite.name = "ReturnPier"
+	pier_sprite.texture = BRIDGE_TEXTURE
+	pier_sprite.region_enabled = true
+	pier_sprite.region_rect = Rect2(32, 0, 48, 16)
+	pier_sprite.position = Vector2(-20.0, 96.0)
+	pier_sprite.z_index = -1
+	add_child(pier_sprite)
+
+	var dock: InteractableProp = InteractableProp.new()
+	dock.name = "ReturnBalloonDock"
+	dock.prop_id = &"balloon_dock"
+	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu — Mở Bản đồ / Về Đảo Nhà (Miễn phí)"
+	dock.footprint_size = Vector2i(2, 2)
+	dock.position = Vector2(-28.0, 96.0)
+	dock.interacted.connect(_on_prop_interacted)
+	_entities.add_child(dock)
+
+	_balloon_sprite = Sprite2D.new()
+	_balloon_sprite.name = "MooredBalloon"
+	_balloon_sprite.texture = BALLOON_TEXTURE
+	_balloon_sprite.hframes = 2
+	_balloon_sprite.position = Vector2(-62.0, 74.0)
+	_balloon_base_y = _balloon_sprite.position.y
+	_entities.add_child(_balloon_sprite)
+
+	if archetype_override == IslandData.IslandArchetype.WILD:
+		var note_sign: InteractableProp = InteractableProp.new()
+		note_sign.name = "AncientSkyNote"
+		note_sign.prop_id = &"sky_note"
+		note_sign.prompt_text = "[Chuột phải] Đọc bia gỗ cũ"
+		note_sign.feedback_message = "Ghi chú cổ: 'Những hòn đảo mây đi qua rồi lại đi xa — hãy trân trọng mỗi chuyến ghé thăm!'"
+		note_sign.footprint_size = Vector2i(1, 1)
+		note_sign.position = GridConstants.cell_to_world_center(Vector2i(8, 4))
+		var spr: Sprite2D = Sprite2D.new()
+		spr.texture = SIGN_TEXTURE
+		spr.offset = Vector2(0, -4)
+		note_sign.add_child(spr)
+		var col: CollisionShape2D = CollisionShape2D.new()
+		var shp: RectangleShape2D = RectangleShape2D.new()
+		shp.size = Vector2(10, 8)
+		col.shape = shp
+		note_sign.add_child(col)
+		note_sign.interacted.connect(_on_prop_interacted)
+		_entities.add_child(note_sign)
+	elif archetype_override == IslandData.IslandArchetype.SPECIAL_ANCHORABLE:
+		var pedestal: InteractableProp = InteractableProp.new()
+		pedestal.name = "SkyAnchorPedestal"
+		pedestal.prop_id = &"sky_anchor_pedestal"
+		pedestal.prompt_text = "[Chuột phải] Bệ Neo Trời (Kích hoạt Neo trời ở P4)"
+		pedestal.feedback_message = "Bệ cổ đại rung nhẹ — cần chế tạo Neo trời (Sky Anchor) ở mốc P4 để neo vĩnh viễn đảo này!"
+		pedestal.footprint_size = Vector2i(2, 2)
+		pedestal.position = GridConstants.cell_to_world_center(Vector2i(9, 6))
+		var pspr: Sprite2D = Sprite2D.new()
+		pspr.texture = CRYSTAL_TEX
+		pspr.scale = Vector2(1.4, 1.4)
+		pspr.offset = Vector2(0, -4)
+		pedestal.add_child(pspr)
+		var pcol: CollisionShape2D = CollisionShape2D.new()
+		var pshp: RectangleShape2D = RectangleShape2D.new()
+		pshp.size = Vector2(16, 12)
+		pcol.shape = pshp
+		pedestal.add_child(pcol)
+		pedestal.interacted.connect(_on_prop_interacted)
+		_entities.add_child(pedestal)
+
+
+func _populate_from_instance() -> void:
+	for node in _nodes_by_cell.values():
+		if is_instance_valid(node):
+			node.queue_free()
+	_nodes_by_cell.clear()
+
+	if island_instance == null:
+		return
+
+	var markers: Array[Marker2D] = []
+	for child in _spawn_markers_root.get_children():
+		if child is Marker2D:
+			markers.append(child as Marker2D)
+	markers.sort_custom(func(a: Marker2D, b: Marker2D) -> bool: return a.name < b.name)
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = island_instance.seed
+
+	for marker in markers:
+		var m_id: String = String(marker.name)
+		var kind: ResourceNode.NodeKind = _roll_kind_for_archetype(rng, archetype_override)
+
+		var saved: Variant = island_instance.node_states.get(m_id, null)
+		if saved is Dictionary and bool(saved.get("depleted", false)):
+			continue
+
+		var node: ResourceNode = _create_resource_node(m_id, kind, marker.global_position)
+		if saved is Dictionary and saved.has("hp"):
+			node.hp = clampi(int(saved["hp"]), 1, node.max_hp)
+		node.state_changed.connect(_on_resource_node_state_changed)
+		node.feedback_requested.connect(_on_resource_feedback)
+		_entities.add_child(node)
+		_nodes_by_cell[node.get_cell()] = node
+
+
+static func roll_kind_deterministic(seed_val: int, marker_index: int, arch: IslandData.IslandArchetype) -> ResourceNode.NodeKind:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var last_kind: ResourceNode.NodeKind = ResourceNode.NodeKind.TREE
+	for _i in range(marker_index + 1):
+		last_kind = _roll_kind_for_archetype(rng, arch)
+	return last_kind
+
+
+static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandData.IslandArchetype) -> ResourceNode.NodeKind:
+	var r: int = rng.randi_range(1, 100)
+	match arch:
+		IslandData.IslandArchetype.FOREST:
+			if r <= 78:
+				return ResourceNode.NodeKind.TREE
+			if r <= 92:
+				return ResourceNode.NodeKind.STONE
+			return ResourceNode.NodeKind.CHEST
+		IslandData.IslandArchetype.STONE_IRON:
+			if r <= 42:
+				return ResourceNode.NodeKind.STONE
+			if r <= 78:
+				return ResourceNode.NodeKind.IRON_ORE
+			if r <= 94:
+				return ResourceNode.NodeKind.COAL_ORE
+			return ResourceNode.NodeKind.CHEST
+		IslandData.IslandArchetype.WILD:
+			if r <= 40:
+				return ResourceNode.NodeKind.CHEST
+			if r <= 78:
+				return ResourceNode.NodeKind.TREE
+			return ResourceNode.NodeKind.STONE
+		IslandData.IslandArchetype.SPECIAL_ANCHORABLE:
+			if r <= 50:
+				return ResourceNode.NodeKind.CRYSTAL
+			if r <= 80:
+				return ResourceNode.NodeKind.IRON_ORE
+			return ResourceNode.NodeKind.CHEST
+		_:
+			return ResourceNode.NodeKind.TREE
+
+
+func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos: Vector2) -> ResourceNode:
+	var node: ResourceNode = ResourceNode.new()
+	node.marker_id = m_id
+	node.node_kind = kind
+	node.position = GridConstants.cell_to_world_center(GridConstants.world_to_cell(world_pos))
+
+	match kind:
+		ResourceNode.NodeKind.TREE:
+			node.display_name = "Cây sồi"
+			node.max_hp = 3
+			node.hp = 3
+			node.required_tool_id = &"tool_axe"
+			node.drop_item_id = &"material_wood"
+			node.drop_min = 2
+			node.drop_max = 4
+			node.hit_color = Color(0.84, 0.66, 0.42)
+			node.setup_visual(PROPS_TEXTURE, Rect2(16, 0, 32, 32), Vector2(0, -12), Vector2(12, 8))
+		ResourceNode.NodeKind.STONE:
+			node.display_name = "Đá tảng"
+			node.max_hp = 3
+			node.hp = 3
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"material_stone"
+			node.drop_min = 2
+			node.drop_max = 3
+			node.hit_color = Color(0.80, 0.82, 0.85)
+			node.setup_visual(ROCK_STONE_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.COAL_ORE:
+			node.display_name = "Mỏ than"
+			node.max_hp = 3
+			node.hp = 3
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"ore_coal"
+			node.drop_min = 1
+			node.drop_max = 3
+			node.hit_color = Color(0.50, 0.52, 0.58)
+			node.setup_visual(ORE_COAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.IRON_ORE:
+			node.display_name = "Mạch quặng sắt"
+			node.max_hp = 4
+			node.hp = 4
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"ore_iron"
+			node.drop_min = 1
+			node.drop_max = 3
+			node.hit_color = Color(0.84, 0.72, 0.60)
+			node.setup_visual(ORE_IRON_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.CRYSTAL:
+			node.display_name = "Cụm Tinh Thể Tím"
+			node.max_hp = 4
+			node.hp = 4
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"crystal_amethyst"
+			node.drop_min = 1
+			node.drop_max = 2
+			node.hit_color = Color(0.76, 0.58, 0.96)
+			node.setup_visual(CRYSTAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.CHEST:
+			node.display_name = "Rương kho báu nhỏ"
+			node.max_hp = 1
+			node.hp = 1
+			node.drop_item_id = &"seed_pumpkin"
+			node.drop_min = 1
+			node.drop_max = 2
+			node.loot_coins = 35
+			node.hit_color = Color(1.0, 0.88, 0.44)
+			node.setup_visual(CHEST_TEXTURE, Rect2(0, 0, 32, 32), Vector2(0, -4), Vector2(14, 10))
+
+	return node
+
+
+func _on_resource_node_state_changed(m_id: String, new_hp: int, depleted: bool) -> void:
+	if island_instance == null:
+		return
+	island_instance.node_states[m_id] = {
+		"hp": new_hp,
+		"depleted": depleted,
+	}
+	if depleted:
+		for cell in _nodes_by_cell.keys():
+			var n: ResourceNode = _nodes_by_cell[cell] as ResourceNode
+			if n != null and n.marker_id == m_id:
+				_nodes_by_cell.erase(cell)
+				break
+
+
+func _on_resource_feedback(message: String, world_pos: Vector2, accent_color: Color) -> void:
+	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+	fx.accent_color = accent_color
+	fx.global_position = world_pos
+	add_child(fx)
+	if not message.is_empty():
+		feedback_emitted.emit(message)
+
+
+func _on_prop_interacted(prop_id: StringName, message: String) -> void:
+	if prop_id == &"balloon_dock":
+		dock_map_requested.emit()
+		return
+	if not message.is_empty():
+		feedback_emitted.emit(message)
+
+
+func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
+	var node: ResourceNode = _nodes_by_cell.get(target_cell, null) as ResourceNode
+	if node != null and is_instance_valid(node):
+		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
+		var tier: int = item_data.tool_tier if item_data != null else 1
+		var res: Dictionary = node.hit_by_tool(tool_id, tier)
+		if not String(res.get("message", "")).is_empty():
+			feedback_emitted.emit(String(res["message"]))
+		return
+
+	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+	fx.global_position = GridConstants.cell_to_world_center(target_cell)
+	add_child(fx)
+
+
+func _on_resource_interact_requested(node: ResourceNode) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var res: Dictionary = node.open_chest()
+	if not String(res.get("message", "")).is_empty():
+		feedback_emitted.emit(String(res["message"]))

@@ -7,6 +7,7 @@ signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String)
 signal sleep_requested()
 signal dock_map_requested()
+signal storage_requested()
 
 const ISLAND_WIDTH: int = 20
 const ISLAND_HEIGHT: int = 12
@@ -16,6 +17,7 @@ const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const HOUSE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const CHEST_TEXTURE: Texture2D = preload("res://assets/sprites/resources/chests/chest_oak.png")
 const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 
@@ -158,9 +160,21 @@ func _build_farm_controller() -> void:
 	add_child(_farm_controller)
 	_farm_controller.setup(_soil_layer, _entities, FARMABLE_AREA)
 
-	# Pre-till a starter 4-plot row so the player immediately spots the farm clearing
-	for fx in range(8, 12):
-		_farm_controller.try_till(Vector2i(fx, 7))
+	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+	if home_inst != null and not home_inst.farm_plots.is_empty():
+		_farm_controller.import_plots_dict(home_inst.farm_plots)
+	else:
+		# Pre-till a starter 4-plot row on first load
+		for fx in range(8, 12):
+			_farm_controller.try_till(Vector2i(fx, 7))
+
+
+func sync_farm_to_instance() -> void:
+	if _farm_controller == null:
+		return
+	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+	if home_inst != null:
+		home_inst.farm_plots = _farm_controller.export_plots_dict()
 
 
 func _build_perimeter_walls() -> void:
@@ -216,6 +230,27 @@ func _build_props_and_interactables() -> void:
 	house.add_child(house_col)
 	house.interacted.connect(_on_prop_interacted)
 	_entities.add_child(house)
+
+	# 1b. Home Storage Chest right beside the Farmhouse
+	var chest: InteractableProp = InteractableProp.new()
+	chest.name = "StorageChest"
+	chest.prop_id = &"storage_chest"
+	chest.prompt_text = "[Chuột phải] Mở Rương Kho Đảo Nhà"
+	chest.footprint_size = Vector2i(1, 1)
+	chest.position = GridConstants.cell_to_world_center(Vector2i(7, 3))
+	var chest_spr: Sprite2D = Sprite2D.new()
+	chest_spr.texture = CHEST_TEXTURE
+	chest_spr.region_enabled = true
+	chest_spr.region_rect = Rect2(0, 0, 32, 32)
+	chest_spr.offset = Vector2(0, -4)
+	chest.add_child(chest_spr)
+	var chest_col: CollisionShape2D = CollisionShape2D.new()
+	var chest_shp: RectangleShape2D = RectangleShape2D.new()
+	chest_shp.size = Vector2(14, 10)
+	chest_col.shape = chest_shp
+	chest.add_child(chest_col)
+	chest.interacted.connect(_on_prop_interacted)
+	_entities.add_child(chest)
 
 	# 2. East Balloon Dock Pier
 	var pier_sprite: Sprite2D = Sprite2D.new()
@@ -309,6 +344,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()
+		return
+	if prop_id == &"storage_chest":
+		storage_requested.emit()
 		return
 	if not message.is_empty():
 		feedback_emitted.emit(message)

@@ -1,0 +1,133 @@
+class_name ResourceNode
+extends StaticBody2D
+## Harvestable tree, rock, ore, crystal, or loot chest on visiting islands.
+## Persists hp & depleted state directly into IslandInstance.node_states[marker_id].
+
+signal state_changed(marker_id: String, hp: int, depleted: bool)
+signal feedback_requested(message: String, world_pos: Vector2, accent_color: Color)
+
+enum NodeKind {
+	TREE,
+	STONE,
+	IRON_ORE,
+	COAL_ORE,
+	CRYSTAL,
+	CHEST,
+}
+
+var marker_id: String = ""
+var node_kind: NodeKind = NodeKind.TREE
+var display_name: String = "Tài nguyên"
+var max_hp: int = 3
+var hp: int = 3
+var required_tool_id: StringName = &"tool_axe"
+var required_tool_tier: int = 1
+var drop_item_id: StringName = &"material_wood"
+var drop_min: int = 2
+var drop_max: int = 3
+var hit_color: Color = Color(0.86, 0.68, 0.42)
+var loot_coins: int = 0
+
+var _sprite: Sprite2D = null
+var _shake_timer: float = 0.0
+var _base_sprite_pos: Vector2 = Vector2.ZERO
+
+
+func _ready() -> void:
+	add_to_group("resource_node")
+
+
+func setup_visual(tex: Texture2D, region: Rect2, sprite_offset: Vector2, col_size: Vector2) -> void:
+	_sprite = Sprite2D.new()
+	_sprite.texture = tex
+	if region.size != Vector2.ZERO:
+		_sprite.region_enabled = true
+		_sprite.region_rect = region
+	_sprite.offset = sprite_offset
+	add_child(_sprite)
+	_base_sprite_pos = _sprite.position
+
+	var col: CollisionShape2D = CollisionShape2D.new()
+	var shp: RectangleShape2D = RectangleShape2D.new()
+	shp.size = col_size
+	col.shape = shp
+	col.position = Vector2(0, -2)
+	add_child(col)
+
+
+func _process(delta: float) -> void:
+	if _shake_timer > 0.0 and _sprite != null:
+		_shake_timer -= delta
+		if _shake_timer <= 0.0:
+			_sprite.position = _base_sprite_pos
+		else:
+			_sprite.position = _base_sprite_pos + Vector2(randf_range(-1.5, 1.5), 0.0)
+
+
+func get_cell() -> Vector2i:
+	return GridConstants.world_to_cell(global_position)
+
+
+func get_hover_prompt() -> String:
+	if node_kind == NodeKind.CHEST:
+		return "[Chuột phải] Mở %s" % display_name
+	var tool_label: String = "Rìu" if required_tool_id == &"tool_axe" else "Cuốc chim"
+	return "%s (%d/%d • Dùng %s)" % [display_name, hp, max_hp, tool_label]
+
+
+func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
+	if node_kind == NodeKind.CHEST:
+		return { "ok": false, "message": "Hãy Click chuột phải để mở rương." }
+	if tool_id != required_tool_id:
+		var need: String = "Rìu" if required_tool_id == &"tool_axe" else "Cuốc chim"
+		return { "ok": false, "message": "Cần dùng %s để khai thác %s." % [need, display_name] }
+	if tool_tier < required_tool_tier:
+		return { "ok": false, "message": "Công cụ cần Cấp %d trở lên để khai thác %s." % [required_tool_tier, display_name] }
+
+	_shake_timer = 0.16
+	if hp > 1:
+		hp -= 1
+		state_changed.emit(marker_id, hp, false)
+		feedback_requested.emit("%s (%d/%d)" % [display_name, hp, max_hp], global_position, hit_color)
+		return { "ok": true, "depleted": false, "message": "" }
+
+	# Final hit: check bag space BEFORE depleting (GDD Invariant #3: never lose items when bag full!)
+	var qty: int = randi_range(drop_min, drop_max)
+	if not InventoryManager.can_add_item(drop_item_id, qty):
+		InventoryManager.inventory_full.emit(drop_item_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ hoặc về đảo chính." }
+
+	InventoryManager.add_item(drop_item_id, qty)
+	hp = 0
+	state_changed.emit(marker_id, 0, true)
+	var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
+	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
+	feedback_requested.emit("Nhận +%d %s!" % [qty, item_name], global_position, hit_color)
+	queue_free()
+	return { "ok": true, "depleted": true, "message": "" }
+
+
+func open_chest() -> Dictionary:
+	if node_kind != NodeKind.CHEST:
+		return { "ok": false, "message": "" }
+
+	var qty: int = randi_range(drop_min, drop_max)
+	if drop_item_id != &"" and not InventoryManager.can_add_item(drop_item_id, qty):
+		InventoryManager.inventory_full.emit(drop_item_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Chưa thể mở rương." }
+
+	var parts: Array[String] = []
+	if drop_item_id != &"" and qty > 0:
+		InventoryManager.add_item(drop_item_id, qty)
+		var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
+		parts.append("+%d %s" % [qty, item_data.display_name if item_data != null else String(drop_item_id)])
+	if loot_coins > 0:
+		InventoryManager.add_coins(loot_coins)
+		parts.append("+%d Xu" % loot_coins)
+
+	hp = 0
+	state_changed.emit(marker_id, 0, true)
+	var msg: String = "Mở rương: %s!" % ", ".join(parts)
+	feedback_requested.emit(msg, global_position, Color(1.0, 0.88, 0.42))
+	queue_free()
+	return { "ok": true, "message": msg }

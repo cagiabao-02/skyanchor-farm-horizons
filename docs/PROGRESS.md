@@ -11,7 +11,7 @@
 | **P0** | Di chuyển & Tương tác lõi (Stardew-style) | 🟢 Done | 4/4 | Nhánh `feat/p0-home-island-movement` |
 | **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | 🟢 Done | 4/4 | Nhánh `feat/p1-farming-day-night` |
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | 🟢 Done | 4/4 | Nhánh `feat/p2-islands-world-map` |
-| **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
+| **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | 🟢 Done | 4/4 | Nhánh `feat/p3-balloon-visiting-islands` |
 | **P4** | Chế tạo, Kinh tế, Neo đảo & Save/Load | ⚪ Not Started | 0/4 | |
 | **P5** | Alpha Polish, Art/Audio & Cân bằng | ⚪ Not Started | 0/4 | |
 
@@ -43,10 +43,10 @@
 - [x] **P2.4** Unit tests `test_island_manager.gd`
 
 ### P3 — Khinh khí cầu, Đảo phụ Hybrid & Khai thác
-- [ ] **P3.1** `BalloonDock` & luồng bay tự động + chuyển cảnh + tự về an toàn lúc 22:00
-- [ ] **P3.2** 4 scene đảo phụ Hybrid (`forest`, `stone_iron`, `wild`, `special_anchorable`) + `hydrate(seed)`
-- [ ] **P3.3** `ResourceNode` (chặt cây, đào đá/quặng, mở rương) lưu `node_states` vào `IslandInstance`
-- [ ] **P3.4** Kho đảo chính (Storage Chest) & xử lý túi đầy an toàn
+- [x] **P3.1** `BalloonDock` & luồng bay tự động + chuyển cảnh + tự về an toàn lúc 01:00
+- [x] **P3.2** 4 scene đảo phụ Hybrid (`forest`, `stone_iron`, `wild`, `special_anchorable`) + `hydrate(seed)`
+- [x] **P3.3** `ResourceNode` (chặt cây, đào đá/quặng, mở rương) lưu `node_states` vào `IslandInstance`
+- [x] **P3.4** Kho đảo chính (Storage Chest) & xử lý túi đầy an toàn
 
 ### P4 — Chế tạo, Kinh tế, Neo Đảo & Lưu/Tải
 - [ ] **P4.1** Thùng bán/mua hạt giống & cơ chế bảo vệ vật phẩm không cho bán nhầm

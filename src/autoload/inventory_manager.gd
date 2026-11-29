@@ -3,6 +3,7 @@ extends Node
 ## and immutable ItemData / CropData registries loaded from res://data/.
 
 const BAG_SLOT_COUNT: int = 20
+const STORAGE_SLOT_COUNT: int = 20
 const HOTBAR_SLOT_COUNT: int = 9
 const DEFAULT_MAX_STACK: int = 99
 const ITEMS_DIR: String = "res://data/items"
@@ -26,6 +27,7 @@ var _crop_registry: Dictionary = {}
 func _ready() -> void:
 	load_registries()
 	_init_empty_bag()
+	_init_empty_storage()
 	seed_starter_loadout()
 
 
@@ -84,6 +86,93 @@ func _init_empty_bag() -> void:
 	bag_slots.clear()
 	for _i in range(BAG_SLOT_COUNT):
 		bag_slots.append({})
+
+
+func _init_empty_storage() -> void:
+	if storage_slots.size() == STORAGE_SLOT_COUNT:
+		return
+	storage_slots.clear()
+	for _i in range(STORAGE_SLOT_COUNT):
+		storage_slots.append({})
+
+
+func reset_storage() -> void:
+	storage_slots.clear()
+	_init_empty_storage()
+	storage_changed.emit()
+
+
+func _add_to_container(container: Array[Dictionary], item_id: StringName, count: int) -> int:
+	if count <= 0 or item_id == &"":
+		return 0
+	var max_stack: int = get_max_stack_for(item_id)
+	var id_str: String = String(item_id)
+	var remaining: int = count
+
+	for i in range(container.size()):
+		if remaining <= 0:
+			break
+		var slot: Dictionary = container[i]
+		if slot.get("item_id", "") == id_str:
+			var cur: int = int(slot.get("count", 0))
+			var space: int = maxi(0, max_stack - cur)
+			if space > 0:
+				var to_add: int = mini(space, remaining)
+				slot["count"] = cur + to_add
+				remaining -= to_add
+
+	for i in range(container.size()):
+		if remaining <= 0:
+			break
+		if container[i].is_empty():
+			var to_add: int = mini(max_stack, remaining)
+			container[i] = { "item_id": id_str, "count": to_add }
+			remaining -= to_add
+
+	return remaining
+
+
+func transfer_bag_to_storage(bag_index: int) -> bool:
+	_init_empty_storage()
+	if bag_index < 0 or bag_index >= bag_slots.size():
+		return false
+	var slot: Dictionary = bag_slots[bag_index]
+	if slot.is_empty():
+		return false
+	var item_id: StringName = StringName(slot.get("item_id", ""))
+	var cnt: int = int(slot.get("count", 0))
+	var leftover: int = _add_to_container(storage_slots, item_id, cnt)
+	if leftover == cnt:
+		return false
+	if leftover <= 0:
+		bag_slots[bag_index] = {}
+	else:
+		slot["count"] = leftover
+	inventory_changed.emit()
+	storage_changed.emit()
+	return true
+
+
+func transfer_storage_to_bag(storage_index: int) -> bool:
+	_init_empty_storage()
+	if storage_index < 0 or storage_index >= storage_slots.size():
+		return false
+	var slot: Dictionary = storage_slots[storage_index]
+	if slot.is_empty():
+		return false
+	var item_id: StringName = StringName(slot.get("item_id", ""))
+	var cnt: int = int(slot.get("count", 0))
+	var leftover: int = _add_to_container(bag_slots, item_id, cnt)
+	if leftover == cnt:
+		inventory_full.emit(item_id)
+		return false
+	if leftover <= 0:
+		storage_slots[storage_index] = {}
+	else:
+		slot["count"] = leftover
+	inventory_changed.emit()
+	storage_changed.emit()
+	return true
 
 
 func reset_bag() -> void:

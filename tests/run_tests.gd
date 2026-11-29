@@ -9,6 +9,7 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/test_inventory_manager.gd",
 	"res://tests/test_farming.gd",
 	"res://tests/test_island_manager.gd",
+	"res://tests/test_p3_resources.gd",
 ]
 
 

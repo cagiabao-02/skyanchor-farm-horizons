@@ -1,9 +1,15 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/core/main.gd" id="1_main_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar_ui.tscn" id="2_hotbar_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_ui.tscn" id="3_inv_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/world_map_ui.tscn" id="4_map_scene"]
+[ext_resource type="PackedScene" path="res://scenes/ui/storage_ui.tscn" id="5_storage_scene"]
+[ext_resource type="Texture2D" path="res://assets/sprites/balloon/hot_air_balloon.png" id="6_balloon_tex"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_balloon_frame"]
+atlas = ExtResource("6_balloon_tex")
+region = Rect2(0, 0, 48, 64)
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main_script")
@@ -31,8 +37,8 @@ mouse_filter = 2
 layout_mode = 0
 offset_left = 6.0
 offset_top = 6.0
-offset_right = 148.0
-offset_bottom = 24.0
+offset_right = 166.0
+offset_bottom = 26.0
 mouse_filter = 2
 
 [node name="StatusRow" type="HBoxContainer" parent="UI/HUD/StatusPanel"]
@@ -57,10 +63,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -215.0
-offset_top = 24.0
-offset_right = 215.0
-offset_bottom = 40.0
+offset_left = -225.0
+offset_top = 26.0
+offset_right = 225.0
+offset_bottom = 44.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 0.96, 0.78, 1)
 theme_override_colors/font_shadow_color = Color(0.15, 0.11, 0.11, 0.9)
@@ -76,13 +82,13 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -210.0
+offset_left = -215.0
 offset_top = -62.0
-offset_right = 210.0
-offset_bottom = -48.0
+offset_right = 215.0
+offset_bottom = -46.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.75, 1, 0.84, 1)
+theme_override_colors/font_color = Color(0.84, 1, 0.88, 1)
 theme_override_colors/font_shadow_color = Color(0.12, 0.12, 0.12, 0.95)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
@@ -93,7 +99,42 @@ horizontal_alignment = 1
 
 [node name="InventoryUI" parent="UI" instance=ExtResource("3_inv_scene")]
 
+[node name="StorageUI" parent="UI" instance=ExtResource("5_storage_scene")]
+
 [node name="WorldMapUI" parent="UI" instance=ExtResource("4_map_scene")]
+
+[node name="BalloonFlightOverlay" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.568627, 0.819608, 0.92549, 1)
+
+[node name="FlightBalloon" type="TextureRect" parent="UI/BalloonFlightOverlay"]
+offset_left = 216.0
+offset_top = 100.0
+offset_right = 264.0
+offset_bottom = 164.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_balloon_frame")
+stretch_mode = 5
+
+[node name="FlightLabel" type="Label" parent="UI/BalloonFlightOverlay"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -64.0
+offset_bottom = -42.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
+theme_override_font_sizes/font_size = 13
+text = "Khinh khí cầu đang bay..."
+horizontal_alignment = 1
 
 [node name="FadeOverlay" type="ColorRect" parent="UI"]
 anchors_preset = 15

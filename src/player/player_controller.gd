@@ -97,6 +97,7 @@ func play_tool_action(tool_id: StringName, target_cell: Vector2i) -> bool:
 
 	_walk_sprite.visible = false
 	_action_sprite.visible = true
+	_action_sprite.scale = Vector2(0.94, 1.08)
 	_apply_action_frame(0)
 	return true
 
@@ -106,12 +107,16 @@ func _update_tool_action(delta: float) -> void:
 	if _action_phase == 0 and _action_timer >= ACTION_WINDUP_SEC:
 		_action_phase = 1
 		_apply_action_frame(1)
+		_action_sprite.scale = Vector2(1.10, 0.90)
 		tool_action_triggered.emit(_active_tool_id, _pending_target_cell)
-	elif _action_phase == 1 and _action_timer >= ACTION_WINDUP_SEC + ACTION_STRIKE_SEC:
-		_is_performing_action = false
-		_action_sprite.visible = false
-		_walk_sprite.visible = true
-		_update_walk_frame()
+	elif _action_phase == 1:
+		_action_sprite.scale = _action_sprite.scale.lerp(Vector2.ONE, clampf(delta * 16.0, 0.0, 1.0))
+		if _action_timer >= ACTION_WINDUP_SEC + ACTION_STRIKE_SEC:
+			_is_performing_action = false
+			_action_sprite.scale = Vector2.ONE
+			_action_sprite.visible = false
+			_walk_sprite.visible = true
+			_update_walk_frame()
 
 
 func _apply_action_frame(phase: int) -> void:

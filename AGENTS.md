@@ -56,6 +56,7 @@ Tài liệu này là bộ quy chuẩn bắt buộc cho mọi AI coding agent (An
 - **Kích thước ô lưới & Asset:**
   - Luôn đọc kích thước ô từ `GridConstants.TILE_SIZE` thay vì hardcode `16` hoặc `32`.
   - Khi người dùng thêm asset pack vào `res://assets/`, kiểm tra kích thước thực tế trước khi cấu hình `TileSet` và viewport.
+  - **Quy chuẩn vẽ Pixel Art đồng bộ Sprout Lands:** Khi vẽ thêm sprite mới (khinh khí cầu, Neo trời, công trình, nhân vật...), **không dùng viền đen** — bắt buộc dùng viền nâu ấm dịu **`#90625d`** (đồ gỗ/prop) hoặc **`#865856`** (nhân vật/vật thể chính), mắt/bóng đậm **`#6a4452`**, và bảng màu pastel ấm theo Mục 2.1 của `docs/ARCHITECTURE.md`.
 - **Save/Load an toàn:**
   - Save JSON tham chiếu `item_id` / `data_id` ổn định, **không lưu đường dẫn `res://...` trực tiếp** làm khóa định danh.
   - Ghi atomic (`.tmp` → validate → xoay `.bak` → rename `.json`). Không âm thầm ghi đè save lỗi bằng game mới.

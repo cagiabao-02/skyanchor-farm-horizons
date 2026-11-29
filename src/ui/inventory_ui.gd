@@ -1,23 +1,42 @@
 class_name InventoryUI
 extends Control
-## Compact 20-slot player bag overlay toggled with Tab / I (closed with Tab / I / Esc).
+## Cozy 20-slot wooden player bag overlay toggled with Tab / I (closed with Tab / I / Esc).
 
-const SLOT_SIZE: Vector2 = Vector2(24, 24)
-const BG_COLOR: Color = Color(0.24, 0.18, 0.16, 0.94)
-const BORDER_COLOR: Color = Color(0.58, 0.45, 0.35, 1.0)
+const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
+const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
+const SLOT_SIZE: Vector2 = Vector2(26, 26)
 
 @onready var _grid: GridContainer = $Center/Panel/VBox/Grid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
 
+var _slot_panels: Array[PanelContainer] = []
 var _slot_icons: Array[TextureRect] = []
 var _slot_counts: Array[Label] = []
+var _sb_normal: StyleBoxTexture = null
+var _sb_hover: StyleBoxTexture = null
 
 
 func _ready() -> void:
 	visible = false
+	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
+	_sb_hover = _make_slot_style(SLOT_TEX_HOVER)
 	_build_grid()
 	InventoryManager.inventory_changed.connect(_refresh)
 	_refresh()
+
+
+func _make_slot_style(tex: Texture2D) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 4.0
+	sb.texture_margin_top = 4.0
+	sb.texture_margin_right = 4.0
+	sb.texture_margin_bottom = 5.0
+	sb.content_margin_left = 3.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_right = 3.0
+	sb.content_margin_bottom = 3.0
+	return sb
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -47,18 +66,14 @@ func set_open(open: bool) -> void:
 func _build_grid() -> void:
 	for child in _grid.get_children():
 		child.queue_free()
+	_slot_panels.clear()
 	_slot_icons.clear()
 	_slot_counts.clear()
 
 	for i in range(InventoryManager.BAG_SLOT_COUNT):
 		var panel: PanelContainer = PanelContainer.new()
 		panel.custom_minimum_size = SLOT_SIZE
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = BG_COLOR
-		sb.border_color = BORDER_COLOR
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(2)
-		panel.add_theme_stylebox_override("panel", sb)
+		panel.add_theme_stylebox_override("panel", _sb_normal)
 
 		var box: Control = Control.new()
 		box.custom_minimum_size = Vector2(20, 20)
@@ -78,12 +93,17 @@ func _build_grid() -> void:
 		cnt_lbl.size = Vector2(13, 10)
 		cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cnt_lbl.add_theme_font_size_override("font_size", 7)
-		cnt_lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.88, 1.0))
+		cnt_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+		cnt_lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.86, 0.9))
+		cnt_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		cnt_lbl.add_theme_constant_override("shadow_offset_y", 1)
 		cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(cnt_lbl)
 
 		panel.mouse_entered.connect(_on_slot_hovered.bind(i))
+		panel.mouse_exited.connect(_on_slot_exited.bind(i))
 		_grid.add_child(panel)
+		_slot_panels.append(panel)
 		_slot_icons.append(icon)
 		_slot_counts.append(cnt_lbl)
 
@@ -91,14 +111,20 @@ func _build_grid() -> void:
 func _on_slot_hovered(index: int) -> void:
 	if index < 0 or index >= InventoryManager.bag_slots.size():
 		return
+	_slot_panels[index].add_theme_stylebox_override("panel", _sb_hover)
 	var slot: Dictionary = InventoryManager.bag_slots[index]
 	var item_id: StringName = StringName(slot.get("item_id", ""))
 	var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
 	if data != null:
 		var cnt: int = int(slot.get("count", 0))
-		_info_label.text = "%s (x%d) • Giá bán: %d xu" % [data.display_name, cnt, data.sell_price]
+		_info_label.text = "%s (x%d) • Giá bán: %d Xu" % [data.display_name, cnt, data.sell_price]
 	else:
 		_info_label.text = "Ô trống"
+
+
+func _on_slot_exited(index: int) -> void:
+	if index >= 0 and index < _slot_panels.size():
+		_slot_panels[index].add_theme_stylebox_override("panel", _sb_normal)
 
 
 func _refresh() -> void:

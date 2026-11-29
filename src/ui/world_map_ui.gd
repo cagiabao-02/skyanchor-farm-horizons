@@ -5,14 +5,15 @@ extends Control
 
 signal travel_requested(instance_id: String)
 
-const COLOR_ROW_BG: Color = Color(0.22, 0.18, 0.17, 0.92)
-const COLOR_ROW_SELECTED: Color = Color(0.36, 0.28, 0.22, 0.98)
-const COLOR_BORDER_NORMAL: Color = Color(0.55, 0.44, 0.36, 1.0)
-const COLOR_BORDER_SELECTED: Color = Color(0.98, 0.85, 0.44, 1.0)
+const BTN_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
+const BTN_TEX_SELECTED: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
+const PANEL_TEX_INNER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 
 @onready var _header_label: Label = $Center/Panel/VBox/TopBar/HeaderLabel
 @onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
 @onready var _island_list: VBoxContainer = $Center/Panel/VBox/Body/LeftScroll/IslandList
+@onready var _right_panel: PanelContainer = $Center/Panel/VBox/Body/RightPanel
+@onready var _log_panel: PanelContainer = $Center/Panel/VBox/LogPanel
 @onready var _detail_name: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/IslandName
 @onready var _detail_meta: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/IslandMeta
 @onready var _detail_desc: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/Description
@@ -24,10 +25,18 @@ const COLOR_BORDER_SELECTED: Color = Color(0.98, 0.85, 0.44, 1.0)
 
 var _opened_from_dock: bool = false
 var _selected_instance_id: String = IslandManager.HOME_INSTANCE_ID
+var _sb_row_normal: StyleBoxTexture = null
+var _sb_row_selected: StyleBoxTexture = null
 
 
 func _ready() -> void:
 	visible = false
+	_sb_row_normal = _make_tex_box(BTN_TEX_NORMAL, 6.0, 5.0)
+	_sb_row_selected = _make_tex_box(BTN_TEX_SELECTED, 6.0, 5.0)
+	var inner_box: StyleBoxTexture = _make_tex_box(PANEL_TEX_INNER, 5.0, 5.0)
+	_right_panel.add_theme_stylebox_override("panel", inner_box)
+	_log_panel.add_theme_stylebox_override("panel", inner_box)
+
 	_close_btn.pressed.connect(func() -> void: close_map())
 	_travel_btn.pressed.connect(_on_travel_button_pressed)
 
@@ -36,6 +45,20 @@ func _ready() -> void:
 	IslandManager.island_anchored.connect(func(_id: String) -> void: _refresh_if_open())
 	IslandManager.notification_logged.connect(func(_e: Dictionary) -> void: _refresh_if_open())
 	TimeManager.time_changed.connect(func(_d: int, _h: int, _m: int) -> void: _refresh_if_open())
+
+
+func _make_tex_box(tex: Texture2D, margin_h: float, margin_v: float) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = margin_h
+	sb.texture_margin_top = margin_v
+	sb.texture_margin_right = margin_h
+	sb.texture_margin_bottom = margin_v + 1.0
+	sb.content_margin_left = 6.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_right = 6.0
+	sb.content_margin_bottom = 4.0
+	return sb
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -99,14 +122,10 @@ func _refresh() -> void:
 		btn.custom_minimum_size = Vector2(180, 20)
 
 		var is_selected: bool = (inst.instance_id == _selected_instance_id)
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = COLOR_ROW_SELECTED if is_selected else COLOR_ROW_BG
-		sb.border_color = COLOR_BORDER_SELECTED if is_selected else COLOR_BORDER_NORMAL
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(2)
+		var sb: StyleBoxTexture = _sb_row_selected if is_selected else _sb_row_normal
 		btn.add_theme_stylebox_override("normal", sb)
-		btn.add_theme_stylebox_override("hover", sb)
-		btn.add_theme_stylebox_override("pressed", sb)
+		btn.add_theme_stylebox_override("hover", _sb_row_selected)
+		btn.add_theme_stylebox_override("pressed", _sb_row_selected)
 		btn.pressed.connect(_on_island_selected.bind(inst.instance_id))
 		_island_list.add_child(btn)
 

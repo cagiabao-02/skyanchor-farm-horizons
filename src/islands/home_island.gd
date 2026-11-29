@@ -16,6 +16,7 @@ const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const HOUSE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 
 const TOOL_COLORS: Dictionary = {
@@ -34,6 +35,9 @@ const TOOL_COLORS: Dictionary = {
 @onready var _clouds_layer: Node2D = $SkyBackdrop/Clouds
 
 var _farm_controller: FarmLayerController = null
+var _balloon_sprite: Sprite2D = null
+var _balloon_base_y: float = 0.0
+var _balloon_time: float = 0.0
 
 
 func _ready() -> void:
@@ -58,6 +62,11 @@ func move_player_to_arrival() -> void:
 
 
 func _process(delta: float) -> void:
+	_balloon_time += delta
+	if _balloon_sprite != null:
+		_balloon_sprite.position.y = _balloon_base_y + sin(_balloon_time * 2.2) * 2.5
+		_balloon_sprite.frame = int(_balloon_time * 4.0) % 2
+
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
 		if cloud != null:
@@ -227,6 +236,15 @@ func _build_props_and_interactables() -> void:
 	dock.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 28.0, 96.0)
 	dock.interacted.connect(_on_prop_interacted)
 	_entities.add_child(dock)
+
+	# Moored Hot Air Balloon floating gently off the east pier
+	_balloon_sprite = Sprite2D.new()
+	_balloon_sprite.name = "MooredBalloon"
+	_balloon_sprite.texture = BALLOON_TEXTURE
+	_balloon_sprite.hframes = 2
+	_balloon_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 64.0, 74.0)
+	_balloon_base_y = _balloon_sprite.position.y
+	_entities.add_child(_balloon_sprite)
 
 	# 3. Welcome Signpost
 	var sign_prop: InteractableProp = InteractableProp.new()

@@ -1,12 +1,10 @@
 class_name HotbarUI
 extends Control
-## Bottom hotbar displaying 9 slots with icons & stack counts from InventoryManager.
+## Bottom hotbar displaying 9 wooden slots with icons & stack counts from InventoryManager.
 
-const SLOT_SIZE: Vector2 = Vector2(22, 22)
-const STYLE_BG_NORMAL: Color = Color(0.24, 0.18, 0.16, 0.88)
-const STYLE_BORDER_NORMAL: Color = Color(0.55, 0.42, 0.34, 1.0)
-const STYLE_BG_ACTIVE: Color = Color(0.36, 0.27, 0.20, 0.96)
-const STYLE_BORDER_ACTIVE: Color = Color(0.98, 0.85, 0.42, 1.0)
+const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
+const SLOT_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
+const SLOT_SIZE: Vector2 = Vector2(24, 24)
 
 @onready var _slots_row: HBoxContainer = $VBox/Panel/SlotsRow
 @onready var _active_label: Label = $VBox/ActiveToolLabel
@@ -14,13 +12,32 @@ const STYLE_BORDER_ACTIVE: Color = Color(0.98, 0.85, 0.42, 1.0)
 var _slot_panels: Array[PanelContainer] = []
 var _slot_icons: Array[TextureRect] = []
 var _slot_counts: Array[Label] = []
+var _sb_normal: StyleBoxTexture = null
+var _sb_active: StyleBoxTexture = null
 
 
 func _ready() -> void:
+	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL, Color.WHITE)
+	_sb_active = _make_slot_style(SLOT_TEX_ACTIVE, Color(1.04, 1.02, 0.94, 1.0))
 	_build_slot_widgets()
 	InventoryManager.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	InventoryManager.inventory_changed.connect(_refresh_all_slots)
 	_refresh_all_slots()
+
+
+func _make_slot_style(tex: Texture2D, tint: Color) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 4.0
+	sb.texture_margin_top = 4.0
+	sb.texture_margin_right = 4.0
+	sb.texture_margin_bottom = 5.0
+	sb.content_margin_left = 2.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_right = 2.0
+	sb.content_margin_bottom = 2.0
+	sb.modulate_color = tint
+	return sb
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -64,7 +81,6 @@ func _build_slot_widgets() -> void:
 		var icon: TextureRect = TextureRect.new()
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.custom_minimum_size = Vector2(16, 16)
 		icon.position = Vector2(1, 1)
 		icon.size = Vector2(16, 16)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,18 +90,18 @@ func _build_slot_widgets() -> void:
 		num_lbl.text = str(i + 1)
 		num_lbl.position = Vector2(1, -1)
 		num_lbl.add_theme_font_size_override("font_size", 6)
-		num_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 0.65))
+		num_lbl.add_theme_color_override("font_color", Color(0.45, 0.30, 0.24, 0.85))
 		num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(num_lbl)
 
 		var count_lbl: Label = Label.new()
 		count_lbl.text = ""
-		count_lbl.position = Vector2(6, 9)
-		count_lbl.size = Vector2(12, 10)
+		count_lbl.position = Vector2(5, 9)
+		count_lbl.size = Vector2(13, 10)
 		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		count_lbl.add_theme_font_size_override("font_size", 7)
-		count_lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.88, 1.0))
-		count_lbl.add_theme_color_override("font_shadow_color", Color(0.1, 0.08, 0.08, 0.95))
+		count_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+		count_lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.86, 0.9))
 		count_lbl.add_theme_constant_override("shadow_offset_x", 1)
 		count_lbl.add_theme_constant_override("shadow_offset_y", 1)
 		count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,12 +128,7 @@ func _refresh_all_slots() -> void:
 	var active_idx: int = InventoryManager.selected_hotbar_index
 	for i in range(_slot_panels.size()):
 		var is_active: bool = (i == active_idx)
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = STYLE_BG_ACTIVE if is_active else STYLE_BG_NORMAL
-		sb.border_color = STYLE_BORDER_ACTIVE if is_active else STYLE_BORDER_NORMAL
-		sb.set_border_width_all(2 if is_active else 1)
-		sb.set_corner_radius_all(2)
-		_slot_panels[i].add_theme_stylebox_override("panel", sb)
+		_slot_panels[i].add_theme_stylebox_override("panel", _sb_active if is_active else _sb_normal)
 
 		var slot: Dictionary = InventoryManager.bag_slots[i] if i < InventoryManager.bag_slots.size() else {}
 		var item_id: StringName = StringName(slot.get("item_id", ""))

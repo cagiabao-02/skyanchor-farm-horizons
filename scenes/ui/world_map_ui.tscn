@@ -42,7 +42,7 @@ layout_mode = 2
 [node name="HeaderLabel" type="Label" parent="Center/Panel/VBox/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_color = Color(0.3, 0.18, 0.15, 1)
 theme_override_font_sizes/font_size = 9
 text = "Bản đồ Quần Đảo"
 
@@ -76,37 +76,37 @@ theme_override_constants/separation = 3
 
 [node name="IslandName" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
 theme_override_font_sizes/font_size = 10
 text = "Đảo Nhà Skyanchor"
 
 [node name="IslandMeta" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.92, 0.85, 1)
+theme_override_colors/font_color = Color(0.24, 0.48, 0.32, 1)
 theme_override_font_sizes/font_size = 8
 text = "Đảo chính • Căn cứ chính"
 
 [node name="Description" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.88, 1)
+theme_override_colors/font_color = Color(0.36, 0.24, 0.2, 1)
 theme_override_font_sizes/font_size = 8
 autowrap_mode = 3
 
 [node name="ResourcesLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.86, 0.56, 1)
+theme_override_colors/font_color = Color(0.55, 0.34, 0.12, 1)
 theme_override_font_sizes/font_size = 8
 autowrap_mode = 3
 
 [node name="TimerLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.90, 0.98, 1)
+theme_override_colors/font_color = Color(0.24, 0.38, 0.54, 1)
 theme_override_font_sizes/font_size = 8
 autowrap_mode = 3
 
 [node name="ReasonLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.62, 0.58, 1)
+theme_override_colors/font_color = Color(0.72, 0.22, 0.2, 1)
 theme_override_font_sizes/font_size = 8
 autowrap_mode = 3
 
@@ -122,7 +122,7 @@ layout_mode = 2
 
 [node name="LogLabel" type="Label" parent="Center/Panel/VBox/LogPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.86, 0.90, 0.94, 0.95)
+theme_override_colors/font_color = Color(0.36, 0.24, 0.2, 1)
 theme_override_font_sizes/font_size = 7
 text = "Nhật ký bầu trời"
 autowrap_mode = 3

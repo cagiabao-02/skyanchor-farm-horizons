@@ -80,6 +80,15 @@ Bạn có sẵn asset pack để nạp vào sau. Khi bạn sẵn sàng thêm ass
      - `display/window/stretch/scale_mode = "integer"` (tùy chọn khi chốt màn hình để tránh méo pixel).
    - **Quy tắc khung lưới:** Dùng `GridConstants.TILE_SIZE` (một hằng số tập trung trong `src/core/grid_constants.gd`) thay vì hardcode số `16` hay `32` rải rác trong code, giúp chuyển đổi kích thước tile dễ dàng nếu cần.
 
+### 2.1. Quy chuẩn vẽ Pixel Art đồng bộ Sprout Lands (Bắt buộc cho mọi sprite vẽ thêm)
+Mọi sprite vẽ mới (nhân vật, khinh khí cầu, Neo trời, lò nung, công trình, prop...) **tuyệt đối không dùng viền đen thuần `#000000` hay nâu quá gắt**. Luôn bám sát bảng màu pastel ấm dịu lấy mẫu trực tiếp từ Sprout Lands:
+- **Viền đồ gỗ / công trình / prop:** Nâu ấm dịu **`#90625d`** `(144, 98, 93)`.
+- **Viền nhân vật / vật thể chính (cần nổi nhẹ 1 bậc):** Nâu ấm **`#865856`** `(134, 88, 86)`.
+- **Mắt / điểm nhấn tối sâu:** Tím nâu dịu **`#6a4452`** `(106, 68, 82)` hoặc **`#754c60`**.
+- **Gỗ chuẩn Sprout Lands:** Sáng `#e0b780`, Trung `#bf8b58` / `#aa7959`, Đậm `#a06d4c`.
+- **Tông vải & nhấn màu cozy:** Kem `#faf2e1` / `#f2e2c4`, Đỏ san hô `#d9665c`, Xanh trời dịu `#76a6bc`, Bóng đổ đất trong suốt dùng chính màu viền `#90625d` với alpha `~55–64`.
+- **Hướng sáng:** Chiếu từ **trên-trái** xuống dưới-phải; giữ viền ngoài 1px liên tục, không anti-aliasing.
+
 ---
 
 ## 3. Kiến trúc Scene Tree & Autoload Managers

@@ -1,0 +1,39 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/player/player_controller.gd" id="1_player_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_walk_48x48.png" id="2_walk_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_actions_48x48.png" id="3_action_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
+size = Vector2(10, 6)
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("1_player_script")
+
+[node name="WalkSprite" type="Sprite2D" parent="."]
+texture = ExtResource("2_walk_tex")
+offset = Vector2(0, -8)
+hframes = 4
+vframes = 4
+
+[node name="ActionSprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("3_action_tex")
+offset = Vector2(0, -8)
+hframes = 2
+vframes = 16
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -3)
+shape = SubResource("RectangleShape2D_feet")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+limit_left = -64
+limit_top = -64
+limit_right = 448
+limit_bottom = 304

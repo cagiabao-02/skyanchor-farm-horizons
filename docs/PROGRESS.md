@@ -8,7 +8,7 @@
 | :--- | :--- | :---: | :---: | :--- |
 | **Docs** | Bộ tài liệu nền tảng trước khi code | 🟢 Done | 8/8 | Hoàn tất sau phiên review GDD |
 | **Pre-P0** | Khởi tạo Git, thư mục, `project.godot`, test runner | 🟢 Done | 3/3 | Đã nạp Sprout Lands (16×16), cấu hình 480×270 & `git init` |
-| **P0** | Di chuyển & Tương tác lõi (Stardew-style) | ⚪ Not Started | 0/4 | |
+| **P0** | Di chuyển & Tương tác lõi (Stardew-style) | 🟢 Done | 4/4 | Nhánh `feat/p0-home-island-movement` |
 | **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | ⚪ Not Started | 0/4 | |
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | ⚪ Not Started | 0/4 | |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
@@ -25,10 +25,10 @@
 - [x] **Pre-0.3** Dựng khung Autoloads và headless test runner (`res://tests/run_tests.gd`)
 
 ### P0 — Di chuyển & Tương tác Lõi
-- [ ] **P0.1** Scene `main.tscn` và `home_island.tscn` (`TileMapLayer` + va chạm bờ đảo)
-- [ ] **P0.2** `PlayerController` 8 hướng, `y_sort_enabled`, `Camera2D`
-- [ ] **P0.3** `TileTargeter` theo chuột + `TileCursor` + Left-Click tool / Right-Click interact
-- [ ] **P0.4** Thanh Hotbar cơ bản (`1–9` & cuộn chuột)
+- [x] **P0.1** Scene `main.tscn` và `home_island.tscn` (`TileMapLayer` + va chạm bờ đảo)
+- [x] **P0.2** `PlayerController` 8 hướng, `y_sort_enabled`, `Camera2D`
+- [x] **P0.3** `TileTargeter` theo chuột + `TileCursor` + Left-Click tool / Right-Click interact
+- [x] **P0.4** Thanh Hotbar cơ bản (`1–9` & cuộn chuột)
 
 ### P1 — Nông trại, Vật phẩm & Nhịp Ngày Đêm
 - [ ] **P1.1** `TimeManager` (06:00–22:00, ngủ sang ngày, tint ánh sáng ngày/đêm)

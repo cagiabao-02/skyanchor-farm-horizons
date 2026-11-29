@@ -13,8 +13,10 @@ signal hour_changed(day: int, hour: int)
 signal day_started(day: int)
 signal day_limit_reached(day: int)
 
-## 1.0 real second per in-game minute => 19 in-game hours = ~19 real minutes per day.
-var seconds_per_game_minute: float = 1.0
+## 1.0 real second per clock tick, stepping +5 in-game minutes per tick
+## => 19 in-game hours = ~3.8 real minutes per day (06:00 -> 06:05 -> 06:10...).
+var seconds_per_tick: float = 1.0
+var minutes_per_tick: int = 5
 var day: int = 1
 var minutes_in_day: int = START_MINUTES
 var is_paused: bool = false
@@ -25,14 +27,14 @@ var _accumulated_seconds: float = 0.0
 func _process(delta: float) -> void:
 	if is_paused or GameManager.is_control_locked():
 		return
-	if seconds_per_game_minute <= 0.0:
+	if seconds_per_tick <= 0.0 or minutes_per_tick <= 0:
 		return
 
 	_accumulated_seconds += delta
-	var whole_minutes: int = int(floor(_accumulated_seconds / seconds_per_game_minute))
-	if whole_minutes > 0:
-		_accumulated_seconds -= float(whole_minutes) * seconds_per_game_minute
-		advance_minutes(whole_minutes)
+	var whole_ticks: int = int(floor(_accumulated_seconds / seconds_per_tick))
+	if whole_ticks > 0:
+		_accumulated_seconds -= float(whole_ticks) * seconds_per_tick
+		advance_minutes(whole_ticks * minutes_per_tick)
 
 
 func advance_minutes(delta_minutes: int) -> void:
@@ -46,9 +48,6 @@ func advance_minutes(delta_minutes: int) -> void:
 		remaining -= 1
 
 		var cur_hour: int = get_hour()
-		var cur_min: int = get_minute()
-		time_changed.emit(day, cur_hour, cur_min)
-
 		if cur_hour != prev_hour:
 			hour_changed.emit(day, cur_hour)
 
@@ -56,6 +55,8 @@ func advance_minutes(delta_minutes: int) -> void:
 			day_limit_reached.emit(day)
 			sleep_to_next_day()
 			return
+
+	time_changed.emit(day, get_hour(), get_minute())
 
 
 func sleep_to_next_day() -> void:

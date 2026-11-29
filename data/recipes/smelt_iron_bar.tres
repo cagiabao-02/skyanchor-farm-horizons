@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"smelt_iron_bar"
+display_name = "Thỏi sắt (Than)"
+description = "Nung quặng sắt bằng than đá để tạo thành Thỏi sắt bền chắc."
+station = 1
+effect_type = 0
+ingredients = {
+&"ore_coal": 1,
+&"ore_iron": 3
+}
+coin_cost = 0
+output_item_id = &"bar_iron"
+output_count = 1
+target_tool_id = &""
+target_tier = 2

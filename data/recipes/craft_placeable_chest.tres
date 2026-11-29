@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_placeable_chest"
+display_name = "Rương gỗ"
+description = "Đóng rương gỗ mới để đặt thêm trên Đảo Nhà hoặc đảo đã neo."
+station = 0
+effect_type = 0
+ingredients = {
+&"bar_iron": 1,
+&"material_wood": 10
+}
+coin_cost = 0
+output_item_id = &"placeable_chest"
+output_count = 1
+target_tool_id = &""
+target_tier = 2

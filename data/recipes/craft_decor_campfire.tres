@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_decor_campfire"
+display_name = "Lửa trại"
+description = "Lửa trại ấm áp trang trí sân nhà hoặc đảo đã neo."
+station = 0
+effect_type = 0
+ingredients = {
+&"material_stone": 4,
+&"material_wood": 6
+}
+coin_cost = 0
+output_item_id = &"decor_campfire"
+output_count = 1
+target_tool_id = &""
+target_tier = 2

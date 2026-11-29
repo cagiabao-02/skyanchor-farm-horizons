@@ -6,10 +6,15 @@ signal hovered_prompt_changed(prompt_text: String)
 signal seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i)
 signal crop_harvest_requested(target_cell: Vector2i)
 signal resource_interact_requested(node: ResourceNode)
+signal place_item_requested(item_id: StringName, slot_index: int, target_cell: Vector2i)
+signal placed_interact_requested(target_cell: Vector2i)
+signal sky_anchor_use_requested(slot_index: int)
 
 const COLOR_DIRECT: Color = Color(1.0, 0.92, 0.55, 0.95)
 const COLOR_INTERACT: Color = Color(0.55, 0.95, 0.72, 0.95)
 const COLOR_CLAMPED: Color = Color(1.0, 1.0, 1.0, 0.45)
+const COLOR_PLACE_OK: Color = Color(0.45, 0.95, 0.58, 0.95)
+const COLOR_PLACE_BAD: Color = Color(0.95, 0.36, 0.36, 0.95)
 
 @export var player_path: NodePath
 
@@ -18,9 +23,14 @@ var is_in_direct_range: bool = false
 
 var _player: PlayerController = null
 var _farm_controller: FarmLayerController = null
+var _placement_controller: PlacementController = null
 var _hovered_interactable: InteractableProp = null
 var _hovered_resource: ResourceNode = null
 var _hovering_mature_crop: bool = false
+var _hovering_placed: bool = false
+var _preview_item_id: StringName = &""
+var _preview_texture: Texture2D = null
+var _preview_valid: bool = false
 var _last_prompt: String = ""
 
 
@@ -60,6 +70,10 @@ func set_farm_controller(farm: FarmLayerController) -> void:
 	_farm_controller = farm
 
 
+func set_placement_controller(pc: PlacementController) -> void:
+	_placement_controller = pc
+
+
 func _process(_delta: float) -> void:
 	if _player == null or GameManager.is_control_locked():
 		visible = false
@@ -77,14 +91,34 @@ func _process(_delta: float) -> void:
 	_hovered_interactable = _find_interactable_at(current_target_cell, player_cell)
 	_hovered_resource = _find_resource_at(current_target_cell)
 	_hovering_mature_crop = _farm_controller != null and _farm_controller.has_mature_crop(current_target_cell)
+	_hovering_placed = _placement_controller != null and _placement_controller.has_placed_at(current_target_cell)
+
+	# Update placement grid preview when holding a placeable item
+	_preview_item_id = &""
+	_preview_texture = null
+	_preview_valid = false
+	var active_slot: Dictionary = InventoryManager.get_active_slot()
+	var active_id: StringName = StringName(active_slot.get("item_id", ""))
+	if active_id != &"" and PlacementController.is_placeable_item(active_id) and _placement_controller != null:
+		_preview_item_id = active_id
+		var active_data: ItemData = InventoryManager.get_item_data(active_id)
+		_preview_texture = active_data.icon if active_data != null else null
+		var p_check: Dictionary = _placement_controller.can_place_at(current_target_cell, active_id, player_cell)
+		_preview_valid = bool(p_check.get("allowed", false))
 
 	var prompt: String = ""
 	if _hovering_mature_crop:
 		prompt = _farm_controller.get_cell_prompt(current_target_cell)
 	elif _hovered_resource != null:
 		prompt = _hovered_resource.get_hover_prompt()
+	elif _hovering_placed:
+		prompt = _placement_controller.get_cell_prompt(current_target_cell)
 	elif _hovered_interactable != null:
 		prompt = _hovered_interactable.get_interact_prompt()
+	elif _preview_item_id != &"":
+		var pd: ItemData = InventoryManager.get_item_data(_preview_item_id)
+		var pname: String = pd.display_name if pd != null else String(_preview_item_id)
+		prompt = "[Chuột trái] Đặt %s" % pname if _preview_valid else "Không thể đặt %s ở ô này" % pname
 	elif _farm_controller != null:
 		prompt = _farm_controller.get_cell_prompt(current_target_cell)
 
@@ -103,6 +137,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _hovered_resource != null and _hovered_resource.is_right_click_harvestable():
 			resource_interact_requested.emit(_hovered_resource)
 			get_viewport().set_input_as_handled()
+		elif _hovering_placed:
+			placed_interact_requested.emit(current_target_cell)
+			get_viewport().set_input_as_handled()
 		elif _hovered_interactable != null:
 			_hovered_interactable.interact(_player)
 			get_viewport().set_input_as_handled()
@@ -116,6 +153,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var item_data: ItemData = InventoryManager.get_item_data(item_id)
 		if item_data != null and item_data.category == ItemData.ItemCategory.SEED:
 			seed_plant_requested.emit(item_id, slot_idx, current_target_cell)
+			get_viewport().set_input_as_handled()
+		elif item_data != null and item_data.category == ItemData.ItemCategory.ANCHOR:
+			sky_anchor_use_requested.emit(slot_idx)
+			get_viewport().set_input_as_handled()
+		elif PlacementController.is_placeable_item(item_id):
+			place_item_requested.emit(item_id, slot_idx, current_target_cell)
 			get_viewport().set_input_as_handled()
 		else:
 			if _player.play_tool_action(item_id, current_target_cell):
@@ -153,14 +196,21 @@ func _emit_prompt_if_changed(prompt: String) -> void:
 
 
 func _draw() -> void:
-	var is_highlight: bool = _hovering_mature_crop or _hovered_interactable != null or _hovered_resource != null
-	var color: Color = COLOR_INTERACT if is_highlight else (
-		COLOR_DIRECT if is_in_direct_range else COLOR_CLAMPED
-	)
 	var half: float = float(GridConstants.HALF_TILE_SIZE)
 	var corner: float = 4.0
+	var color: Color
+	if _preview_item_id != &"":
+		color = COLOR_PLACE_OK if _preview_valid else COLOR_PLACE_BAD
+		if _preview_texture != null:
+			var tint: Color = Color(0.85, 1.0, 0.88, 0.72) if _preview_valid else Color(1.0, 0.55, 0.55, 0.65)
+			draw_texture_rect(_preview_texture, Rect2(-half, -half, float(GridConstants.TILE_SIZE), float(GridConstants.TILE_SIZE)), false, tint)
+	else:
+		var is_highlight: bool = _hovering_mature_crop or _hovering_placed or _hovered_interactable != null or _hovered_resource != null
+		color = COLOR_INTERACT if is_highlight else (
+			COLOR_DIRECT if is_in_direct_range else COLOR_CLAMPED
+		)
 
-	draw_rect(Rect2(-half, -half, float(GridConstants.TILE_SIZE), float(GridConstants.TILE_SIZE)), Color(color.r, color.g, color.b, 0.14), true)
+	draw_rect(Rect2(-half, -half, float(GridConstants.TILE_SIZE), float(GridConstants.TILE_SIZE)), Color(color.r, color.g, color.b, 0.16), true)
 
 	draw_line(Vector2(-half, -half), Vector2(-half + corner, -half), color, 1.0)
 	draw_line(Vector2(-half, -half), Vector2(-half, -half + corner), color, 1.0)

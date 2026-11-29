@@ -1,0 +1,194 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/crafting_ui.gd" id="1_craft_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_close_x.tres" id="2_close_icon"]
+
+[node name="CraftingUI" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_craft_script")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.08, 0.12, 0.45)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(422, 218)
+layout_mode = 2
+clip_contents = true
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TopBar" type="HBoxContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="Center/Panel/VBox/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_font_sizes/font_size = 13
+text = "Bàn chế tạo"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="CloseButton" type="Button" parent="Center/Panel/VBox/TopBar"]
+custom_minimum_size = Vector2(20, 18)
+layout_mode = 2
+theme_override_colors/icon_normal_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_colors/icon_focus_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_colors/icon_pressed_color = Color(0.55, 0.16, 0.15, 1)
+theme_override_colors/icon_hover_color = Color(0.72, 0.22, 0.2, 1)
+icon = ExtResource("2_close_icon")
+icon_alignment = 1
+
+[node name="Body" type="HBoxContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="LeftScroll" type="ScrollContainer" parent="Center/Panel/VBox/Body"]
+custom_minimum_size = Vector2(178, 0)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="RecipeList" type="VBoxContainer" parent="Center/Panel/VBox/Body/LeftScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="RightPanel" type="PanelContainer" parent="Center/Panel/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+clip_contents = true
+
+[node name="RightVBox" type="VBoxContainer" parent="Center/Panel/VBox/Body/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleRow" type="HBoxContainer" parent="Center/Panel/VBox/Body/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="DetailIcon" type="TextureRect" parent="Center/Panel/VBox/Body/RightPanel/RightVBox/TitleRow"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DetailName" type="Label" parent="Center/Panel/VBox/Body/RightPanel/RightVBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
+theme_override_font_sizes/font_size = 13
+text = "Công thức"
+clip_text = true
+
+[node name="DetailDesc" type="Label" parent="Center/Panel/VBox/Body/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.25, 0.2, 1)
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+
+[node name="IngHeader" type="Label" parent="Center/Panel/VBox/Body/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_font_sizes/font_size = 11
+text = "Nguyên liệu cần:"
+
+[node name="IngredientsBox" type="VBoxContainer" parent="Center/Panel/VBox/Body/RightPanel/RightVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 2
+
+[node name="ReasonLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.22, 0.2, 1)
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+
+[node name="CraftButton" type="Button" parent="Center/Panel/VBox/Body/RightPanel/RightVBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Chế tạo"
+
+[node name="ConfirmOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.06, 0.1, 0.5)
+
+[node name="ConfirmCenter" type="CenterContainer" parent="ConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ConfirmPanel" type="PanelContainer" parent="ConfirmOverlay/ConfirmCenter"]
+custom_minimum_size = Vector2(246, 84)
+layout_mode = 2
+
+[node name="ConfirmVBox" type="VBoxContainer" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="ConfirmRow" type="HBoxContainer" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="ConfirmIcon" type="TextureRect" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ConfirmRow"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ConfirmLabel" type="Label" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ConfirmRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_font_sizes/font_size = 12
+text = "Xác nhận chế tạo?"
+vertical_alignment = 1
+
+[node name="ButtonsRow" type="HBoxContainer" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ConfirmButton" type="Button" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ButtonsRow"]
+custom_minimum_size = Vector2(88, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Xác nhận"
+
+[node name="CancelButton" type="Button" parent="ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ButtonsRow"]
+custom_minimum_size = Vector2(64, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Hủy"

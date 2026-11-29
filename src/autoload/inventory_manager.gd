@@ -8,20 +8,25 @@ const HOTBAR_SLOT_COUNT: int = 9
 const DEFAULT_MAX_STACK: int = 99
 const ITEMS_DIR: String = "res://data/items"
 const CROPS_DIR: String = "res://data/crops"
+const RECIPES_DIR: String = "res://data/recipes"
 
 signal inventory_changed()
 signal storage_changed()
 signal hotbar_slot_changed(index: int)
 signal coins_changed(amount: int)
 signal inventory_full(item_id: StringName)
+signal recipe_crafted(recipe_id: StringName)
+signal tool_upgraded(tool_id: StringName, new_tier: int)
 
 var coins: int = 100
 var selected_hotbar_index: int = 0
 var bag_slots: Array[Dictionary] = []
 var storage_slots: Array[Dictionary] = []
+var tool_tiers: Dictionary = {} # StringName -> int
 
 var _item_registry: Dictionary = {}
 var _crop_registry: Dictionary = {}
+var _recipe_registry: Dictionary = {}
 
 
 func _ready() -> void:
@@ -34,8 +39,10 @@ func _ready() -> void:
 func load_registries() -> void:
 	_item_registry.clear()
 	_crop_registry.clear()
+	_recipe_registry.clear()
 	_load_dir_into_registry(ITEMS_DIR, _item_registry, &"item_id")
 	_load_dir_into_registry(CROPS_DIR, _crop_registry, &"crop_id")
+	_load_dir_into_registry(RECIPES_DIR, _recipe_registry, &"recipe_id")
 
 
 func register_item_data(data: ItemData) -> void:
@@ -54,6 +61,31 @@ func get_item_data(item_id: StringName) -> ItemData:
 
 func get_crop_data(crop_id: StringName) -> CropData:
 	return _crop_registry.get(crop_id, null) as CropData
+
+
+func get_recipe_data(recipe_id: StringName) -> RecipeData:
+	return _recipe_registry.get(recipe_id, null) as RecipeData
+
+
+func get_recipes_for_station(station: RecipeData.StationType) -> Array[RecipeData]:
+	var out: Array[RecipeData] = []
+	for res in _recipe_registry.values():
+		var r: RecipeData = res as RecipeData
+		if r != null and r.station == station:
+			out.append(r)
+	out.sort_custom(func(a: RecipeData, b: RecipeData) -> bool:
+		if a.coin_cost != b.coin_cost:
+			return a.coin_cost < b.coin_cost
+		return a.display_name < b.display_name
+	)
+	return out
+
+
+func get_tool_tier(tool_id: StringName) -> int:
+	if tool_tiers.has(tool_id):
+		return int(tool_tiers[tool_id])
+	var data: ItemData = get_item_data(tool_id)
+	return data.tool_tier if data != null else 1
 
 
 func get_max_stack_for(item_id: StringName) -> int:
@@ -172,6 +204,41 @@ func transfer_storage_to_bag(storage_index: int) -> bool:
 		slot["count"] = leftover
 	inventory_changed.emit()
 	storage_changed.emit()
+	return true
+
+
+func swap_or_merge_bag_slots(from_index: int, to_index: int) -> bool:
+	if from_index < 0 or from_index >= bag_slots.size():
+		return false
+	if to_index < 0 or to_index >= bag_slots.size():
+		return false
+	if from_index == to_index:
+		return false
+	var src: Dictionary = bag_slots[from_index]
+	if src.is_empty():
+		return false
+
+	var dst: Dictionary = bag_slots[to_index]
+	var src_id: String = String(src.get("item_id", ""))
+	var dst_id: String = String(dst.get("item_id", ""))
+	if not dst.is_empty() and src_id == dst_id and not src_id.is_empty():
+		var max_stack: int = get_max_stack_for(StringName(src_id))
+		var dst_cnt: int = int(dst.get("count", 0))
+		var src_cnt: int = int(src.get("count", 0))
+		var space: int = maxi(0, max_stack - dst_cnt)
+		if space > 0:
+			var move_qty: int = mini(space, src_cnt)
+			dst["count"] = dst_cnt + move_qty
+			if src_cnt - move_qty <= 0:
+				bag_slots[from_index] = {}
+			else:
+				src["count"] = src_cnt - move_qty
+			inventory_changed.emit()
+			return true
+
+	bag_slots[to_index] = src
+	bag_slots[from_index] = dst
+	inventory_changed.emit()
 	return true
 
 
@@ -332,3 +399,180 @@ func consume_from_slot(slot_index: int, count: int = 1) -> bool:
 func add_coins(delta: int) -> void:
 	coins = maxi(0, coins + delta)
 	coins_changed.emit(coins)
+
+
+func get_buyable_items() -> Array[ItemData]:
+	var out: Array[ItemData] = []
+	for res in _item_registry.values():
+		var data: ItemData = res as ItemData
+		if data != null and data.buy_price > 0:
+			out.append(data)
+	out.sort_custom(func(a: ItemData, b: ItemData) -> bool:
+		if a.buy_price != b.buy_price:
+			return a.buy_price < b.buy_price
+		return a.display_name < b.display_name
+	)
+	return out
+
+
+func can_sell_slot(slot_index: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= bag_slots.size():
+		return { "allowed": false, "reason": "Ô túi đồ không hợp lệ." }
+	var slot: Dictionary = bag_slots[slot_index]
+	if slot.is_empty():
+		return { "allowed": false, "reason": "Ô trống." }
+	var item_id: StringName = StringName(slot.get("item_id", ""))
+	var data: ItemData = get_item_data(item_id)
+	if data == null:
+		return { "allowed": false, "reason": "Không tìm thấy thông tin vật phẩm." }
+	if data.is_protected_from_sell or data.category == ItemData.ItemCategory.TOOL or data.category == ItemData.ItemCategory.ANCHOR:
+		return {
+			"allowed": false,
+			"reason": "%s được bảo vệ — không thể bán nhầm!" % data.display_name,
+		}
+	if data.sell_price <= 0:
+		return {
+			"allowed": false,
+			"reason": "%s không thể bán." % data.display_name,
+		}
+	return {
+		"allowed": true,
+		"reason": "",
+		"unit_price": data.sell_price,
+		"data": data,
+	}
+
+
+func sell_from_bag(slot_index: int, count: int = 1) -> Dictionary:
+	var check: Dictionary = can_sell_slot(slot_index)
+	if not bool(check.get("allowed", false)):
+		return {
+			"ok": false,
+			"earned": 0,
+			"sold": 0,
+			"message": String(check.get("reason", "Không thể bán.")),
+		}
+	var slot: Dictionary = bag_slots[slot_index]
+	var cur_count: int = int(slot.get("count", 0))
+	var qty: int = clampi(count, 1, cur_count)
+	var data: ItemData = check["data"] as ItemData
+	if not consume_from_slot(slot_index, qty):
+		return { "ok": false, "earned": 0, "sold": 0, "message": "Không thể trừ vật phẩm." }
+	var earned: int = qty * data.sell_price
+	add_coins(earned)
+	return {
+		"ok": true,
+		"earned": earned,
+		"sold": qty,
+		"item_id": data.item_id,
+		"message": "Đã bán x%d %s (+%d Xu)!" % [qty, data.display_name, earned],
+	}
+
+
+func buy_item(item_id: StringName, count: int = 1) -> Dictionary:
+	if count <= 0:
+		return { "ok": false, "spent": 0, "bought": 0, "message": "Số lượng không hợp lệ." }
+	var data: ItemData = get_item_data(item_id)
+	if data == null or data.buy_price <= 0:
+		return { "ok": false, "spent": 0, "bought": 0, "message": "Vật phẩm này không được bán." }
+	var total_cost: int = data.buy_price * count
+	if coins < total_cost:
+		return {
+			"ok": false,
+			"spent": 0,
+			"bought": 0,
+			"message": "Không đủ Xu! Cần %d Xu (hiện có %d Xu)." % [total_cost, coins],
+		}
+	if not can_add_item(item_id, count):
+		inventory_full.emit(item_id)
+		return {
+			"ok": false,
+			"spent": 0,
+			"bought": 0,
+			"message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi mua.",
+		}
+	add_coins(-total_cost)
+	add_item(item_id, count)
+	return {
+		"ok": true,
+		"spent": total_cost,
+		"bought": count,
+		"item_id": item_id,
+		"message": "Đã mua +%d %s (-%d Xu)!" % [count, data.display_name, total_cost],
+	}
+
+
+func can_craft_recipe(recipe: RecipeData, current_balloon_tier: int = 1) -> Dictionary:
+	if recipe == null:
+		return { "allowed": false, "reason": "Không tìm thấy công thức." }
+
+	if recipe.effect_type == RecipeData.RecipeEffect.UPGRADE_TOOL:
+		if get_tool_tier(recipe.target_tool_id) >= recipe.target_tier:
+			return { "allowed": false, "reason": "Công cụ này đã đạt Cấp %d!" % recipe.target_tier }
+	elif recipe.effect_type == RecipeData.RecipeEffect.UPGRADE_BALLOON:
+		if current_balloon_tier >= recipe.target_tier:
+			return { "allowed": false, "reason": "Khinh khí cầu đã đạt Cấp %d!" % recipe.target_tier }
+
+	for ing_key in recipe.ingredients.keys():
+		var ing_id: StringName = StringName(ing_key)
+		var need: int = int(recipe.ingredients[ing_key])
+		var have: int = count_item(ing_id)
+		if have < need:
+			var ing_data: ItemData = get_item_data(ing_id)
+			var ing_name: String = ing_data.display_name if ing_data != null else String(ing_id)
+			return { "allowed": false, "reason": "Thiếu %s (%d/%d)." % [ing_name, have, need] }
+
+	if recipe.coin_cost > 0 and coins < recipe.coin_cost:
+		return {
+			"allowed": false,
+			"reason": "Không đủ Xu! Cần %d Xu (hiện có %d Xu)." % [recipe.coin_cost, coins],
+		}
+
+	if recipe.effect_type == RecipeData.RecipeEffect.ITEM:
+		if recipe.output_item_id == &"" or not can_add_item(recipe.output_item_id, recipe.output_count):
+			return { "allowed": false, "reason": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi chế tạo." }
+
+	return { "allowed": true, "reason": "" }
+
+
+func craft_recipe(recipe_id: StringName, current_balloon_tier: int = 1) -> Dictionary:
+	var recipe: RecipeData = get_recipe_data(recipe_id)
+	var check: Dictionary = can_craft_recipe(recipe, current_balloon_tier)
+	if not bool(check.get("allowed", false)):
+		return { "ok": false, "message": String(check.get("reason", "Không thể chế tạo.")) }
+
+	for ing_key in recipe.ingredients.keys():
+		var ing_id: StringName = StringName(ing_key)
+		var need: int = int(recipe.ingredients[ing_key])
+		remove_item(ing_id, need)
+
+	if recipe.coin_cost > 0:
+		add_coins(-recipe.coin_cost)
+
+	var out_item_id: StringName = &""
+	var upgrade_balloon_tier: int = 0
+	var msg: String = ""
+
+	match recipe.effect_type:
+		RecipeData.RecipeEffect.ITEM:
+			add_item(recipe.output_item_id, recipe.output_count)
+			out_item_id = recipe.output_item_id
+			var out_data: ItemData = get_item_data(out_item_id)
+			var out_name: String = out_data.display_name if out_data != null else recipe.display_name
+			msg = "Chế tạo thành công +%d %s!" % [recipe.output_count, out_name]
+		RecipeData.RecipeEffect.UPGRADE_TOOL:
+			tool_tiers[recipe.target_tool_id] = recipe.target_tier
+			out_item_id = recipe.target_tool_id
+			tool_upgraded.emit(recipe.target_tool_id, recipe.target_tier)
+			msg = "Đã nâng cấp %s!" % recipe.display_name
+		RecipeData.RecipeEffect.UPGRADE_BALLOON:
+			upgrade_balloon_tier = recipe.target_tier
+			msg = "Khinh khí cầu đã nâng lên Cấp %d — mở tuyến Đảo Lõi Tinh Thể!" % recipe.target_tier
+
+	recipe_crafted.emit(recipe_id)
+	return {
+		"ok": true,
+		"message": msg,
+		"output_item_id": out_item_id,
+		"upgrade_balloon_tier": upgrade_balloon_tier,
+	}

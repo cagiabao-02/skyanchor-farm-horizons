@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_decor_path"
+display_name = "Lối đi đá (x2)"
+description = "Lát lối đi đá gọn gàng nối nhà, vườn và xưởng."
+station = 0
+effect_type = 0
+ingredients = {
+&"material_stone": 4
+}
+coin_cost = 0
+output_item_id = &"decor_path"
+output_count = 2
+target_tool_id = &""
+target_tier = 2

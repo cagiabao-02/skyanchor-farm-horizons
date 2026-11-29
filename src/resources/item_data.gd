@@ -27,6 +27,7 @@ enum ToolType {
 @export var icon: Texture2D = null
 @export var max_stack: int = 99
 @export var sell_price: int = 0
+@export var buy_price: int = 0
 @export var is_protected_from_sell: bool = false
 @export var tool_type: ToolType = ToolType.NONE
 @export var tool_tier: int = 1

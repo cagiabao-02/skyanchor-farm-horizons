@@ -1,0 +1,10 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Raw unorganized asset packs (kept local only)
+asset_raw/
+
+# Temporary and backup files
+*.tmp
+*.bak

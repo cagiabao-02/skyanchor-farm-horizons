@@ -1,0 +1,33 @@
+extends SceneTree
+## Headless unit test runner for Tiny Island Farm.
+## Usage: godot --headless --path . -s res://tests/run_tests.gd
+
+const TEST_SCRIPTS: Array[String] = [
+	"res://tests/test_grid_constants.gd",
+]
+
+
+func _init() -> void:
+	var total_passed: int = 0
+	var total_failed: int = 0
+
+	print("=== Tiny Island Farm Headless Test Suite ===")
+	for script_path in TEST_SCRIPTS:
+		var script_res: Script = load(script_path)
+		if script_res == null:
+			push_error("Failed to load test script: %s" % script_path)
+			total_failed += 1
+			continue
+
+		var suite: RefCounted = script_res.new()
+		var result: Dictionary = suite.run()
+		var passed: int = result.get("passed", 0)
+		var failed: int = result.get("failed", 0)
+		total_passed += passed
+		total_failed += failed
+		print("  [%s] passed=%d failed=%d" % [script_path.get_file(), passed, failed])
+		for err in result.get("errors", []):
+			printerr("    FAIL: %s" % err)
+
+	print("=== Summary: passed=%d failed=%d ===" % [total_passed, total_failed])
+	quit(0 if total_failed == 0 else 1)

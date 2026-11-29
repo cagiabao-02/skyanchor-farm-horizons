@@ -1,0 +1,85 @@
+# Theo Dõi Tiến Độ (Progress Tracker) — Tiny Island Farm
+
+> Cập nhật file này **trong cùng PR** mỗi khi hoàn thành một đầu việc hoặc chuyển trạng thái mốc phát triển.
+
+## Tổng quan Mốc Phát Triển
+
+| Mốc | Nội dung | Trạng thái | Tiến độ | Ghi chú |
+| :--- | :--- | :---: | :---: | :--- |
+| **Docs** | Bộ tài liệu nền tảng trước khi code | 🟢 Done | 8/8 | Hoàn tất sau phiên review GDD |
+| **Pre-P0** | Khởi tạo Git, thư mục, `project.godot`, test runner | 🟢 Done | 3/3 | Đã nạp Sprout Lands (16×16), cấu hình 480×270 & `git init` |
+| **P0** | Di chuyển & Tương tác lõi (Stardew-style) | ⚪ Not Started | 0/4 | |
+| **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | ⚪ Not Started | 0/4 | |
+| **P2** | Hệ thống Đảo & Bản đồ thế giới | ⚪ Not Started | 0/4 | |
+| **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
+| **P4** | Chế tạo, Kinh tế, Neo đảo & Save/Load | ⚪ Not Started | 0/4 | |
+| **P5** | Alpha Polish, Art/Audio & Cân bằng | ⚪ Not Started | 0/4 | |
+
+---
+
+## Chi tiết Đầu việc
+
+### Pre-P0 — Khởi tạo Dự án, Git & Khung Kiến trúc
+- [x] **Pre-0.1** Khởi tạo Git (`git init`), cấu trúc thư mục `src/`, `scenes/`, `data/`, `assets/`, `tests/`
+- [x] **Pre-0.2** Nạp asset pack vào `res://assets/`, chốt kích thước tile/viewport và `InputMap` trong `project.godot`
+- [x] **Pre-0.3** Dựng khung Autoloads và headless test runner (`res://tests/run_tests.gd`)
+
+### P0 — Di chuyển & Tương tác Lõi
+- [ ] **P0.1** Scene `main.tscn` và `home_island.tscn` (`TileMapLayer` + va chạm bờ đảo)
+- [ ] **P0.2** `PlayerController` 8 hướng, `y_sort_enabled`, `Camera2D`
+- [ ] **P0.3** `TileTargeter` theo chuột + `TileCursor` + Left-Click tool / Right-Click interact
+- [ ] **P0.4** Thanh Hotbar cơ bản (`1–9` & cuộn chuột)
+
+### P1 — Nông trại, Vật phẩm & Nhịp Ngày Đêm
+- [ ] **P1.1** `TimeManager` (06:00–22:00, ngủ sang ngày, tint ánh sáng ngày/đêm)
+- [ ] **P1.2** `ItemData` / `CropData` (`.tres`) & `InventoryManager` lõi (20 ô, stack 99)
+- [ ] **P1.3** `FarmPlot` & `Crop` (xới → gieo → tưới → lớn qua ngày → thu hoạch)
+- [ ] **P1.4** HUD cơ bản & Unit tests (`test_time_manager.gd`, `test_inventory_manager.gd`)
+
+### P2 — Hệ thống Đảo & Bản đồ Thế giới
+- [ ] **P2.1** `IslandData` (`.tres` cho 4 đảo phụ MVP) & `IslandInstance`
+- [ ] **P2.2** `IslandManager` (weighted random, 1 đảo/ngày, chống reroll, lifecycle & luật bảo vệ)
+- [ ] **P2.3** `WorldMapUI` (trạng thái, thời hạn, lý do khóa) & Toast/Nhật ký thông báo
+- [ ] **P2.4** Unit tests `test_island_manager.gd`
+
+### P3 — Khinh khí cầu, Đảo phụ Hybrid & Khai thác
+- [ ] **P3.1** `BalloonDock` & luồng bay tự động + chuyển cảnh + tự về an toàn lúc 22:00
+- [ ] **P3.2** 4 scene đảo phụ Hybrid (`forest`, `stone_iron`, `wild`, `special_anchorable`) + `hydrate(seed)`
+- [ ] **P3.3** `ResourceNode` (chặt cây, đào đá/quặng, mở rương) lưu `node_states` vào `IslandInstance`
+- [ ] **P3.4** Kho đảo chính (Storage Chest) & xử lý túi đầy an toàn
+
+### P4 — Chế tạo, Kinh tế, Neo Đảo & Lưu/Tải
+- [ ] **P4.1** Thùng bán/mua hạt giống & cơ chế bảo vệ vật phẩm không cho bán nhầm
+- [ ] **P4.2** `RecipeData`, Bàn chế tạo, Lò nung, Bàn nâng cấp (công cụ + khinh khí cầu)
+- [ ] **P4.3** Chế tạo Neo trời, neo đảo đặc biệt vĩnh viễn & đặt công trình trên đảo neo
+- [ ] **P4.4** `SaveManager` (JSON v1, atomic write, backup `.bak`) & `test_save_manager.gd`
+
+### P5 — Alpha Polish, Art/Audio & Cân bằng
+- [ ] **P5.1** Hoàn thiện pixel art, animation 8 hướng, hiệu ứng hạt & mây trời
+- [ ] **P5.2** `AudioManager` (nhạc nền ngày/đêm, ambience, SFX, cài đặt âm lượng)
+- [ ] **P5.3** Onboarding ngày 1, tùy chọn giảm rung & đổi phím cơ bản
+- [ ] **P5.4** Playtest cân bằng Phụ lục GDD & nghiệm thu 7 tiêu chí gameplay
+
+---
+
+## Nhật ký Quyết định (Decision Log)
+
+| Ngày | Quyết định | Lý do |
+| :--- | :--- | :--- |
+| 2026-11-29 | Chọn mô hình dựng đảo phụ **Hybrid** (`.tscn` dựng tay + `seed` sinh tài nguyên trên marker) | Giữ được silhouette đẹp, dễ đọc trên từng đảo nhưng vẫn đa dạng tài nguyên và tái lập chính xác từ save. |
+| 2026-11-29 | Chọn điều khiển PC **ưu tiên chuột kiểu Stardew Valley** (`WASD` + trỏ ô + Left-Click tool / Right-Click interact) | Thao tác nông trại và khai thác trực quan, quen thuộc với người chơi cozy farming trên PC. |
+| 2026-11-29 | Dùng **headless GDScript unit test** cho logic lõi + checklist playtest thủ công | Nhẹ, không cần cài addon ngoài, đảm bảo các bất biến quan trọng (không reroll, bảo vệ người chơi, save/load). |
+| 2026-11-29 | Cấu hình tile size và viewport theo **asset pack thực tế** khi nạp vào `res://assets/` | Tránh phải làm lại tileset/camera scale sau khi nạp art pack. |
+| 2026-11-29 | Chốt `TILE_SIZE = 16`, viewport `480×270` (`1440×810` window override), filter `Nearest` | Dựa theo kích thước chuẩn `16×16` của bộ Sprout Lands đã nạp vào `res://assets/`. |
+
+---
+
+## Ghi chú Playtest & Cân bằng (Playtest Log)
+
+*(Ghi lại kết quả thử nghiệm cho các thông số "Đề xuất" ở Phụ lục GDD từ mốc P1 trở đi.)*
+
+---
+
+## Vấn đề tồn đọng / Blockers
+
+- Chưa có blocker. Bước tiếp theo: push nhánh `main` lên GitHub (nếu muốn) và tách nhánh `feat/p0-home-island-movement` để bắt đầu mốc **P0**.

@@ -43,13 +43,13 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.3, 0.18, 0.15, 1)
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 12
 text = "Bản đồ Quần Đảo"
 
 [node name="CloseButton" type="Button" parent="Center/Panel/VBox/TopBar"]
 custom_minimum_size = Vector2(22, 16)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 text = "X"
 
 [node name="Body" type="HBoxContainer" parent="Center/Panel/VBox"]
@@ -77,43 +77,43 @@ theme_override_constants/separation = 3
 [node name="IslandName" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 13
 text = "Đảo Nhà Skyanchor"
 
 [node name="IslandMeta" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.24, 0.48, 0.32, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 text = "Đảo chính • Căn cứ chính"
 
 [node name="Description" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.36, 0.24, 0.2, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 autowrap_mode = 3
 
 [node name="ResourcesLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.34, 0.12, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 autowrap_mode = 3
 
 [node name="TimerLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.24, 0.38, 0.54, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 autowrap_mode = 3
 
 [node name="ReasonLabel" type="Label" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.22, 0.2, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 autowrap_mode = 3
 
 [node name="TravelButton" type="Button" parent="Center/Panel/VBox/Body/RightPanel/DetailVBox"]
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 text = "Khởi hành bằng Khinh khí cầu"
 
 [node name="LogPanel" type="PanelContainer" parent="Center/Panel/VBox"]
@@ -123,6 +123,6 @@ layout_mode = 2
 [node name="LogLabel" type="Label" parent="Center/Panel/VBox/LogPanel"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.36, 0.24, 0.2, 1)
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 10
 text = "Nhật ký bầu trời"
 autowrap_mode = 3

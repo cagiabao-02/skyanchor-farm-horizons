@@ -38,7 +38,7 @@ theme_override_constants/separation = 4
 [node name="Header" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 12
 text = "Túi đồ (20 ô) — Tab/I để đóng"
 horizontal_alignment = 1
 
@@ -51,6 +51,6 @@ columns = 5
 [node name="InfoLabel" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.38, 0.24, 0.2, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 text = "Di chuột vào ô để xem thông tin"
 horizontal_alignment = 1

@@ -75,6 +75,33 @@ func get_plot(cell: Vector2i) -> FarmPlotData:
 	return plots.get(cell, null) as FarmPlotData
 
 
+func export_plots_dict() -> Dictionary:
+	var out: Dictionary = {}
+	for cell in plots.keys():
+		var plot: FarmPlotData = plots[cell] as FarmPlotData
+		if plot != null and plot.tilled:
+			var key: String = "%d,%d" % [cell.x, cell.y]
+			out[key] = plot.to_dict()
+	return out
+
+
+func import_plots_dict(data: Dictionary) -> void:
+	for cell in _crop_sprites.keys():
+		_remove_crop_sprite(cell)
+	plots.clear()
+	_soil_layer.clear()
+
+	for key in data.keys():
+		var parts: PackedStringArray = String(key).split(",")
+		if parts.size() != 2:
+			continue
+		var cell: Vector2i = Vector2i(int(parts[0]), int(parts[1]))
+		var entry: Variant = data[key]
+		if entry is Dictionary:
+			plots[cell] = FarmPlotData.from_dict(entry as Dictionary)
+			_refresh_cell_visual(cell)
+
+
 func has_mature_crop(cell: Vector2i) -> bool:
 	var plot: FarmPlotData = get_plot(cell)
 	if plot == null or not plot.has_crop():
@@ -147,7 +174,11 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 	InventoryManager.add_item(crop_data.harvest_item_id, yield_count)
 	plot.clear_crop()
 	_refresh_cell_visual(cell)
-	return { "ok": true, "message": "Thu hoạch +%d %s!" % [yield_count, crop_data.display_name] }
+	return {
+		"ok": true,
+		"message": "Thu hoạch +%d %s!" % [yield_count, crop_data.display_name],
+		"item_id": crop_data.harvest_item_id,
+	}
 
 
 func get_cell_prompt(cell: Vector2i) -> String:

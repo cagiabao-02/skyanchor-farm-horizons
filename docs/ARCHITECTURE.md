@@ -81,13 +81,13 @@ Bạn có sẵn asset pack để nạp vào sau. Khi bạn sẵn sàng thêm ass
    - **Quy tắc khung lưới:** Dùng `GridConstants.TILE_SIZE` (một hằng số tập trung trong `src/core/grid_constants.gd`) thay vì hardcode số `16` hay `32` rải rác trong code, giúp chuyển đổi kích thước tile dễ dàng nếu cần.
 
 ### 2.1. Quy chuẩn vẽ Pixel Art đồng bộ Sprout Lands (Bắt buộc cho mọi sprite vẽ thêm)
-Mọi sprite vẽ mới (nhân vật, khinh khí cầu, Neo trời, lò nung, công trình, prop...) **tuyệt đối không dùng viền đen thuần `#000000` hay nâu quá gắt**. Luôn bám sát bảng màu pastel ấm dịu lấy mẫu trực tiếp từ Sprout Lands:
-- **Viền đồ gỗ / công trình / prop:** Nâu ấm dịu **`#90625d`** `(144, 98, 93)`.
-- **Viền nhân vật / vật thể chính (cần nổi nhẹ 1 bậc):** Nâu ấm **`#865856`** `(134, 88, 86)`.
-- **Mắt / điểm nhấn tối sâu:** Tím nâu dịu **`#6a4452`** `(106, 68, 82)` hoặc **`#754c60`**.
-- **Gỗ chuẩn Sprout Lands:** Sáng `#e0b780`, Trung `#bf8b58` / `#aa7959`, Đậm `#a06d4c`.
-- **Tông vải & nhấn màu cozy:** Kem `#faf2e1` / `#f2e2c4`, Đỏ san hô `#d9665c`, Xanh trời dịu `#76a6bc`, Bóng đổ đất trong suốt dùng chính màu viền `#90625d` với alpha `~55–64`.
-- **Hướng sáng:** Chiếu từ **trên-trái** xuống dưới-phải; giữ viền ngoài 1px liên tục, không anti-aliasing.
+Mọi sprite vẽ mới (nhân vật, khinh khí cầu, đá/quặng, cây, Neo trời, lò nung, công trình, prop...) **tuyệt đối không dùng viền đen thuần `#000000` và không dùng cứng một màu viền nâu cho mọi chất liệu**. Bắt buộc dùng **Colored Soft-Outline** (viền cùng tông màu với chất liệu nhưng dịu/nhạt vừa phải, hòa với bảng màu Sprout Lands):
+- **Đồ gỗ / rương / nhà / biển báo:** Viền nâu ấm dịu **`#90625d`** `(144, 98, 93)` (gỗ sáng `#e0b780`, trung `#bf8b58` / `#aa7959`, đậm `#a06d4c`).
+- **Đá / quặng / vách đá:** Viền xám-xanh dịu **`#6b7470`** `(107, 116, 112)` (lấy mẫu từ `rock_stone_1.png`; thân đá `#c1c8b9`, `#9da89a`, `#818b83`).
+- **Cây cối / tán lá xanh:** Viền xanh rêu dịu **`#5b7a62`** (cùng tông xanh lá nhưng trầm nhẹ).
+- **Tinh thể / vật phẩm phép thuật:** Viền cùng tông màu chính dịu hơn (ví dụ tinh thể tím dùng viền tím dịu **`#685d9e`**).
+- **Nhân vật / vật thể chính (cần nổi nhẹ 1 bậc):** Viền nâu ấm **`#865856`** `(134, 88, 86)`, mắt/điểm nhấn tối dịu **`#6a4452`**.
+- **Bóng đổ & Hướng sáng:** Bóng đổ dưới chân dùng chính màu viền của vật thể với alpha `~55–64` (không vẽ bóng dính lên vật thể bay lơ lửng); ánh sáng chiếu từ **trên-trái** xuống dưới-phải; viền 1px liên tục, không anti-aliasing.
 
 ---
 

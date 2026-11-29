@@ -9,19 +9,19 @@ const BTN_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/button_wood_me
 const BTN_TEX_SELECTED: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
 const PANEL_TEX_INNER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 
-@onready var _header_label: Label = $Center/Panel/VBox/TopBar/HeaderLabel
-@onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
-@onready var _island_list: VBoxContainer = $Center/Panel/VBox/Body/LeftScroll/IslandList
-@onready var _right_panel: PanelContainer = $Center/Panel/VBox/Body/RightPanel
-@onready var _log_panel: PanelContainer = $Center/Panel/VBox/LogPanel
-@onready var _detail_name: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/IslandName
-@onready var _detail_meta: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/IslandMeta
-@onready var _detail_desc: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/Description
-@onready var _detail_resources: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/ResourcesLabel
-@onready var _detail_timer: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/TimerLabel
-@onready var _reason_label: Label = $Center/Panel/VBox/Body/RightPanel/DetailVBox/ReasonLabel
-@onready var _travel_btn: Button = $Center/Panel/VBox/Body/RightPanel/DetailVBox/TravelButton
-@onready var _log_label: Label = $Center/Panel/VBox/LogPanel/LogLabel
+@onready var _header_label: Label = $Panel/VBox/TopBar/HeaderLabel
+@onready var _close_btn: Button = $Panel/VBox/TopBar/CloseButton
+@onready var _island_list: VBoxContainer = $Panel/VBox/Body/LeftScroll/IslandList
+@onready var _right_panel: PanelContainer = $Panel/VBox/Body/RightPanel
+@onready var _log_panel: PanelContainer = $Panel/VBox/LogPanel
+@onready var _detail_name: Label = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/IslandName
+@onready var _detail_meta: Label = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/IslandMeta
+@onready var _detail_desc: Label = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/Description
+@onready var _detail_resources: Label = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/ResourcesLabel
+@onready var _detail_timer: Label = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/TimerLabel
+@onready var _reason_label: Label = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/ReasonLabel
+@onready var _travel_btn: Button = $Panel/VBox/Body/RightPanel/RightScroll/DetailVBox/TravelButton
+@onready var _log_label: Label = $Panel/VBox/LogPanel/LogLabel
 
 var _opened_from_dock: bool = false
 var _selected_instance_id: String = IslandManager.HOME_INSTANCE_ID
@@ -174,7 +174,8 @@ func _refresh_detail_panel() -> void:
 		anchor_str = "Đã neo vĩnh viễn" if inst.instance_id != IslandManager.HOME_INSTANCE_ID else "Căn cứ chính"
 
 	_detail_name.text = name_str
-	_detail_meta.text = "%s • %s" % [arch_str, anchor_str]
+	var spawn_info: String = "" if inst.instance_id == IslandManager.HOME_INSTANCE_ID else " • Xuất hiện Ngày %d" % inst.spawn_day
+	_detail_meta.text = "%s • %s%s" % [arch_str, anchor_str, spawn_info]
 	_detail_desc.text = data.description if data != null else ""
 
 	var res_list: Array[String] = data.preview_resources if data != null else []

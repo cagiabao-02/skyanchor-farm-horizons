@@ -133,30 +133,33 @@ flowchart LR
 
 ---
 
-## P4 — Chế tạo, Kinh tế, Neo Đảo & Lưu/Tải
+## P4 — Chế tạo, Kinh tế, Mở rộng Đảo, Neo Đảo & Lưu/Tải
 
-**Mục tiêu:** Khép kín toàn bộ vòng lặp MVP: bán nông sản → chế tạo/nung quặng → nâng cấp công cụ & khinh khí cầu → chế tạo Neo trời → neo đảo vĩnh viễn → lưu/tải trọn vẹn.
+**Mục tiêu:** Khép kín toàn bộ vòng lặp MVP: bán nông sản → chế tạo/nung quặng → nâng cấp công cụ & khinh khí cầu → đặt/trang trí công trình & mở rộng đảo chính → chế tạo Neo trời → neo đảo vĩnh viễn → lưu/tải trọn vẹn.
 
 - **P4.1 — Kinh tế đơn giản (Bán nông sản & Mua hạt giống):**
   - Thùng bán/cửa bán trên đảo chính để bán nông sản lấy Xu và mua hạt giống.
   - Bảo vệ vật phẩm hiếm/nhiệm vụ (`is_protected_from_sell = true`) khỏi bán nhầm.
 - **P4.2 — Hệ thống Chế tạo (`RecipeData` & UI):**
-  - Bàn chế tạo (công cụ, rương, vật liệu, **Neo trời / Sky Anchor**).
+  - Bàn chế tạo (công cụ, rương, vật liệu, đồ trang trí cơ bản: hàng rào, lối đi, lửa trại, và **Neo trời / Sky Anchor**).
   - Lò nung (quặng + gỗ/nhiên liệu → thỏi sắt/vàng).
   - Bàn nâng cấp (nâng cấp công cụ cấp 2, nâng cấp khinh khí cầu cấp 2 mở tuyến đảo hiếm/neo được).
   - UI hiển thị rõ nguyên liệu có/thiếu và nút xác nhận trước khi tiêu hao.
-- **P4.3 — Hệ thống Neo Đảo & Đặt công trình:**
+- **P4.3 — Đặt công trình, Trang trí cơ bản & Hệ thống Neo Đảo:**
+  - Hệ thống `PlacementController` đặt công trình chức năng (Rương, Lò nung, Bàn chế tạo, Bàn nâng cấp) và 4–5 món trang trí cơ bản (Hàng rào, Lối đi, Lửa trại...) theo lưới có khung xem trước, kèm tháo/dời vị trí; hoạt động trên **cả đảo chính lẫn đảo đã neo** và lưu vào `IslandInstance.buildings`.
   - Mang **Neo trời** lên đảo có `can_anchor == true`, kích hoạt tại vị trí neo → đảo chuyển vĩnh viễn sang `ANCHORED`, bỏ bộ đếm rời đi.
-  - Đặt được ít nhất 1 công trình (ví dụ Rương / Ô đất trồng / Đèn) theo lưới có xem trước trên đảo đã neo và lưu vào `IslandInstance.buildings`.
   - Đảo thường (`can_anchor == false`) từ chối neo có thông báo rõ.
-- **P4.4 — `SaveManager` (JSON v1, Atomic Write & Backup):**
-  - Lưu tự động sau khi sinh đảo, neo đảo, đổi đảo, ngủ sang ngày mới; và nút Lưu thủ công trong Pause Menu.
+- **P4.4 — Mở rộng Đảo chính (Hướng A — Sửa cầu gỗ mở khu đất phụ):**
+  - Thêm 2 khu đất phụ kế bên đảo chính (*Khu Vườn Đông* mở rộng ruộng & *Khu Xưởng Tây* đặt xưởng/trang trí), ban đầu bị chặn bởi **cầu gỗ gãy** (dùng `wood_bridge.png`).
+  - Tương tác vào cầu gãy hiển thị nguyên liệu cần thiết (Gỗ + Đá + Xu); khi đủ và xác nhận → sửa cầu, mở va chạm đi qua và lưu cờ vào `unlock_flags`.
+- **P4.5 — `SaveManager` (JSON v1, Atomic Write & Backup):**
+  - Lưu tự động sau khi sinh đảo, neo đảo, đổi đảo, mở rộng cầu, ngủ sang ngày mới; và nút Lưu thủ công trong Pause Menu.
   - Ghi `.tmp` → kiểm tra → xoay vòng `.bak` → đổi tên `.json`. Nếu file lỗi, thử `.bak` và thông báo UI.
   - Viết `tests/test_save_manager.gd`.
 
 **Kiểm thử P4:**
-- *Headless Tests:* `SaveManager` lưu và tải lại khớp 100% `WorldState`, `InventoryState`, `farm_plots`, `node_states`, `ANCHORED` island; khôi phục được khi file chính bị hỏng.
-- *Playtest:* Neo đảo đặc biệt, đặt công trình lên đó → ngủ qua 3 ngày → thoát game mở lại từ Save → đảo neo, công trình, cây trồng, mỏ đã đào, túi/kho và đảo phụ trong ngày giữ nguyên 100% (không reroll đảo mới).
+- *Headless Tests:* `SaveManager` lưu và tải lại khớp 100% `WorldState` (kể cả `unlock_flags` mở cầu), `InventoryState`, `farm_plots`, `node_states`, `buildings`, `ANCHORED` island; khôi phục được khi file chính bị hỏng.
+- *Playtest:* Sửa cầu mở rộng đảo chính, đặt công trình/trang trí lên đảo chính và đảo neo → ngủ qua 3 ngày → thoát game mở lại từ Save → cầu đã sửa, đảo neo, công trình, cây trồng, mỏ đã đào, túi/kho và đảo phụ trong ngày giữ nguyên 100% (không reroll đảo mới).
 
 ---
 

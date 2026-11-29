@@ -4,9 +4,10 @@ extends Node2D
 ## farmable meadow (FarmLayerController), cottage (sleep), balloon dock pier, and signpost.
 
 signal prompt_changed(prompt_text: String)
-signal feedback_emitted(message: String)
+signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal sleep_requested()
 signal dock_map_requested()
+signal storage_requested()
 
 const ISLAND_WIDTH: int = 20
 const ISLAND_HEIGHT: int = 12
@@ -16,6 +17,7 @@ const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const HOUSE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const CHEST_TEXTURE: Texture2D = preload("res://assets/sprites/resources/chests/chest_oak.png")
 const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 
@@ -38,6 +40,7 @@ var _farm_controller: FarmLayerController = null
 var _balloon_sprite: Sprite2D = null
 var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
+var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 
 
 func _ready() -> void:
@@ -158,9 +161,21 @@ func _build_farm_controller() -> void:
 	add_child(_farm_controller)
 	_farm_controller.setup(_soil_layer, _entities, FARMABLE_AREA)
 
-	# Pre-till a starter 4-plot row so the player immediately spots the farm clearing
-	for fx in range(8, 12):
-		_farm_controller.try_till(Vector2i(fx, 7))
+	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+	if home_inst != null and not home_inst.farm_plots.is_empty():
+		_farm_controller.import_plots_dict(home_inst.farm_plots)
+	else:
+		# Pre-till a starter 4-plot row on first load
+		for fx in range(8, 12):
+			_farm_controller.try_till(Vector2i(fx, 7))
+
+
+func sync_farm_to_instance() -> void:
+	if _farm_controller == null:
+		return
+	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+	if home_inst != null:
+		home_inst.farm_plots = _farm_controller.export_plots_dict()
 
 
 func _build_perimeter_walls() -> void:
@@ -217,6 +232,27 @@ func _build_props_and_interactables() -> void:
 	house.interacted.connect(_on_prop_interacted)
 	_entities.add_child(house)
 
+	# 1b. Home Storage Chest right beside the Farmhouse
+	var chest: InteractableProp = InteractableProp.new()
+	chest.name = "StorageChest"
+	chest.prop_id = &"storage_chest"
+	chest.prompt_text = "[Chuột phải] Mở Rương Kho Đảo Nhà"
+	chest.footprint_size = Vector2i(1, 1)
+	chest.position = GridConstants.cell_to_world_center(Vector2i(7, 3))
+	var chest_spr: Sprite2D = Sprite2D.new()
+	chest_spr.texture = CHEST_TEXTURE
+	chest_spr.region_enabled = true
+	chest_spr.region_rect = Rect2(0, 0, 32, 32)
+	chest_spr.offset = Vector2(0, -4)
+	chest.add_child(chest_spr)
+	var chest_col: CollisionShape2D = CollisionShape2D.new()
+	var chest_shp: RectangleShape2D = RectangleShape2D.new()
+	chest_shp.size = Vector2(14, 10)
+	chest_col.shape = chest_shp
+	chest.add_child(chest_col)
+	chest.interacted.connect(_on_prop_interacted)
+	_entities.add_child(chest)
+
 	# 2. East Balloon Dock Pier
 	var pier_sprite: Sprite2D = Sprite2D.new()
 	pier_sprite.name = "BalloonPier"
@@ -232,10 +268,19 @@ func _build_props_and_interactables() -> void:
 	dock.prop_id = &"balloon_dock"
 	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu — Mở Bản đồ đảo"
 	dock.feedback_message = ""
-	dock.footprint_size = Vector2i(2, 2)
+	dock.footprint_size = Vector2i(3, 2)
 	dock.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 28.0, 96.0)
 	dock.interacted.connect(_on_prop_interacted)
 	_entities.add_child(dock)
+
+	var balloon_interact: InteractableProp = InteractableProp.new()
+	balloon_interact.name = "BalloonInteractable"
+	balloon_interact.prop_id = &"balloon_dock"
+	balloon_interact.prompt_text = "[Chuột phải] Lên Khinh khí cầu — Mở Bản đồ đảo"
+	balloon_interact.footprint_size = Vector2i(3, 4)
+	balloon_interact.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 60.0, 88.0)
+	balloon_interact.interacted.connect(_on_prop_interacted)
+	_entities.add_child(balloon_interact)
 
 	# Moored Hot Air Balloon floating gently off the east pier
 	_balloon_sprite = Sprite2D.new()
@@ -268,7 +313,8 @@ func _build_props_and_interactables() -> void:
 	sign_prop.interacted.connect(_on_prop_interacted)
 	_entities.add_child(sign_prop)
 
-	# 4. Decorative Oak Trees
+	# 4. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
+	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
 		Vector2i(2, 8),
 		Vector2i(3, 10),
@@ -276,24 +322,35 @@ func _build_props_and_interactables() -> void:
 		Vector2i(18, 3),
 		Vector2i(16, 10),
 	]
-	for cell in tree_cells:
-		var tree: StaticBody2D = StaticBody2D.new()
+	for idx in range(tree_cells.size()):
+		var cell: Vector2i = tree_cells[idx]
+		var m_id: String = "home_tree_%02d" % (idx + 1)
+		var saved: Variant = home_inst.node_states.get(m_id, null) if home_inst != null else null
+		if saved is Dictionary and bool(saved.get("depleted", false)):
+			continue
+
+		var tree: ResourceNode = ResourceNode.new()
+		tree.marker_id = m_id
+		tree.node_kind = ResourceNode.NodeKind.TREE
+		tree.display_name = "Cây sồi"
+		tree.max_hp = 3
+		tree.hp = 3
+		tree.required_tool_id = &"tool_axe"
+		tree.drop_item_id = &"material_wood"
+		tree.drop_min = 2
+		tree.drop_max = 4
+		tree.hit_color = Color(0.84, 0.66, 0.42)
 		tree.position = GridConstants.cell_to_world_center(cell)
-
-		var spr: Sprite2D = Sprite2D.new()
-		spr.texture = PROPS_TEXTURE
-		spr.region_enabled = true
-		spr.region_rect = Rect2(16, 0, 32, 32)
-		spr.offset = Vector2(0, -12)
-		tree.add_child(spr)
-
-		var col: CollisionShape2D = CollisionShape2D.new()
-		var shp: RectangleShape2D = RectangleShape2D.new()
-		shp.size = Vector2(12, 8)
-		col.shape = shp
-		col.position = Vector2(0, -2)
-		tree.add_child(col)
+		tree.setup_visual(PROPS_TEXTURE, Rect2(16, 0, 32, 32), Vector2(0, -12), Vector2(12, 8))
+		if saved is Dictionary:
+			if bool(saved.get("stump", false)):
+				tree.convert_to_stump(int(saved.get("hp", 2)))
+			elif saved.has("hp"):
+				tree.hp = clampi(int(saved["hp"]), 1, tree.max_hp)
+		tree.state_changed.connect(_on_home_tree_state_changed)
+		tree.feedback_requested.connect(_on_home_tree_feedback)
 		_entities.add_child(tree)
+		_nodes_by_cell[cell] = tree
 
 
 func _spawn_fx(cell: Vector2i, color: Color) -> void:
@@ -303,6 +360,11 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 	add_child(fx)
 
 
+func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
+	if not message.is_empty():
+		feedback_emitted.emit(message, item_ids)
+
+
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
 		sleep_requested.emit()
@@ -310,39 +372,76 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()
 		return
-	if not message.is_empty():
-		feedback_emitted.emit(message)
+	if prop_id == &"storage_chest":
+		storage_requested.emit()
+		return
+	_emit_feedback(message)
+
+
+func _on_home_tree_state_changed(m_id: String, new_hp: int, depleted: bool, is_stump: bool) -> void:
+	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+	if home_inst != null:
+		home_inst.node_states[m_id] = {
+			"hp": new_hp,
+			"depleted": depleted,
+			"stump": is_stump,
+		}
+	if depleted:
+		for cell in _nodes_by_cell.keys():
+			var n: ResourceNode = _nodes_by_cell[cell] as ResourceNode
+			if n != null and n.marker_id == m_id:
+				_nodes_by_cell.erase(cell)
+				break
+
+
+func _on_home_tree_feedback(message: String, world_pos: Vector2, accent_color: Color, item_ids: Array[StringName]) -> void:
+	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+	fx.accent_color = accent_color
+	fx.global_position = world_pos
+	add_child(fx)
+	_emit_feedback(message, item_ids)
 
 
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
+	var node: ResourceNode = _nodes_by_cell.get(target_cell, null) as ResourceNode
+	if node != null and is_instance_valid(node):
+		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
+		var tier: int = item_data.tool_tier if item_data != null else 1
+		var res: Dictionary = node.hit_by_tool(tool_id, tier)
+		_emit_feedback(String(res.get("message", "")))
+		return
+
 	var fx_color: Color = TOOL_COLORS.get(tool_id, Color.WHITE)
 	if tool_id == &"tool_hoe":
 		var res: Dictionary = _farm_controller.try_till(target_cell)
 		if res["ok"]:
 			_spawn_fx(target_cell, fx_color)
-		feedback_emitted.emit(res["message"])
+		_emit_feedback(String(res["message"]))
 	elif tool_id == &"tool_watering_can":
 		var res: Dictionary = _farm_controller.try_water(target_cell)
 		if res["ok"]:
 			_spawn_fx(target_cell, fx_color)
-		feedback_emitted.emit(res["message"])
+		_emit_feedback(String(res["message"]))
 	else:
 		_spawn_fx(target_cell, fx_color)
 		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
 		var tool_name: String = item_data.display_name if item_data != null else String(tool_id)
-		feedback_emitted.emit("%s tại ô (%d, %d)" % [tool_name, target_cell.x, target_cell.y])
+		_emit_feedback("%s tại ô (%d, %d)" % [tool_name, target_cell.x, target_cell.y])
 
 
 func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(0.62, 0.90, 0.48))
-	feedback_emitted.emit(res["message"])
+	_emit_feedback(String(res["message"]))
 
 
 func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_harvest(target_cell)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
-	if not String(res["message"]).is_empty():
-		feedback_emitted.emit(res["message"])
+	var items: Array[StringName] = []
+	var harvested_id: StringName = StringName(res.get("item_id", &""))
+	if harvested_id != &"":
+		items.append(harvested_id)
+	_emit_feedback(String(res["message"]), items)

@@ -11,8 +11,8 @@
 | **P0** | Di chuyển & Tương tác lõi (Stardew-style) | 🟢 Done | 4/4 | Nhánh `feat/p0-home-island-movement` |
 | **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | 🟢 Done | 4/4 | Nhánh `feat/p1-farming-day-night` |
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | 🟢 Done | 4/4 | Nhánh `feat/p2-islands-world-map` |
-| **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
-| **P4** | Chế tạo, Kinh tế, Neo đảo & Save/Load | ⚪ Not Started | 0/4 | |
+| **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | 🟢 Done | 4/4 | Nhánh `feat/p3-balloon-visiting-islands` |
+| **P4** | Chế tạo, Kinh tế, Mở rộng Đảo, Neo đảo & Save/Load | ⚪ Not Started | 0/5 | |
 | **P5** | Alpha Polish, Art/Audio & Cân bằng | ⚪ Not Started | 0/4 | |
 
 ---
@@ -43,16 +43,17 @@
 - [x] **P2.4** Unit tests `test_island_manager.gd`
 
 ### P3 — Khinh khí cầu, Đảo phụ Hybrid & Khai thác
-- [ ] **P3.1** `BalloonDock` & luồng bay tự động + chuyển cảnh + tự về an toàn lúc 22:00
-- [ ] **P3.2** 4 scene đảo phụ Hybrid (`forest`, `stone_iron`, `wild`, `special_anchorable`) + `hydrate(seed)`
-- [ ] **P3.3** `ResourceNode` (chặt cây, đào đá/quặng, mở rương) lưu `node_states` vào `IslandInstance`
-- [ ] **P3.4** Kho đảo chính (Storage Chest) & xử lý túi đầy an toàn
+- [x] **P3.1** `BalloonDock` & luồng bay tự động + chuyển cảnh + tự về an toàn lúc 01:00
+- [x] **P3.2** 4 scene đảo phụ Hybrid (`forest`, `stone_iron`, `wild`, `special_anchorable`) + `hydrate(seed)`
+- [x] **P3.3** `ResourceNode` (chặt cây, đào đá/quặng, mở rương) lưu `node_states` vào `IslandInstance`
+- [x] **P3.4** Kho đảo chính (Storage Chest) & xử lý túi đầy an toàn
 
-### P4 — Chế tạo, Kinh tế, Neo Đảo & Lưu/Tải
+### P4 — Chế tạo, Kinh tế, Mở rộng Đảo, Neo Đảo & Lưu/Tải
 - [ ] **P4.1** Thùng bán/mua hạt giống & cơ chế bảo vệ vật phẩm không cho bán nhầm
-- [ ] **P4.2** `RecipeData`, Bàn chế tạo, Lò nung, Bàn nâng cấp (công cụ + khinh khí cầu)
-- [ ] **P4.3** Chế tạo Neo trời, neo đảo đặc biệt vĩnh viễn & đặt công trình trên đảo neo
-- [ ] **P4.4** `SaveManager` (JSON v1, atomic write, backup `.bak`) & `test_save_manager.gd`
+- [ ] **P4.2** `RecipeData`, Bàn chế tạo (công cụ, trang trí cơ bản, Neo trời), Lò nung, Bàn nâng cấp
+- [ ] **P4.3** Đặt/tháo công trình & trang trí cơ bản trên đảo chính/đảo neo + Neo đảo đặc biệt vĩnh viễn
+- [ ] **P4.4** Mở rộng Đảo chính (Hướng A: sửa cầu gỗ mở khóa Khu Vườn Đông & Khu Xưởng Tây, lưu `unlock_flags`)
+- [ ] **P4.5** `SaveManager` (JSON v1, atomic write, backup `.bak`) & `test_save_manager.gd`
 
 ### P5 — Alpha Polish, Art/Audio & Cân bằng
 - [ ] **P5.1** Hoàn thiện pixel art, animation 8 hướng, hiệu ứng hạt & mây trời
@@ -73,6 +74,7 @@
 | 2026-11-29 | Chốt `TILE_SIZE = 16`, viewport `480×270` (`1440×810` window override), filter `Nearest` | Dựa theo kích thước chuẩn `16×16` của bộ Sprout Lands đã nạp vào `res://assets/`. |
 | 2026-11-29 | Đổi tên chính thức sang **Skyanchor Farm: Horizons!** & thay sprite nhân vật chính thành Cô gái nông dân trên mây | Tránh trùng tên game đã có; tạo bản sắc riêng phù hợp cơ chế Neo trời & khám phá chân trời. |
 | 2026-11-29 | Kéo dài khung giờ trong ngày thành **06:00 → 01:00 hôm sau** & đồng bộ viền nâu ấm Sprout Lands (`#865856` / `#90625d`) | Ngày chơi dài và thư giãn hơn (19 giờ game); nhân vật & biển báo hòa màu đồng nhất với nhà và cây Sprout Lands. |
+| 2026-11-29 | Đưa **đặt/tháo công trình & trang trí cơ bản** + **Mở rộng Đảo chính theo Hướng A** (sửa cầu gỗ mở Khu Vườn Đông & Khu Xưởng Tây) vào mốc **P4** | Tăng động lực khai thác tài nguyên về phát triển đảo nhà; tận dụng sẵn `IslandInstance.buildings`, `unlock_flags` và asset `wood_bridge.png` mà không làm phình scope MVP. |
 
 ---
 

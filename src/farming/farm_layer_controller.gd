@@ -11,6 +11,7 @@ const WET_SOIL_SOURCE_ID: int = 1
 const SOIL_ATLAS_COORD: Vector2i = Vector2i(1, 1)
 
 var farmable_rect: Rect2i = Rect2i(6, 5, 8, 6)
+var extra_farmable_rects: Array[Rect2i] = []
 var plots: Dictionary = {} # Vector2i -> FarmPlotData
 
 var _soil_layer: TileMapLayer = null
@@ -68,7 +69,17 @@ func _configure_soil_tileset() -> void:
 
 
 func is_cell_farmable(cell: Vector2i) -> bool:
-	return farmable_rect.has_point(cell)
+	if farmable_rect.has_point(cell):
+		return true
+	for r in extra_farmable_rects:
+		if r.has_point(cell):
+			return true
+	return false
+
+
+func add_farmable_rect(rect: Rect2i) -> void:
+	if not extra_farmable_rects.has(rect):
+		extra_farmable_rects.append(rect)
 
 
 func get_plot(cell: Vector2i) -> FarmPlotData:

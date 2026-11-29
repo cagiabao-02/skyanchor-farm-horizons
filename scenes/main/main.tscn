@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/core/main.gd" id="1_main_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar_ui.tscn" id="2_hotbar_scene"]
@@ -6,6 +6,9 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/world_map_ui.tscn" id="4_map_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/storage_ui.tscn" id="5_storage_scene"]
 [ext_resource type="Texture2D" path="res://assets/sprites/balloon/hot_air_balloon.png" id="6_balloon_tex"]
+[ext_resource type="PackedScene" path="res://scenes/ui/shop_ui.tscn" id="7_shop_scene"]
+[ext_resource type="PackedScene" path="res://scenes/ui/crafting_ui.tscn" id="8_crafting_scene"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_coin.png" id="9_coin_icon"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_balloon_frame"]
 atlas = ExtResource("6_balloon_tex")
@@ -52,11 +55,24 @@ theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
 theme_override_font_sizes/font_size = 11
 text = "Ngày 1 • 06:00"
 
-[node name="CoinsLabel" type="Label" parent="UI/HUD/StatusPanel/StatusRow"]
+[node name="CoinRow" type="HBoxContainer" parent="UI/HUD/StatusPanel/StatusRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="CoinIcon" type="TextureRect" parent="UI/HUD/StatusPanel/StatusRow/CoinRow"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("9_coin_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsLabel" type="Label" parent="UI/HUD/StatusPanel/StatusRow/CoinRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.38, 0.1, 1)
 theme_override_font_sizes/font_size = 11
-text = "100 Xu"
+text = "100"
 
 [node name="ToastRow" type="HBoxContainer" parent="UI/HUD"]
 visible = false
@@ -117,7 +133,123 @@ horizontal_alignment = 1
 
 [node name="StorageUI" parent="UI" instance=ExtResource("5_storage_scene")]
 
+[node name="ShopUI" parent="UI" instance=ExtResource("7_shop_scene")]
+
+[node name="CraftingUI" parent="UI" instance=ExtResource("8_crafting_scene")]
+
 [node name="WorldMapUI" parent="UI" instance=ExtResource("4_map_scene")]
+
+[node name="BridgeConfirmOverlay" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.06, 0.1, 0.5)
+
+[node name="BridgeConfirmCenter" type="CenterContainer" parent="UI/BridgeConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BridgeConfirmPanel" type="PanelContainer" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter"]
+custom_minimum_size = Vector2(264, 134)
+layout_mode = 2
+
+[node name="BridgeConfirmVBox" type="VBoxContainer" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="BridgeConfirmLabel" type="Label" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
+theme_override_font_sizes/font_size = 13
+text = "Sửa cầu gỗ"
+horizontal_alignment = 1
+
+[node name="BridgeCostBox" type="VBoxContainer" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 3
+
+[node name="BridgeButtonsRow" type="HBoxContainer" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ConfirmBridgeButton" type="Button" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeButtonsRow"]
+custom_minimum_size = Vector2(92, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Sửa cầu"
+
+[node name="CancelBridgeButton" type="Button" parent="UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeButtonsRow"]
+custom_minimum_size = Vector2(64, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Hủy"
+
+[node name="PauseOverlay" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.06, 0.1, 0.52)
+
+[node name="PauseCenter" type="CenterContainer" parent="UI/PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PausePanel" type="PanelContainer" parent="UI/PauseOverlay/PauseCenter"]
+custom_minimum_size = Vector2(210, 146)
+layout_mode = 2
+
+[node name="PauseVBox" type="VBoxContainer" parent="UI/PauseOverlay/PauseCenter/PausePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="PauseTitle" type="Label" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tạm dừng"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Tiếp tục chơi"
+
+[node name="SaveButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Lưu game ngay"
+
+[node name="LoadButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Tải lại bản lưu"
+
+[node name="NewGameButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Chơi mới từ Ngày 1"
 
 [node name="BalloonFlightOverlay" type="ColorRect" parent="UI"]
 visible = false

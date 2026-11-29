@@ -54,7 +54,6 @@ clip_text = true
 [node name="CloseButton" type="Button" parent="Panel/VBox/TopBar"]
 custom_minimum_size = Vector2(20, 18)
 layout_mode = 2
-tooltip_text = "Đóng (Esc)"
 theme_override_colors/icon_normal_color = Color(0.32, 0.2, 0.17, 1)
 theme_override_colors/icon_focus_color = Color(0.32, 0.2, 0.17, 1)
 theme_override_colors/icon_pressed_color = Color(0.55, 0.16, 0.15, 1)

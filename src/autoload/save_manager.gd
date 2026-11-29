@@ -1,10 +1,344 @@
 extends Node
-## Handles JSON v1 snapshotting, atomic save writes, backup rotation, and safe loading.
+## Handles JSON v1 snapshotting, atomic save writes (.tmp -> validate -> rotate .bak -> .json),
+## automatic backup recovery, and safe loading without ever silently overwriting corrupted saves.
 
 const SCHEMA_VERSION: int = 1
 const SAVE_DIR: String = "user://saves"
+const DEFAULT_SLOT: String = "slot_1"
 
 signal save_completed(slot: String)
 signal save_failed(slot: String, error_msg: String)
-signal load_completed(slot: String)
+signal load_completed(slot: String, recovered_from_backup: bool)
 signal load_failed(slot: String, error_msg: String)
+
+
+static func validate_payload(data: Variant) -> bool:
+	if not (data is Dictionary):
+		return false
+	var d: Dictionary = data as Dictionary
+	if int(d.get("schema_version", -1)) != SCHEMA_VERSION:
+		return false
+	if not (d.get("world", null) is Dictionary):
+		return false
+	if not (d.get("inventory", null) is Dictionary):
+		return false
+	if not (d.get("islands", null) is Dictionary):
+		return false
+	return true
+
+
+static func get_slot_paths(save_dir: String, slot: String) -> Dictionary:
+	var abs_dir: String = ProjectSettings.globalize_path(save_dir) if save_dir.begins_with("user://") or save_dir.begins_with("res://") else save_dir
+	return {
+		"dir": abs_dir,
+		"main": abs_dir.path_join("%s.json" % slot),
+		"tmp": abs_dir.path_join("%s.tmp" % slot),
+		"bak": abs_dir.path_join("%s.bak" % slot),
+	}
+
+
+static func has_save_in_dir(save_dir: String, slot: String = DEFAULT_SLOT) -> bool:
+	var paths: Dictionary = get_slot_paths(save_dir, slot)
+	return FileAccess.file_exists(String(paths["main"])) or FileAccess.file_exists(String(paths["bak"]))
+
+
+func has_save(slot: String = DEFAULT_SLOT) -> bool:
+	return has_save_in_dir(SAVE_DIR, slot)
+
+
+static func write_atomic_json(save_dir: String, slot: String, payload: Dictionary) -> Dictionary:
+	if not validate_payload(payload):
+		return { "ok": false, "error": "Payload schema v1 không hợp lệ." }
+
+	var paths: Dictionary = get_slot_paths(save_dir, slot)
+	var abs_dir: String = String(paths["dir"])
+	var mk_err: Error = DirAccess.make_dir_recursive_absolute(abs_dir)
+	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
+		return { "ok": false, "error": "Không thể tạo thư mục lưu (%d)." % int(mk_err) }
+
+	var main_path: String = String(paths["main"])
+	var tmp_path: String = String(paths["tmp"])
+	var bak_path: String = String(paths["bak"])
+
+	var json_text: String = JSON.stringify(payload, "\t")
+	var f_out: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f_out == null:
+		return { "ok": false, "error": "Không thể mở file tạm để ghi." }
+	f_out.store_string(json_text)
+	f_out.flush()
+	f_out.close()
+
+	# Validate written .tmp before rotating backup or touching main .json
+	var verify: Dictionary = _parse_and_validate_file(tmp_path)
+	if not bool(verify.get("ok", false)):
+		DirAccess.remove_absolute(tmp_path)
+		return { "ok": false, "error": "Kiểm tra file tạm thất bại — giữ nguyên file lưu cũ." }
+
+	# Rotate current .json -> .bak
+	if FileAccess.file_exists(main_path):
+		if FileAccess.file_exists(bak_path):
+			DirAccess.remove_absolute(bak_path)
+		var rot_err: Error = DirAccess.rename_absolute(main_path, bak_path)
+		if rot_err != OK:
+			DirAccess.remove_absolute(tmp_path)
+			return { "ok": false, "error": "Không thể xoay vòng bản sao lưu (.bak)." }
+
+	var ren_err: Error = DirAccess.rename_absolute(tmp_path, main_path)
+	if ren_err != OK:
+		return { "ok": false, "error": "Không thể đổi tên file tạm sang file chính." }
+
+	return { "ok": true, "path": main_path }
+
+
+static func read_safe_json(save_dir: String, slot: String) -> Dictionary:
+	var paths: Dictionary = get_slot_paths(save_dir, slot)
+	var main_path: String = String(paths["main"])
+	var bak_path: String = String(paths["bak"])
+
+	if FileAccess.file_exists(main_path):
+		var main_res: Dictionary = _parse_and_validate_file(main_path)
+		if bool(main_res.get("ok", false)):
+			return {
+				"ok": true,
+				"recovered_from_backup": false,
+				"data": main_res["data"],
+				"message": "",
+			}
+
+	# Main file missing or corrupted -> try .bak fallback (never silently overwrite!)
+	if FileAccess.file_exists(bak_path):
+		var bak_res: Dictionary = _parse_and_validate_file(bak_path)
+		if bool(bak_res.get("ok", false)):
+			return {
+				"ok": true,
+				"recovered_from_backup": true,
+				"data": bak_res["data"],
+				"message": "File lưu chính bị lỗi — đã khôi phục an toàn từ bản sao lưu (.bak)!",
+			}
+
+	return {
+		"ok": false,
+		"recovered_from_backup": false,
+		"error": "Không tìm thấy hoặc không thể đọc dữ liệu lưu hợp lệ.",
+	}
+
+
+static func _parse_and_validate_file(path: String) -> Dictionary:
+	var f_in: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f_in == null:
+		return { "ok": false, "error": "Không thể mở file." }
+	var text: String = f_in.get_as_text()
+	f_in.close()
+	if text.strip_edges().is_empty():
+		return { "ok": false, "error": "File lưu trống." }
+	var parsed: Variant = JSON.parse_string(text)
+	if not validate_payload(parsed):
+		return { "ok": false, "error": "Dữ liệu JSON không đúng cấu trúc v1." }
+	return { "ok": true, "data": parsed as Dictionary }
+
+
+static func build_snapshot_from_managers(
+	time_mgr: Node,
+	inv_mgr: Node,
+	island_mgr: Node,
+	game_mgr: Node
+) -> Dictionary:
+	var unlock_arr: Array[String] = []
+	for u in island_mgr.unlock_flags:
+		unlock_arr.append(String(u))
+
+	var recent_arr: Array[String] = []
+	for r in island_mgr.recent_spawn_ids:
+		recent_arr.append(String(r))
+
+	var tool_tiers_out: Dictionary = {}
+	for k in inv_mgr.tool_tiers.keys():
+		tool_tiers_out[String(k)] = int(inv_mgr.tool_tiers[k])
+
+	var islands_out: Dictionary = {}
+	for inst_id in island_mgr.active_instances.keys():
+		var inst: IslandInstance = island_mgr.active_instances[inst_id] as IslandInstance
+		if inst != null:
+			islands_out[String(inst_id)] = inst.to_dict()
+
+	return {
+		"schema_version": SCHEMA_VERSION,
+		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"world": {
+			"day": int(time_mgr.day),
+			"minutes_in_day": int(time_mgr.minutes_in_day),
+			"world_seed": int(island_mgr.world_seed),
+			"last_spawned_day": int(island_mgr.last_spawned_day),
+			"balloon_tier": int(island_mgr.balloon_tier),
+			"current_island_id": String(game_mgr.current_island_id) if game_mgr != null else "home",
+			"has_player_pos": bool(game_mgr.has_saved_player_pos) if game_mgr != null else false,
+			"player_x": float(game_mgr.saved_player_pos.x) if game_mgr != null else 0.0,
+			"player_y": float(game_mgr.saved_player_pos.y) if game_mgr != null else 0.0,
+			"unlock_flags": unlock_arr,
+			"recent_spawn_ids": recent_arr,
+			"departed_history": island_mgr.departed_history.duplicate(true),
+			"notification_log": island_mgr.notification_log.duplicate(true),
+		},
+		"inventory": {
+			"coins": int(inv_mgr.coins),
+			"selected_hotbar_index": int(inv_mgr.selected_hotbar_index),
+			"bag_slots": inv_mgr.bag_slots.duplicate(true),
+			"storage_slots": inv_mgr.storage_slots.duplicate(true),
+			"tool_tiers": tool_tiers_out,
+		},
+		"islands": islands_out,
+	}
+
+
+static func apply_snapshot_to_managers(
+	data: Dictionary,
+	time_mgr: Node,
+	inv_mgr: Node,
+	island_mgr: Node,
+	game_mgr: Node
+) -> bool:
+	if not validate_payload(data):
+		return false
+
+	var world_d: Dictionary = data["world"] as Dictionary
+	var inv_d: Dictionary = data["inventory"] as Dictionary
+	var islands_d: Dictionary = data["islands"] as Dictionary
+
+	# 1. Restore TimeManager
+	time_mgr.day = maxi(1, int(world_d.get("day", 1)))
+	time_mgr.minutes_in_day = int(world_d.get("minutes_in_day", time_mgr.START_MINUTES))
+	time_mgr._accumulated_seconds = 0.0
+	time_mgr.is_paused = false
+	time_mgr.time_changed.emit(time_mgr.day, time_mgr.get_hour(), time_mgr.get_minute())
+
+	# 2. Restore IslandManager (last_spawned_day prevents same-day reroll!)
+	island_mgr.world_seed = int(world_d.get("world_seed", 20261129))
+	island_mgr.last_spawned_day = int(world_d.get("last_spawned_day", 0))
+	island_mgr.balloon_tier = maxi(1, int(world_d.get("balloon_tier", 1)))
+
+	island_mgr.unlock_flags.clear()
+	var raw_flags: Variant = world_d.get("unlock_flags", [])
+	if raw_flags is Array:
+		for f in raw_flags:
+			island_mgr.unlock_flags.append(StringName(String(f)))
+
+	island_mgr.recent_spawn_ids.clear()
+	var raw_recent: Variant = world_d.get("recent_spawn_ids", [])
+	if raw_recent is Array:
+		for r in raw_recent:
+			island_mgr.recent_spawn_ids.append(StringName(String(r)))
+
+	island_mgr.departed_history.clear()
+	var raw_dep: Variant = world_d.get("departed_history", [])
+	if raw_dep is Array:
+		for dep in raw_dep:
+			island_mgr.departed_history.append(String(dep))
+
+	island_mgr.notification_log.clear()
+	var raw_log: Variant = world_d.get("notification_log", [])
+	if raw_log is Array:
+		for entry in raw_log:
+			if entry is Dictionary:
+				island_mgr.notification_log.append(Dictionary(entry).duplicate(true))
+
+	island_mgr.active_instances.clear()
+	for k in islands_d.keys():
+		var raw_inst: Variant = islands_d[k]
+		if raw_inst is Dictionary:
+			var inst: IslandInstance = IslandInstance.from_dict(raw_inst as Dictionary)
+			island_mgr.active_instances[inst.instance_id] = inst
+	island_mgr._ensure_home_instance()
+
+	# 3. Restore InventoryManager
+	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))
+	inv_mgr.selected_hotbar_index = clampi(int(inv_d.get("selected_hotbar_index", 0)), 0, inv_mgr.HOTBAR_SLOT_COUNT - 1)
+	inv_mgr.tool_tiers.clear()
+	var raw_tiers: Variant = inv_d.get("tool_tiers", {})
+	if raw_tiers is Dictionary:
+		for tk in (raw_tiers as Dictionary).keys():
+			inv_mgr.tool_tiers[StringName(String(tk))] = int((raw_tiers as Dictionary)[tk])
+
+	inv_mgr.bag_slots.clear()
+	var raw_bag: Variant = inv_d.get("bag_slots", [])
+	for i in range(inv_mgr.BAG_SLOT_COUNT):
+		if raw_bag is Array and i < (raw_bag as Array).size() and (raw_bag as Array)[i] is Dictionary:
+			inv_mgr.bag_slots.append(Dictionary((raw_bag as Array)[i]).duplicate(true))
+		else:
+			inv_mgr.bag_slots.append({})
+
+	inv_mgr.storage_slots.clear()
+	var raw_storage: Variant = inv_d.get("storage_slots", [])
+	for i in range(inv_mgr.STORAGE_SLOT_COUNT):
+		if raw_storage is Array and i < (raw_storage as Array).size() and (raw_storage as Array)[i] is Dictionary:
+			inv_mgr.storage_slots.append(Dictionary((raw_storage as Array)[i]).duplicate(true))
+		else:
+			inv_mgr.storage_slots.append({})
+
+	inv_mgr.inventory_changed.emit()
+	inv_mgr.storage_changed.emit()
+	inv_mgr.coins_changed.emit(inv_mgr.coins)
+	inv_mgr.hotbar_slot_changed.emit(inv_mgr.selected_hotbar_index)
+
+	# 4. Restore GameManager current island & player position
+	if game_mgr != null:
+		var saved_island: String = String(world_d.get("current_island_id", "home"))
+		if island_mgr.get_instance(saved_island) != null:
+			game_mgr.current_island_id = saved_island
+		else:
+			game_mgr.current_island_id = "home"
+		if bool(world_d.get("has_player_pos", false)):
+			game_mgr.has_saved_player_pos = true
+			game_mgr.saved_player_pos = Vector2(
+				float(world_d.get("player_x", 0.0)),
+				float(world_d.get("player_y", 0.0))
+			)
+		else:
+			game_mgr.has_saved_player_pos = false
+
+	return true
+
+
+func save_game(slot: String = DEFAULT_SLOT) -> Dictionary:
+	var time_mgr: Node = get_node_or_null("/root/TimeManager")
+	var inv_mgr: Node = get_node_or_null("/root/InventoryManager")
+	var island_mgr: Node = get_node_or_null("/root/IslandManager")
+	var game_mgr: Node = get_node_or_null("/root/GameManager")
+	if time_mgr == null or inv_mgr == null or island_mgr == null:
+		return { "ok": false, "error": "Thiếu Autoload quản lý trạng thái." }
+
+	var payload: Dictionary = build_snapshot_from_managers(time_mgr, inv_mgr, island_mgr, game_mgr)
+	var res: Dictionary = write_atomic_json(SAVE_DIR, slot, payload)
+	if bool(res.get("ok", false)):
+		save_completed.emit(slot)
+	else:
+		save_failed.emit(slot, String(res.get("error", "Lỗi lưu game.")))
+	return res
+
+
+func load_game(slot: String = DEFAULT_SLOT) -> Dictionary:
+	var time_mgr: Node = get_node_or_null("/root/TimeManager")
+	var inv_mgr: Node = get_node_or_null("/root/InventoryManager")
+	var island_mgr: Node = get_node_or_null("/root/IslandManager")
+	var game_mgr: Node = get_node_or_null("/root/GameManager")
+	if time_mgr == null or inv_mgr == null or island_mgr == null:
+		return { "ok": false, "error": "Thiếu Autoload quản lý trạng thái." }
+
+	var read_res: Dictionary = read_safe_json(SAVE_DIR, slot)
+	if not bool(read_res.get("ok", false)):
+		var err_msg: String = String(read_res.get("error", "Lỗi tải file lưu."))
+		load_failed.emit(slot, err_msg)
+		return read_res
+
+	var applied: bool = apply_snapshot_to_managers(read_res["data"] as Dictionary, time_mgr, inv_mgr, island_mgr, game_mgr)
+	if not applied:
+		var err2: String = "Không thể áp dụng dữ liệu lưu."
+		load_failed.emit(slot, err2)
+		return { "ok": false, "error": err2 }
+
+	var recovered: bool = bool(read_res.get("recovered_from_backup", false))
+	load_completed.emit(slot, recovered)
+	return {
+		"ok": true,
+		"recovered_from_backup": recovered,
+		"message": String(read_res.get("message", "")),
+	}

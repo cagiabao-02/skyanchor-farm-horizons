@@ -6,6 +6,7 @@ extends Node2D
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal dock_map_requested()
+signal storage_requested()
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
@@ -16,9 +17,12 @@ const CHEST_TEXTURE: Texture2D = preload("res://assets/sprites/resources/chests/
 const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
 const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
 const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
+const LARGE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_coal.png")
 const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
 const LARGE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_iron.png")
 const CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
+const LARGE_CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_crystal_amethyst.png")
+const PEDESTAL_TEX: Texture2D = preload("res://assets/sprites/buildings/sky_anchor_pedestal.png")
 
 const MUSHROOM_TEX: Texture2D = preload("res://assets/sprites/items/forage_mushroom.png")
 const CHEST_LOOT_TABLE: Array[Dictionary] = [
@@ -51,6 +55,9 @@ var _balloon_sprite: Sprite2D = null
 var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
+var _placement_controller: PlacementController = null
+var _anchor_pedestal: InteractableProp = null
+var _anchor_pedestal_sprite: Sprite2D = null
 
 
 func hydrate(data: IslandData, instance: IslandInstance) -> void:
@@ -69,9 +76,17 @@ func _ready() -> void:
 	_player.global_position = _arrival_point.global_position
 	_player.tool_action_triggered.connect(_on_player_tool_action)
 
+	_placement_controller = PlacementController.new()
+	_placement_controller.name = "PlacementController"
+	add_child(_placement_controller)
+
 	_tile_targeter.set_player(_player)
+	_tile_targeter.set_placement_controller(_placement_controller)
 	_tile_targeter.hovered_prompt_changed.connect(func(text: String) -> void: prompt_changed.emit(text))
 	_tile_targeter.resource_interact_requested.connect(_on_resource_interact_requested)
+	_tile_targeter.place_item_requested.connect(_on_place_item_requested)
+	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
+	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 
 	if island_instance != null:
 		_populate_from_instance()
@@ -257,15 +272,17 @@ func _build_return_dock_and_landmarks() -> void:
 		var pedestal: InteractableProp = InteractableProp.new()
 		pedestal.name = "SkyAnchorPedestal"
 		pedestal.prop_id = &"sky_anchor_pedestal"
-		pedestal.prompt_text = "[Chuột phải] Bệ Neo Trời (Kích hoạt Neo trời ở P4)"
-		pedestal.feedback_message = "Bệ cổ đại rung nhẹ — cần chế tạo Neo trời (Sky Anchor) ở mốc P4 để neo vĩnh viễn đảo này!"
+		pedestal.prompt_text = "[Chuột phải] Kích hoạt Bệ Neo Trời (cần Neo Trời)"
+		pedestal.feedback_message = ""
 		pedestal.footprint_size = Vector2i(2, 2)
 		pedestal.position = GridConstants.cell_to_world_center(Vector2i(9, 6))
 		var pspr: Sprite2D = Sprite2D.new()
-		pspr.texture = CRYSTAL_TEX
-		pspr.scale = Vector2(1.4, 1.4)
+		pspr.texture = PEDESTAL_TEX
+		pspr.hframes = 2
+		pspr.frame = 0
 		pspr.offset = Vector2(0, -4)
 		pedestal.add_child(pspr)
+		_anchor_pedestal_sprite = pspr
 		var pcol: CollisionShape2D = CollisionShape2D.new()
 		var pshp: RectangleShape2D = RectangleShape2D.new()
 		pshp.size = Vector2(16, 12)
@@ -273,6 +290,7 @@ func _build_return_dock_and_landmarks() -> void:
 		pedestal.add_child(pcol)
 		pedestal.interacted.connect(_on_prop_interacted)
 		_entities.add_child(pedestal)
+		_anchor_pedestal = pedestal
 
 
 func _populate_from_instance() -> void:
@@ -312,6 +330,33 @@ func _populate_from_instance() -> void:
 		_entities.add_child(node)
 		_nodes_by_cell[node.get_cell()] = node
 
+	if _placement_controller != null:
+		var area: Rect2i = Rect2i(1, 1, island_width - 2, island_height - 2)
+		_placement_controller.setup(_entities, self, area, island_instance, _is_cell_blocked_for_placement)
+	_refresh_pedestal_prompt()
+
+
+func _refresh_pedestal_prompt() -> void:
+	if _anchor_pedestal == null or island_instance == null:
+		return
+	var is_anchored: bool = island_instance.state == IslandInstance.IslandState.ANCHORED
+	if is_anchored:
+		_anchor_pedestal.prompt_text = "[Chuột phải] Bệ Neo Trời (Đã neo vĩnh viễn!)"
+	else:
+		_anchor_pedestal.prompt_text = "[Chuột phải] Kích hoạt Bệ Neo Trời (cần Neo Trời)"
+	if _anchor_pedestal_sprite != null:
+		_anchor_pedestal_sprite.frame = 1 if is_anchored else 0
+
+
+func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
+	if _nodes_by_cell.has(cell):
+		return true
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var prop: InteractableProp = node as InteractableProp
+		if prop != null and prop.covers_cell(cell):
+			return true
+	return false
+
 
 static func roll_kind_deterministic(seed_val: int, marker_index: int, arch: IslandData.IslandArchetype) -> ResourceNode.NodeKind:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -334,16 +379,18 @@ static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandDat
 				return ResourceNode.NodeKind.STONE
 			return ResourceNode.NodeKind.CHEST
 		IslandData.IslandArchetype.STONE_IRON:
-			if r <= 24:
+			if r <= 20:
 				return ResourceNode.NodeKind.STONE
-			if r <= 44:
+			if r <= 38:
 				return ResourceNode.NodeKind.LARGE_STONE
-			if r <= 66:
+			if r <= 58:
 				return ResourceNode.NodeKind.IRON_ORE
-			if r <= 84:
+			if r <= 76:
 				return ResourceNode.NodeKind.LARGE_IRON_ORE
-			if r <= 94:
+			if r <= 86:
 				return ResourceNode.NodeKind.COAL_ORE
+			if r <= 94:
+				return ResourceNode.NodeKind.LARGE_COAL_ORE
 			return ResourceNode.NodeKind.CHEST
 		IslandData.IslandArchetype.WILD:
 			if r <= 40:
@@ -352,9 +399,11 @@ static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandDat
 				return ResourceNode.NodeKind.TREE
 			return ResourceNode.NodeKind.STONE
 		IslandData.IslandArchetype.SPECIAL_ANCHORABLE:
-			if r <= 50:
+			if r <= 32:
 				return ResourceNode.NodeKind.CRYSTAL
-			if r <= 80:
+			if r <= 58:
+				return ResourceNode.NodeKind.LARGE_CRYSTAL
+			if r <= 82:
 				return ResourceNode.NodeKind.IRON_ORE
 			return ResourceNode.NodeKind.CHEST
 		_:
@@ -408,6 +457,16 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = 3
 			node.hit_color = Color(0.50, 0.52, 0.58)
 			node.setup_visual(ORE_COAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.LARGE_COAL_ORE:
+			node.display_name = "Khối than lớn"
+			node.max_hp = 5
+			node.hp = 5
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"ore_coal"
+			node.drop_min = 2
+			node.drop_max = 4
+			node.hit_color = Color(0.46, 0.48, 0.54)
+			node.setup_visual(LARGE_COAL_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
 		ResourceNode.NodeKind.IRON_ORE:
 			node.display_name = "Mạch quặng sắt"
 			node.max_hp = 4
@@ -438,6 +497,16 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = 2
 			node.hit_color = Color(0.76, 0.58, 0.96)
 			node.setup_visual(CRYSTAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.LARGE_CRYSTAL:
+			node.display_name = "Khối Tinh Thể Tím Lớn"
+			node.max_hp = 6
+			node.hp = 6
+			node.required_tool_id = &"tool_pickaxe"
+			node.drop_item_id = &"crystal_amethyst"
+			node.drop_min = 2
+			node.drop_max = 4
+			node.hit_color = Color(0.80, 0.62, 0.98)
+			node.setup_visual(LARGE_CRYSTAL_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
 		ResourceNode.NodeKind.MUSHROOM:
 			node.display_name = "Nấm rừng"
 			node.max_hp = 1
@@ -503,14 +572,60 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()
 		return
+	if prop_id == &"sky_anchor_pedestal":
+		_try_activate_sky_anchor()
+		return
 	_emit_feedback(message)
 
 
+func _try_activate_sky_anchor() -> void:
+	if island_instance == null:
+		return
+	if island_instance.state == IslandInstance.IslandState.ANCHORED:
+		_emit_feedback("Hòn đảo này đã được Neo Trời vĩnh viễn! Bạn có thể đặt công trình & trang trí tại đây.")
+		return
+	if island_data == null or not island_data.can_anchor:
+		_emit_feedback("Đảo thường không hỗ trợ Neo trời.")
+		return
+	if InventoryManager.count_item(&"sky_anchor") <= 0:
+		_emit_feedback("Cần có Neo Trời trong túi đồ (chế tạo tại Bàn chế tạo) để neo đảo này!")
+		return
+
+	var res: Dictionary = IslandManager.anchor_island(island_instance.instance_id)
+	if not bool(res.get("ok", false)):
+		_emit_feedback(String(res.get("reason", "Không thể neo đảo.")))
+		return
+
+	InventoryManager.remove_item(&"sky_anchor", 1)
+	_refresh_pedestal_prompt()
+	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+	fx.accent_color = Color(0.84, 0.64, 1.0)
+	fx.global_position = _anchor_pedestal.global_position if _anchor_pedestal != null else _player.global_position
+	add_child(fx)
+	var items: Array[StringName] = [&"sky_anchor"]
+	_emit_feedback("Đã kích hoạt Neo Trời! %s giờ đã neo vĩnh viễn — có thể xây dựng & trang trí!" % island_data.display_name, items)
+
+
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
+	if (tool_id == &"tool_pickaxe" or tool_id == &"tool_axe") and _placement_controller != null and _placement_controller.has_placed_at(target_cell):
+		var rem: Dictionary = _placement_controller.try_remove(target_cell)
+		if bool(rem.get("ok", false)):
+			var fx_rem: ToolFeedbackEffect = ToolFeedbackEffect.new()
+			fx_rem.accent_color = Color(0.92, 0.82, 0.62)
+			fx_rem.global_position = GridConstants.cell_to_world_center(target_cell)
+			add_child(fx_rem)
+			var rem_id: StringName = StringName(rem.get("item_id", &""))
+			var items: Array[StringName] = []
+			if rem_id != &"":
+				items.append(rem_id)
+			_emit_feedback(String(rem["message"]), items)
+		else:
+			_emit_feedback(String(rem.get("message", "")))
+		return
+
 	var node: ResourceNode = _nodes_by_cell.get(target_cell, null) as ResourceNode
 	if node != null and is_instance_valid(node):
-		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
-		var tier: int = item_data.tool_tier if item_data != null else 1
+		var tier: int = InventoryManager.get_tool_tier(tool_id)
 		var res: Dictionary = node.hit_by_tool(tool_id, tier)
 		_emit_feedback(String(res.get("message", "")))
 		return
@@ -526,3 +641,43 @@ func _on_resource_interact_requested(node: ResourceNode) -> void:
 	var res: Dictionary = node.open_chest()
 	if not bool(res.get("ok", false)):
 		_emit_feedback(String(res.get("message", "")))
+
+
+func _on_place_item_requested(item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
+	if _placement_controller == null:
+		return
+	var res: Dictionary = _placement_controller.try_place(target_cell, item_id, slot_index, _player.get_feet_cell())
+	if bool(res.get("ok", false)):
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.86, 0.94, 0.68)
+		fx.global_position = GridConstants.cell_to_world_center(target_cell)
+		add_child(fx)
+		var items: Array[StringName] = [item_id]
+		_emit_feedback(String(res["message"]), items)
+	else:
+		_emit_feedback(String(res.get("message", "")))
+
+
+func _on_placed_interact_requested(target_cell: Vector2i) -> void:
+	if _placement_controller == null or not _placement_controller.has_placed_at(target_cell):
+		return
+	if _placement_controller.is_placed_chest_at(target_cell):
+		storage_requested.emit()
+		return
+	var rem: Dictionary = _placement_controller.try_remove(target_cell)
+	if bool(rem.get("ok", false)):
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.92, 0.82, 0.62)
+		fx.global_position = GridConstants.cell_to_world_center(target_cell)
+		add_child(fx)
+		var rem_id: StringName = StringName(rem.get("item_id", &""))
+		var items: Array[StringName] = []
+		if rem_id != &"":
+			items.append(rem_id)
+		_emit_feedback(String(rem["message"]), items)
+	else:
+		_emit_feedback(String(rem.get("message", "")))
+
+
+func _on_sky_anchor_use_requested(_slot_index: int) -> void:
+	_try_activate_sky_anchor()

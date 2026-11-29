@@ -70,11 +70,31 @@ func get_instance(instance_id: String) -> IslandInstance:
 	return active_instances.get(instance_id, null) as IslandInstance
 
 
+func is_home_expansion_id(instance_id: String) -> bool:
+	return instance_id == "home_west_workshop" or instance_id == "home_south_garden"
+
+
+func get_or_create_expansion_instance(instance_id: String) -> IslandInstance:
+	if active_instances.has(instance_id):
+		return active_instances[instance_id] as IslandInstance
+	var inst: IslandInstance = IslandInstance.new()
+	inst.instance_id = instance_id
+	inst.data_id = HOME_DATA_ID
+	inst.seed = 1
+	inst.spawn_day = 1
+	inst.state = IslandInstance.IslandState.ANCHORED
+	active_instances[instance_id] = inst
+	return inst
+
+
 func get_all_active_instances() -> Array[IslandInstance]:
 	var list: Array[IslandInstance] = []
 	for inst in active_instances.values():
 		if inst is IslandInstance:
-			list.append(inst as IslandInstance)
+			var typed: IslandInstance = inst as IslandInstance
+			if is_home_expansion_id(typed.instance_id):
+				continue
+			list.append(typed)
 	list.sort_custom(func(a: IslandInstance, b: IslandInstance) -> bool:
 		if a.instance_id == HOME_INSTANCE_ID:
 			return true

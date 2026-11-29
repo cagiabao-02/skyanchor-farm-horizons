@@ -11,6 +11,7 @@ category = 1
 icon = ExtResource("2_icon")
 max_stack = 99
 sell_price = 10
+buy_price = 12
 is_protected_from_sell = false
 tool_type = 0
 tool_tier = 1

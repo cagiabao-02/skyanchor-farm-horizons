@@ -1,6 +1,7 @@
 class_name InventoryUI
 extends Control
 ## Cozy 20-slot wooden player bag overlay toggled with Tab / I (closed with Tab / I / Esc).
+## Supports drag-and-drop rearranging (including into Hotbar slots 1-9) and stack merging.
 
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
 const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
@@ -15,6 +16,38 @@ var _slot_icons: Array[TextureRect] = []
 var _slot_counts: Array[Label] = []
 var _sb_normal: StyleBoxTexture = null
 var _sb_hover: StyleBoxTexture = null
+
+
+class BagSlotPanel extends PanelContainer:
+	var slot_index: int = -1
+	var on_drop_callback: Callable
+
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		if slot_index < 0 or slot_index >= InventoryManager.bag_slots.size():
+			return null
+		var slot: Dictionary = InventoryManager.bag_slots[slot_index]
+		if slot.is_empty():
+			return null
+		var item_id: StringName = StringName(slot.get("item_id", ""))
+		var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
+		if data != null and data.icon != null:
+			var preview: TextureRect = TextureRect.new()
+			preview.texture = data.icon
+			preview.custom_minimum_size = Vector2(18, 18)
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			set_drag_preview(preview)
+		return { "from_bag_index": slot_index }
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		return data is Dictionary and (data as Dictionary).has("from_bag_index")
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		if data is Dictionary and (data as Dictionary).has("from_bag_index"):
+			var from_idx: int = int((data as Dictionary)["from_bag_index"])
+			if on_drop_callback.is_valid():
+				on_drop_callback.call(from_idx, slot_index)
 
 
 func _ready() -> void:
@@ -60,6 +93,7 @@ func set_open(open: bool) -> void:
 	visible = open
 	if visible:
 		GameManager.push_control_lock()
+		_info_label.text = "Kéo thả để sắp xếp • Ô 1–9 là thanh Hotbar"
 		_refresh()
 	else:
 		GameManager.pop_control_lock()
@@ -73,14 +107,27 @@ func _build_grid() -> void:
 	_slot_counts.clear()
 
 	for i in range(InventoryManager.BAG_SLOT_COUNT):
-		var panel: PanelContainer = PanelContainer.new()
+		var panel: BagSlotPanel = BagSlotPanel.new()
+		panel.slot_index = i
+		panel.on_drop_callback = _on_slot_dropped
 		panel.custom_minimum_size = SLOT_SIZE
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.add_theme_stylebox_override("panel", _sb_normal)
 
 		var box: Control = Control.new()
 		box.custom_minimum_size = Vector2(22, 22)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(box)
+
+		if i < InventoryManager.HOTBAR_SLOT_COUNT:
+			var key_lbl: Label = Label.new()
+			key_lbl.position = Vector2(0, -2)
+			key_lbl.size = Vector2(10, 9)
+			key_lbl.add_theme_font_size_override("font_size", 7)
+			key_lbl.add_theme_color_override("font_color", Color(0.54, 0.36, 0.28, 0.85))
+			key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			key_lbl.text = str(i + 1)
+			box.add_child(key_lbl)
 
 		var icon: TextureRect = TextureRect.new()
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -110,6 +157,12 @@ func _build_grid() -> void:
 		_slot_counts.append(cnt_lbl)
 
 
+func _on_slot_dropped(from_index: int, to_index: int) -> void:
+	if InventoryManager.swap_or_merge_bag_slots(from_index, to_index):
+		_refresh()
+		_on_slot_hovered(to_index)
+
+
 func _on_slot_hovered(index: int) -> void:
 	if index < 0 or index >= InventoryManager.bag_slots.size():
 		return
@@ -119,9 +172,9 @@ func _on_slot_hovered(index: int) -> void:
 	var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
 	if data != null:
 		var cnt: int = int(slot.get("count", 0))
-		_info_label.text = "%s (x%d) • Giá bán: %d Xu" % [data.display_name, cnt, data.sell_price]
+		_info_label.text = "%s (x%d) • Giá bán: %d Xu • Kéo để đổi ô" % [data.display_name, cnt, data.sell_price]
 	else:
-		_info_label.text = "Ô trống"
+		_info_label.text = "Ô trống • Kéo vật phẩm vào đây"
 
 
 func _on_slot_exited(index: int) -> void:

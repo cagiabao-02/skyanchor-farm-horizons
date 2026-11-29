@@ -42,5 +42,18 @@ func run() -> Dictionary:
 	_assert_eq(full_events.size(), 1, "inventory_full signal emitted once")
 	_assert_eq(inv.can_add_item(&"crop_carrot", 1), false, "can_add_item returns false when bag is full")
 
+	# Drag-and-drop swap & stack merge across bag slots (including hotbar slots 0..8)
+	inv.reset_bag()
+	inv.bag_slots[0] = { "item_id": "material_wood", "count": 10 }
+	inv.bag_slots[12] = { "item_id": "material_stone", "count": 5 }
+	_assert_eq(inv.swap_or_merge_bag_slots(12, 0), true, "swap_or_merge swaps different items")
+	_assert_eq(inv.bag_slots[0]["item_id"], "material_stone", "slot 0 now holds material_stone")
+	_assert_eq(inv.bag_slots[12]["item_id"], "material_wood", "slot 12 now holds material_wood")
+
+	inv.bag_slots[13] = { "item_id": "material_stone", "count": 4 }
+	_assert_eq(inv.swap_or_merge_bag_slots(13, 0), true, "swap_or_merge merges identical stacks")
+	_assert_eq(inv.bag_slots[0]["count"], 9, "merged stack count is 5 + 4 = 9")
+	_assert_eq(inv.bag_slots[13].is_empty(), true, "source slot emptied after full merge")
+
 	inv.free()
 	return { "passed": _passed, "failed": _failed, "errors": _errors }

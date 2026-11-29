@@ -9,6 +9,8 @@ signal feedback_requested(message: String, world_pos: Vector2, accent_color: Col
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 const SMALL_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
 const SMALL_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
+const SMALL_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
+const SMALL_CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
 const STUMP_REGION: Rect2 = Rect2(64, 32, 16, 16)
 
 enum NodeKind {
@@ -18,7 +20,9 @@ enum NodeKind {
 	IRON_ORE,
 	LARGE_IRON_ORE,
 	COAL_ORE,
+	LARGE_COAL_ORE,
 	CRYSTAL,
+	LARGE_CRYSTAL,
 	MUSHROOM,
 	CHEST,
 }
@@ -88,6 +92,24 @@ func convert_to_stump(saved_hp: int = 2) -> void:
 			_sprite.texture = SMALL_IRON_TEX
 			_sprite.region_enabled = false
 			_sprite.offset = Vector2(0, -3)
+	elif node_kind == NodeKind.LARGE_COAL_ORE:
+		display_name = "Mỏ than nhỏ"
+		drop_item_id = &"ore_coal"
+		drop_min = 1
+		drop_max = 2
+		if _sprite != null:
+			_sprite.texture = SMALL_COAL_TEX
+			_sprite.region_enabled = false
+			_sprite.offset = Vector2(0, -3)
+	elif node_kind == NodeKind.LARGE_CRYSTAL:
+		display_name = "Cụm tinh thể nhỏ"
+		drop_item_id = &"crystal_amethyst"
+		drop_min = 1
+		drop_max = 2
+		if _sprite != null:
+			_sprite.texture = SMALL_CRYSTAL_TEX
+			_sprite.region_enabled = false
+			_sprite.offset = Vector2(0, -3)
 	else:
 		display_name = "Gốc cây sồi"
 		drop_item_id = &"material_wood"
@@ -137,8 +159,9 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		return { "ok": false, "message": "Công cụ cần Cấp %d trở lên để khai thác %s." % [required_tool_tier, display_name] }
 
 	_shake_timer = 0.16
-	if hp > 1:
-		hp -= 1
+	var dmg: int = maxi(1, tool_tier)
+	if hp > dmg:
+		hp -= dmg
 		state_changed.emit(marker_id, hp, false, is_stump)
 		var no_items: Array[StringName] = []
 		feedback_requested.emit("%s (%d/%d)" % [display_name, hp, max_hp], global_position, hit_color, no_items)
@@ -155,8 +178,14 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
 	var gained_items: Array[StringName] = [drop_item_id]
 
-	# 2-stage nodes: Full tree -> stump; Large stone/iron -> cracked smaller remnant
-	if not is_stump and (node_kind == NodeKind.TREE or node_kind == NodeKind.LARGE_STONE or node_kind == NodeKind.LARGE_IRON_ORE):
+	# 2-stage nodes: Full tree -> stump; Large stone/iron/crystal -> cracked smaller remnant
+	if not is_stump and (
+		node_kind == NodeKind.TREE
+		or node_kind == NodeKind.LARGE_STONE
+		or node_kind == NodeKind.LARGE_IRON_ORE
+		or node_kind == NodeKind.LARGE_COAL_ORE
+		or node_kind == NodeKind.LARGE_CRYSTAL
+	):
 		convert_to_stump(2)
 		state_changed.emit(marker_id, hp, false, true)
 		var rem_hint: String = "Còn gốc cây" if node_kind == NodeKind.TREE else "Vỡ thành khối nhỏ"

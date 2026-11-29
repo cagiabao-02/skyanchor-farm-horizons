@@ -12,7 +12,7 @@
 | **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | 🟢 Done | 4/4 | Nhánh `feat/p1-farming-day-night` |
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | 🟢 Done | 4/4 | Nhánh `feat/p2-islands-world-map` |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | 🟢 Done | 4/4 | Nhánh `feat/p3-balloon-visiting-islands` |
-| **P4** | Chế tạo, Kinh tế, Mở rộng Đảo, Neo đảo & Save/Load | ⚪ Not Started | 0/5 | |
+| **P4** | Chế tạo, Kinh tế, Mở rộng Đảo, Neo đảo & Save/Load | 🟢 Done | 5/5 | Nhánh `feat/p4-economy-crafting-anchor` |
 | **P5** | Alpha Polish, Art/Audio & Cân bằng | ⚪ Not Started | 0/4 | |
 
 ---
@@ -49,11 +49,11 @@
 - [x] **P3.4** Kho đảo chính (Storage Chest) & xử lý túi đầy an toàn
 
 ### P4 — Chế tạo, Kinh tế, Mở rộng Đảo, Neo Đảo & Lưu/Tải
-- [ ] **P4.1** Thùng bán/mua hạt giống & cơ chế bảo vệ vật phẩm không cho bán nhầm
-- [ ] **P4.2** `RecipeData`, Bàn chế tạo (công cụ, trang trí cơ bản, Neo trời), Lò nung, Bàn nâng cấp
-- [ ] **P4.3** Đặt/tháo công trình & trang trí cơ bản trên đảo chính/đảo neo + Neo đảo đặc biệt vĩnh viễn
-- [ ] **P4.4** Mở rộng Đảo chính (Hướng A: sửa cầu gỗ mở khóa Khu Vườn Đông & Khu Xưởng Tây, lưu `unlock_flags`)
-- [ ] **P4.5** `SaveManager` (JSON v1, atomic write, backup `.bak`) & `test_save_manager.gd`
+- [x] **P4.1** Thùng bán/mua hạt giống & cơ chế bảo vệ vật phẩm không cho bán nhầm
+- [x] **P4.2** `RecipeData`, Bàn chế tạo (công cụ, trang trí cơ bản, Neo trời), Lò nung, Bàn nâng cấp
+- [x] **P4.3** Đặt/tháo công trình & trang trí cơ bản trên đảo chính/đảo neo + Neo đảo đặc biệt vĩnh viễn
+- [x] **P4.4** Mở rộng Đảo chính (Hướng A: sửa cầu gỗ mở khóa Khu Vườn Đông & Khu Xưởng Tây, lưu `unlock_flags`)
+- [x] **P4.5** `SaveManager` (JSON v1, atomic write, backup `.bak`) & `test_save_manager.gd`
 
 ### P5 — Alpha Polish, Art/Audio & Cân bằng
 - [ ] **P5.1** Hoàn thiện pixel art, animation 8 hướng, hiệu ứng hạt & mây trời

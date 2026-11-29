@@ -1,0 +1,372 @@
+class_name ShopUI
+extends Control
+## Cozy Shipping Bin & Seed Shop UI: buy seeds on the left, sell bag items on the right.
+## Protects tools and rare/quest items (is_protected_from_sell) from accidental sale.
+
+signal feedback_emitted(message: String, item_ids: Array[StringName])
+
+const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
+const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
+const SLOT_SIZE: Vector2 = Vector2(28, 28)
+
+@onready var _header_label: Label = $Center/Panel/VBox/TopBar/Header
+@onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
+@onready var _buy_list: VBoxContainer = $Center/Panel/VBox/Columns/BuyCol/BuyScroll/BuyList
+@onready var _bag_grid: GridContainer = $Center/Panel/VBox/Columns/SellCol/BagGrid
+@onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
+@onready var _confirm_overlay: ColorRect = $ConfirmOverlay
+@onready var _confirm_icon: TextureRect = $ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ConfirmRow/ConfirmIcon
+@onready var _confirm_label: Label = $ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ConfirmRow/ConfirmLabel
+@onready var _confirm_sell_btn: Button = $ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ButtonsRow/ConfirmSellButton
+@onready var _cancel_sell_btn: Button = $ConfirmOverlay/ConfirmCenter/ConfirmPanel/ConfirmVBox/ButtonsRow/CancelSellButton
+
+var _bag_panels: Array[PanelContainer] = []
+var _bag_icons: Array[TextureRect] = []
+var _bag_counts: Array[Label] = []
+var _bag_locks: Array[Label] = []
+var _sb_normal: StyleBoxTexture = null
+var _sb_hover: StyleBoxTexture = null
+var _sb_row: StyleBoxTexture = null
+var _pending_mode: String = "" # "sell" or "buy"
+var _pending_sell_index: int = -1
+var _pending_buy_item_id: StringName = &""
+var _pending_qty: int = 0
+
+
+func _ready() -> void:
+	visible = false
+	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
+	_sb_hover = _make_slot_style(SLOT_TEX_HOVER)
+	_sb_row = _make_slot_style(SLOT_TEX_HOVER)
+	_sb_row.content_margin_left = 5.0
+	_sb_row.content_margin_right = 5.0
+	_sb_row.content_margin_top = 3.0
+	_sb_row.content_margin_bottom = 3.0
+
+	_close_btn.pressed.connect(close_shop)
+	_confirm_sell_btn.pressed.connect(_on_confirm_sell_pressed)
+	_cancel_sell_btn.pressed.connect(_close_confirm_dialog)
+	_confirm_overlay.visible = false
+	_build_bag_grid()
+
+	InventoryManager.inventory_changed.connect(_refresh_if_open)
+	InventoryManager.coins_changed.connect(func(_c: int) -> void: _refresh_if_open())
+
+
+func _make_slot_style(tex: Texture2D) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 4.0
+	sb.texture_margin_top = 4.0
+	sb.texture_margin_right = 4.0
+	sb.texture_margin_bottom = 5.0
+	sb.content_margin_left = 3.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_right = 3.0
+	sb.content_margin_bottom = 3.0
+	return sb
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _confirm_overlay.visible and event.is_action_pressed("pause"):
+		_close_confirm_dialog()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("toggle_inventory"):
+		close_shop()
+		get_viewport().set_input_as_handled()
+
+
+func open_shop() -> void:
+	_close_confirm_dialog()
+	if not visible:
+		visible = true
+		GameManager.push_control_lock()
+	_info_label.text = "Mua hạt giống bên trái • Click trái bán x1, Click phải bán cả ô"
+	_refresh()
+
+
+func close_shop() -> void:
+	_close_confirm_dialog()
+	if not visible:
+		return
+	visible = false
+	GameManager.pop_control_lock()
+
+
+func _close_confirm_dialog() -> void:
+	_pending_mode = ""
+	_pending_sell_index = -1
+	_pending_buy_item_id = &""
+	_pending_qty = 0
+	if _confirm_overlay != null:
+		_confirm_overlay.visible = false
+
+
+func _refresh_if_open() -> void:
+	if visible:
+		_refresh()
+
+
+func _build_bag_grid() -> void:
+	for child in _bag_grid.get_children():
+		child.queue_free()
+	_bag_panels.clear()
+	_bag_icons.clear()
+	_bag_counts.clear()
+	_bag_locks.clear()
+
+	for i in range(InventoryManager.BAG_SLOT_COUNT):
+		var panel: PanelContainer = PanelContainer.new()
+		panel.custom_minimum_size = SLOT_SIZE
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		panel.add_theme_stylebox_override("panel", _sb_normal)
+
+		var box: Control = Control.new()
+		box.custom_minimum_size = Vector2(22, 22)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(box)
+
+		var icon: TextureRect = TextureRect.new()
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.position = Vector2(3, 3)
+		icon.size = Vector2(16, 16)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(icon)
+
+		var lock_lbl: Label = Label.new()
+		lock_lbl.position = Vector2(0, -2)
+		lock_lbl.size = Vector2(12, 10)
+		lock_lbl.add_theme_font_size_override("font_size", 8)
+		lock_lbl.add_theme_color_override("font_color", Color(0.75, 0.24, 0.22, 1.0))
+		lock_lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.86, 0.95))
+		lock_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		lock_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		lock_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lock_lbl.text = ""
+		box.add_child(lock_lbl)
+
+		var cnt_lbl: Label = Label.new()
+		cnt_lbl.position = Vector2(6, 11)
+		cnt_lbl.size = Vector2(15, 11)
+		cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		cnt_lbl.add_theme_font_size_override("font_size", 10)
+		cnt_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+		cnt_lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.86, 0.9))
+		cnt_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		cnt_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(cnt_lbl)
+
+		panel.gui_input.connect(_on_bag_slot_clicked.bind(i))
+		panel.mouse_entered.connect(_on_bag_slot_hovered.bind(i))
+		panel.mouse_exited.connect(_on_bag_slot_exited.bind(i))
+
+		_bag_grid.add_child(panel)
+		_bag_panels.append(panel)
+		_bag_icons.append(icon)
+		_bag_counts.append(cnt_lbl)
+		_bag_locks.append(lock_lbl)
+
+
+func _refresh() -> void:
+	_header_label.text = "Cửa hàng Hạt giống & Giao thương • %d Xu" % InventoryManager.coins
+	_refresh_buy_list()
+	_refresh_bag_grid()
+
+
+func _refresh_buy_list() -> void:
+	for child in _buy_list.get_children():
+		child.queue_free()
+
+	var items: Array[ItemData] = InventoryManager.get_buyable_items()
+	for data in items:
+		var row_panel: PanelContainer = PanelContainer.new()
+		row_panel.add_theme_stylebox_override("panel", _sb_row)
+
+		var hbox: HBoxContainer = HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 4)
+		row_panel.add_child(hbox)
+
+		var icon: TextureRect = TextureRect.new()
+		icon.texture = data.icon
+		icon.custom_minimum_size = Vector2(16, 16)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hbox.add_child(icon)
+
+		var name_lbl: Label = Label.new()
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.add_theme_font_size_override("font_size", 10)
+		name_lbl.add_theme_color_override("font_color", Color(0.30, 0.19, 0.16, 1.0))
+		name_lbl.text = "%s (%d Xu)" % [data.display_name, data.buy_price]
+		name_lbl.clip_text = true
+		hbox.add_child(name_lbl)
+
+		var btn_1: Button = Button.new()
+		btn_1.custom_minimum_size = Vector2(28, 18)
+		btn_1.add_theme_font_size_override("font_size", 10)
+		btn_1.text = "x1"
+		btn_1.disabled = InventoryManager.coins < data.buy_price
+		btn_1.pressed.connect(_on_buy_pressed.bind(data.item_id, 1))
+		hbox.add_child(btn_1)
+
+		var btn_5: Button = Button.new()
+		btn_5.custom_minimum_size = Vector2(28, 18)
+		btn_5.add_theme_font_size_override("font_size", 10)
+		btn_5.text = "x5"
+		btn_5.disabled = InventoryManager.coins < (data.buy_price * 5)
+		btn_5.pressed.connect(_on_buy_pressed.bind(data.item_id, 5))
+		hbox.add_child(btn_5)
+
+		_buy_list.add_child(row_panel)
+
+
+func _refresh_bag_grid() -> void:
+	for i in range(_bag_icons.size()):
+		var slot: Dictionary = InventoryManager.bag_slots[i] if i < InventoryManager.bag_slots.size() else {}
+		var item_id: StringName = StringName(slot.get("item_id", ""))
+		var cnt: int = int(slot.get("count", 0))
+		var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
+		_bag_icons[i].texture = data.icon if data != null else null
+		_bag_counts[i].text = str(cnt) if cnt > 1 else ""
+		if data != null:
+			var check: Dictionary = InventoryManager.can_sell_slot(i)
+			var is_protected: bool = not bool(check.get("allowed", false))
+			_bag_locks[i].text = "!" if is_protected else ""
+			_bag_icons[i].modulate = Color(0.78, 0.78, 0.82, 0.85) if is_protected else Color.WHITE
+		else:
+			_bag_locks[i].text = ""
+			_bag_icons[i].modulate = Color.WHITE
+
+
+func _on_buy_pressed(item_id: StringName, count: int) -> void:
+	var data: ItemData = InventoryManager.get_item_data(item_id)
+	if data == null or data.buy_price <= 0:
+		return
+	var total_cost: int = data.buy_price * count
+	if InventoryManager.coins < total_cost:
+		var poor_msg: String = "Không đủ Xu! Cần %d Xu (hiện có %d Xu)." % [total_cost, InventoryManager.coins]
+		_info_label.text = poor_msg
+		var no_items: Array[StringName] = []
+		feedback_emitted.emit(poor_msg, no_items)
+		return
+	if not InventoryManager.can_add_item(item_id, count):
+		var full_msg: String = "Túi đồ đã đầy! Hãy cất bớt đồ trước khi mua."
+		_info_label.text = full_msg
+		var no_items: Array[StringName] = []
+		feedback_emitted.emit(full_msg, no_items)
+		return
+
+	_pending_mode = "buy"
+	_pending_buy_item_id = item_id
+	_pending_qty = count
+	_confirm_icon.texture = data.icon
+	_confirm_label.text = "Mua x%d %s với giá %d Xu?" % [count, data.display_name, total_cost]
+	_confirm_sell_btn.text = "Xác nhận mua"
+	_confirm_overlay.visible = true
+
+
+func _on_bag_slot_clicked(event: InputEvent, index: int) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if not mb.pressed:
+		return
+	if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	if index < 0 or index >= InventoryManager.bag_slots.size():
+		return
+	var slot: Dictionary = InventoryManager.bag_slots[index]
+	if slot.is_empty():
+		return
+
+	var check: Dictionary = InventoryManager.can_sell_slot(index)
+	if not bool(check.get("allowed", false)):
+		var reason: String = String(check.get("reason", "Không thể bán."))
+		_info_label.text = reason
+		var no_items: Array[StringName] = []
+		feedback_emitted.emit(reason, no_items)
+		return
+
+	var data: ItemData = check["data"] as ItemData
+	var sell_qty: int = int(slot.get("count", 1)) if mb.button_index == MOUSE_BUTTON_RIGHT else 1
+	var total_earn: int = sell_qty * data.sell_price
+	_pending_mode = "sell"
+	_pending_sell_index = index
+	_pending_qty = sell_qty
+	_confirm_icon.texture = data.icon
+	_confirm_label.text = "Bán x%d %s với giá +%d Xu?" % [sell_qty, data.display_name, total_earn]
+	_confirm_sell_btn.text = "Xác nhận bán"
+	_confirm_overlay.visible = true
+
+
+func _on_confirm_sell_pressed() -> void:
+	var mode: String = _pending_mode
+	var idx: int = _pending_sell_index
+	var buy_id: StringName = _pending_buy_item_id
+	var qty: int = _pending_qty
+	_close_confirm_dialog()
+	if qty <= 0:
+		return
+
+	if mode == "buy":
+		if buy_id == &"":
+			return
+		var buy_res: Dictionary = InventoryManager.buy_item(buy_id, qty)
+		var buy_msg: String = String(buy_res.get("message", ""))
+		_info_label.text = buy_msg
+		if bool(buy_res.get("ok", false)):
+			var gained: Array[StringName] = [buy_id]
+			feedback_emitted.emit(buy_msg, gained)
+		else:
+			var no_items: Array[StringName] = []
+			feedback_emitted.emit(buy_msg, no_items)
+		_refresh()
+		return
+
+	if mode == "sell" and idx >= 0:
+		var res: Dictionary = InventoryManager.sell_from_bag(idx, qty)
+		var msg: String = String(res.get("message", ""))
+		_info_label.text = msg
+		if bool(res.get("ok", false)):
+			var sold_id: StringName = StringName(res.get("item_id", &""))
+			var items: Array[StringName] = []
+			if sold_id != &"":
+				items.append(sold_id)
+			feedback_emitted.emit(msg, items)
+		else:
+			var no_items: Array[StringName] = []
+			feedback_emitted.emit(msg, no_items)
+		_refresh()
+
+
+func _on_bag_slot_hovered(index: int) -> void:
+	if index < 0 or index >= InventoryManager.bag_slots.size():
+		return
+	_bag_panels[index].add_theme_stylebox_override("panel", _sb_hover)
+	var slot: Dictionary = InventoryManager.bag_slots[index]
+	var item_id: StringName = StringName(slot.get("item_id", ""))
+	var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
+	if data == null:
+		_info_label.text = "Ô trống"
+		return
+	var check: Dictionary = InventoryManager.can_sell_slot(index)
+	if not bool(check.get("allowed", false)):
+		_info_label.text = "%s • %s" % [data.display_name, String(check.get("reason", "Không thể bán"))]
+		return
+	var cnt: int = int(slot.get("count", 0))
+	_info_label.text = "%s (x%d) • Bán: %d Xu/cái (Trái: x1, Phải: +%d Xu)" % [
+		data.display_name,
+		cnt,
+		data.sell_price,
+		data.sell_price * cnt,
+	]
+
+
+func _on_bag_slot_exited(index: int) -> void:
+	if index >= 0 and index < _bag_panels.size():
+		_bag_panels[index].add_theme_stylebox_override("panel", _sb_normal)

@@ -14,6 +14,8 @@ signal control_lock_changed(locked: bool)
 
 var session_state: SessionState = SessionState.PLAYING
 var current_island_id: String = "home"
+var saved_player_pos: Vector2 = Vector2.ZERO
+var has_saved_player_pos: bool = false
 var _control_lock_count: int = 0
 
 

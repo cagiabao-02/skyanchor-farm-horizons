@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/tool_axe.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"upgrade_axe_t2"
+display_name = "Nâng cấp Rìu Cấp 2"
+description = "Rèn lưỡi sắt cho Rìu — chặt cây sồi nhanh hơn."
+station = 2
+effect_type = 1
+ingredients = {
+&"bar_iron": 4,
+&"material_wood": 5
+}
+coin_cost = 120
+output_item_id = &""
+output_count = 1
+target_tool_id = &"tool_axe"
+target_tier = 2
+icon = ExtResource("2_icon")

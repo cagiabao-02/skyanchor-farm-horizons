@@ -1,10 +1,13 @@
 class_name ResourceNode
 extends StaticBody2D
-## Harvestable tree, rock, ore, crystal, or loot chest on visiting islands.
-## Persists hp & depleted state directly into IslandInstance.node_states[marker_id].
+## Harvestable tree (-> stump -> depleted), rock, ore, crystal, or loot chest.
+## Persists hp, stump, and depleted state directly into IslandInstance.node_states[marker_id].
 
-signal state_changed(marker_id: String, hp: int, depleted: bool)
+signal state_changed(marker_id: String, hp: int, depleted: bool, is_stump: bool)
 signal feedback_requested(message: String, world_pos: Vector2, accent_color: Color)
+
+const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
+const STUMP_REGION: Rect2 = Rect2(64, 32, 16, 16)
 
 enum NodeKind {
 	TREE,
@@ -20,6 +23,7 @@ var node_kind: NodeKind = NodeKind.TREE
 var display_name: String = "Tài nguyên"
 var max_hp: int = 3
 var hp: int = 3
+var is_stump: bool = false
 var required_tool_id: StringName = &"tool_axe"
 var required_tool_tier: int = 1
 var drop_item_id: StringName = &"material_wood"
@@ -55,6 +59,21 @@ func setup_visual(tex: Texture2D, region: Rect2, sprite_offset: Vector2, col_siz
 	add_child(col)
 
 
+func convert_to_stump(saved_hp: int = 2) -> void:
+	is_stump = true
+	display_name = "Gốc cây sồi"
+	max_hp = 2
+	hp = clampi(saved_hp, 1, max_hp)
+	drop_item_id = &"material_wood"
+	drop_min = 1
+	drop_max = 1
+	if _sprite != null:
+		_sprite.texture = PROPS_TEXTURE
+		_sprite.region_enabled = true
+		_sprite.region_rect = STUMP_REGION
+		_sprite.offset = Vector2(0, -4)
+
+
 func _process(delta: float) -> void:
 	if _shake_timer > 0.0 and _sprite != null:
 		_shake_timer -= delta
@@ -87,21 +106,29 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 	_shake_timer = 0.16
 	if hp > 1:
 		hp -= 1
-		state_changed.emit(marker_id, hp, false)
+		state_changed.emit(marker_id, hp, false, is_stump)
 		feedback_requested.emit("%s (%d/%d)" % [display_name, hp, max_hp], global_position, hit_color)
 		return { "ok": true, "depleted": false, "message": "" }
 
-	# Final hit: check bag space BEFORE depleting (GDD Invariant #3: never lose items when bag full!)
+	# Final hit: check bag space BEFORE granting drop (GDD Invariant #3)
 	var qty: int = randi_range(drop_min, drop_max)
 	if not InventoryManager.can_add_item(drop_item_id, qty):
 		InventoryManager.inventory_full.emit(drop_item_id)
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ hoặc về đảo chính." }
 
 	InventoryManager.add_item(drop_item_id, qty)
-	hp = 0
-	state_changed.emit(marker_id, 0, true)
 	var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
+
+	# Full tree turns into a choppable stump (2 hits -> +1 wood)
+	if node_kind == NodeKind.TREE and not is_stump:
+		convert_to_stump(2)
+		state_changed.emit(marker_id, hp, false, true)
+		feedback_requested.emit("Đốn cây +%d %s! (Còn gốc cây)" % [qty, item_name], global_position, hit_color)
+		return { "ok": true, "depleted": false, "message": "" }
+
+	hp = 0
+	state_changed.emit(marker_id, 0, true, is_stump)
 	feedback_requested.emit("Nhận +%d %s!" % [qty, item_name], global_position, hit_color)
 	queue_free()
 	return { "ok": true, "depleted": true, "message": "" }
@@ -126,7 +153,7 @@ func open_chest() -> Dictionary:
 		parts.append("+%d Xu" % loot_coins)
 
 	hp = 0
-	state_changed.emit(marker_id, 0, true)
+	state_changed.emit(marker_id, 0, true, false)
 	var msg: String = "Mở rương: %s!" % ", ".join(parts)
 	feedback_requested.emit(msg, global_position, Color(1.0, 0.88, 0.42))
 	queue_free()

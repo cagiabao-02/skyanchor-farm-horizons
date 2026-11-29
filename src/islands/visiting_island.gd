@@ -199,10 +199,19 @@ func _build_return_dock_and_landmarks() -> void:
 	dock.name = "ReturnBalloonDock"
 	dock.prop_id = &"balloon_dock"
 	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu — Mở Bản đồ / Về Đảo Nhà (Miễn phí)"
-	dock.footprint_size = Vector2i(2, 2)
+	dock.footprint_size = Vector2i(3, 2)
 	dock.position = Vector2(-28.0, 96.0)
 	dock.interacted.connect(_on_prop_interacted)
 	_entities.add_child(dock)
+
+	var balloon_interact: InteractableProp = InteractableProp.new()
+	balloon_interact.name = "BalloonInteractable"
+	balloon_interact.prop_id = &"balloon_dock"
+	balloon_interact.prompt_text = "[Chuột phải] Lên Khinh khí cầu — Mở Bản đồ / Về Đảo Nhà"
+	balloon_interact.footprint_size = Vector2i(3, 4)
+	balloon_interact.position = Vector2(-60.0, 88.0)
+	balloon_interact.interacted.connect(_on_prop_interacted)
+	_entities.add_child(balloon_interact)
 
 	_balloon_sprite = Sprite2D.new()
 	_balloon_sprite.name = "MooredBalloon"
@@ -280,8 +289,11 @@ func _populate_from_instance() -> void:
 			continue
 
 		var node: ResourceNode = _create_resource_node(m_id, kind, marker.global_position)
-		if saved is Dictionary and saved.has("hp"):
-			node.hp = clampi(int(saved["hp"]), 1, node.max_hp)
+		if saved is Dictionary:
+			if bool(saved.get("stump", false)):
+				node.convert_to_stump(int(saved.get("hp", 2)))
+			elif saved.has("hp"):
+				node.hp = clampi(int(saved["hp"]), 1, node.max_hp)
 		node.state_changed.connect(_on_resource_node_state_changed)
 		node.feedback_requested.connect(_on_resource_feedback)
 		_entities.add_child(node)
@@ -401,12 +413,13 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 	return node
 
 
-func _on_resource_node_state_changed(m_id: String, new_hp: int, depleted: bool) -> void:
+func _on_resource_node_state_changed(m_id: String, new_hp: int, depleted: bool, is_stump: bool) -> void:
 	if island_instance == null:
 		return
 	island_instance.node_states[m_id] = {
 		"hp": new_hp,
 		"depleted": depleted,
+		"stump": is_stump,
 	}
 	if depleted:
 		for cell in _nodes_by_cell.keys():

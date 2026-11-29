@@ -1,0 +1,226 @@
+class_name FarmLayerController
+extends Node2D
+## Manages tilled soil, watering, planting, daily crop growth, and harvesting on an island.
+
+const DIRT_TEXTURE: Texture2D = preload("res://assets/tilesets/tilled_dirt.png")
+const CROPS_DRY_TEX: Texture2D = preload("res://assets/sprites/crops/farming_plants_v2.png")
+const CROPS_WET_TEX: Texture2D = preload("res://assets/sprites/crops/farming_plants_v2_watered.png")
+
+const DRY_SOIL_SOURCE_ID: int = 0
+const WET_SOIL_SOURCE_ID: int = 1
+const SOIL_ATLAS_COORD: Vector2i = Vector2i(1, 1)
+
+var farmable_rect: Rect2i = Rect2i(6, 5, 8, 6)
+var plots: Dictionary = {} # Vector2i -> FarmPlotData
+
+var _soil_layer: TileMapLayer = null
+var _entities_parent: Node2D = null
+var _crop_sprites: Dictionary = {} # Vector2i -> Sprite2D
+var _bob_time: float = 0.0
+
+
+func setup(soil_layer: TileMapLayer, entities_parent: Node2D, area: Rect2i) -> void:
+	_soil_layer = soil_layer
+	_entities_parent = entities_parent
+	farmable_rect = area
+	_configure_soil_tileset()
+	if not TimeManager.day_started.is_connected(_on_day_started):
+		TimeManager.day_started.connect(_on_day_started)
+
+
+func _process(delta: float) -> void:
+	_bob_time += delta
+	for cell in _crop_sprites.keys():
+		var plot: FarmPlotData = plots.get(cell, null) as FarmPlotData
+		if plot == null or not plot.has_crop():
+			continue
+		var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id)
+		if plot.is_mature(crop_data):
+			var spr: Sprite2D = _crop_sprites[cell] as Sprite2D
+			if spr != null:
+				var pulse: float = 1.0 + sin(_bob_time * 5.0 + float(cell.x)) * 0.05
+				spr.scale = Vector2(pulse, pulse)
+
+
+func _configure_soil_tileset() -> void:
+	var ts: TileSet = TileSet.new()
+	ts.tile_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+
+	# Source 0: dry tilled dirt
+	var dry_src: TileSetAtlasSource = TileSetAtlasSource.new()
+	dry_src.texture = DIRT_TEXTURE
+	dry_src.texture_region_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+	dry_src.create_tile(SOIL_ATLAS_COORD)
+	ts.add_source(dry_src, DRY_SOIL_SOURCE_ID)
+
+	# Source 1: watered tilled dirt (visibly darker moist soil)
+	var wet_src: TileSetAtlasSource = TileSetAtlasSource.new()
+	wet_src.texture = DIRT_TEXTURE
+	wet_src.texture_region_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+	wet_src.create_tile(SOIL_ATLAS_COORD)
+	var wet_data: TileData = wet_src.get_tile_data(SOIL_ATLAS_COORD, 0)
+	if wet_data != null:
+		wet_data.modulate = Color(0.66, 0.50, 0.40, 1.0)
+	ts.add_source(wet_src, WET_SOIL_SOURCE_ID)
+
+	_soil_layer.tile_set = ts
+	_soil_layer.clear()
+
+
+func is_cell_farmable(cell: Vector2i) -> bool:
+	return farmable_rect.has_point(cell)
+
+
+func get_plot(cell: Vector2i) -> FarmPlotData:
+	return plots.get(cell, null) as FarmPlotData
+
+
+func has_mature_crop(cell: Vector2i) -> bool:
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.has_crop():
+		return false
+	return plot.is_mature(InventoryManager.get_crop_data(plot.crop_id))
+
+
+func try_till(cell: Vector2i) -> Dictionary:
+	if not is_cell_farmable(cell):
+		return { "ok": false, "message": "Ô này không thuộc khu đất trồng." }
+	var plot: FarmPlotData = get_plot(cell)
+	if plot != null and plot.tilled:
+		return { "ok": false, "message": "Ô đất này đã được xới rồi." }
+	if plot == null:
+		plot = FarmPlotData.new()
+		plots[cell] = plot
+	plot.tilled = true
+	_refresh_cell_visual(cell)
+	return { "ok": true, "message": "Đã xới đất!" }
+
+
+func try_water(cell: Vector2i) -> Dictionary:
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.tilled:
+		return { "ok": false, "message": "Hãy xới đất trước khi tưới." }
+	if plot.watered:
+		return { "ok": false, "message": "Ô đất này hôm nay đã tưới rồi." }
+	plot.watered = true
+	_refresh_cell_visual(cell)
+	return { "ok": true, "message": "Đã tưới nước!" }
+
+
+func try_plant(cell: Vector2i, seed_item_id: StringName, slot_index: int) -> Dictionary:
+	var item_data: ItemData = InventoryManager.get_item_data(seed_item_id)
+	if item_data == null or item_data.category != ItemData.ItemCategory.SEED or item_data.crop_id == &"":
+		return { "ok": false, "message": "Vật phẩm không phải hạt giống." }
+
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.tilled:
+		return { "ok": false, "message": "Hãy dùng cuốc đất xới ô này trước." }
+	if plot.has_crop():
+		return { "ok": false, "message": "Ô này đã trồng cây rồi." }
+
+	var crop_data: CropData = InventoryManager.get_crop_data(item_data.crop_id)
+	if crop_data == null:
+		return { "ok": false, "message": "Không tìm thấy dữ liệu cây trồng." }
+
+	if not InventoryManager.consume_from_slot(slot_index, 1):
+		return { "ok": false, "message": "Hết hạt giống." }
+
+	plot.plant(crop_data.crop_id)
+	_refresh_cell_visual(cell)
+	return { "ok": true, "message": "Đã gieo %s!" % crop_data.display_name }
+
+
+func try_harvest(cell: Vector2i) -> Dictionary:
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.has_crop():
+		return { "ok": false, "message": "" }
+
+	var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id)
+	if crop_data == null or not plot.is_mature(crop_data):
+		return { "ok": false, "message": "Cây chưa chín để thu hoạch." }
+
+	var yield_count: int = randi_range(crop_data.harvest_min, crop_data.harvest_max)
+	if not InventoryManager.can_add_item(crop_data.harvest_item_id, yield_count):
+		InventoryManager.inventory_full.emit(crop_data.harvest_item_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hoạch." }
+
+	InventoryManager.add_item(crop_data.harvest_item_id, yield_count)
+	plot.clear_crop()
+	_refresh_cell_visual(cell)
+	return { "ok": true, "message": "Thu hoạch +%d %s!" % [yield_count, crop_data.display_name] }
+
+
+func get_cell_prompt(cell: Vector2i) -> String:
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.has_crop():
+		return ""
+	var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id)
+	if crop_data == null:
+		return ""
+	if plot.is_mature(crop_data):
+		return "[Chuột phải] Thu hoạch %s" % crop_data.display_name
+	var water_status: String = "Đã tưới" if plot.watered else "Chưa tưới"
+	return "%s (GĐ %d/%d • %s)" % [
+		crop_data.display_name,
+		plot.stage + 1,
+		crop_data.get_max_stage() + 1,
+		water_status,
+	]
+
+
+func _on_day_started(_new_day: int) -> void:
+	for cell in plots.keys():
+		var plot: FarmPlotData = plots[cell] as FarmPlotData
+		if plot == null:
+			continue
+		var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id) if plot.has_crop() else null
+		plot.advance_day(crop_data)
+		_refresh_cell_visual(cell)
+
+
+func _refresh_cell_visual(cell: Vector2i) -> void:
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.tilled:
+		_soil_layer.erase_cell(cell)
+		_remove_crop_sprite(cell)
+		return
+
+	var src_id: int = WET_SOIL_SOURCE_ID if plot.watered else DRY_SOIL_SOURCE_ID
+	_soil_layer.set_cell(cell, src_id, SOIL_ATLAS_COORD)
+
+	if not plot.has_crop():
+		_remove_crop_sprite(cell)
+		return
+
+	var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id)
+	if crop_data == null:
+		_remove_crop_sprite(cell)
+		return
+
+	var spr: Sprite2D = _crop_sprites.get(cell, null) as Sprite2D
+	if spr == null:
+		spr = Sprite2D.new()
+		spr.region_enabled = true
+		spr.position = GridConstants.cell_to_world_center(cell)
+		spr.offset = Vector2(0, -2)
+		_entities_parent.add_child(spr)
+		_crop_sprites[cell] = spr
+
+	var col: int = crop_data.get_column_for_stage(plot.stage)
+	spr.texture = CROPS_WET_TEX if plot.watered else CROPS_DRY_TEX
+	spr.region_rect = Rect2(
+		float(col * GridConstants.TILE_SIZE),
+		float(crop_data.sheet_row * GridConstants.TILE_SIZE),
+		float(GridConstants.TILE_SIZE),
+		float(GridConstants.TILE_SIZE)
+	)
+	if not plot.is_mature(crop_data):
+		spr.scale = Vector2.ONE
+
+
+func _remove_crop_sprite(cell: Vector2i) -> void:
+	if _crop_sprites.has(cell):
+		var spr: Sprite2D = _crop_sprites[cell] as Sprite2D
+		if is_instance_valid(spr):
+			spr.queue_free()
+		_crop_sprites.erase(cell)

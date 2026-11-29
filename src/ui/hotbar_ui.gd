@@ -1,25 +1,6 @@
 class_name HotbarUI
 extends Control
-## P0 bottom hotbar displaying 9 slots with 1-9 key & mouse-wheel selection.
-
-const ITEM_META: Dictionary = {
-	&"tool_hoe": {
-		"name": "Cuốc đất",
-		"icon": preload("res://assets/sprites/items/tool_hoe.png"),
-	},
-	&"tool_watering_can": {
-		"name": "Bình tưới",
-		"icon": preload("res://assets/sprites/items/tool_watering_can.png"),
-	},
-	&"tool_axe": {
-		"name": "Rìu",
-		"icon": preload("res://assets/sprites/items/tool_axe.png"),
-	},
-	&"tool_pickaxe": {
-		"name": "Cuốc chim",
-		"icon": preload("res://assets/sprites/items/tool_pickaxe.png"),
-	},
-}
+## Bottom hotbar displaying 9 slots with icons & stack counts from InventoryManager.
 
 const SLOT_SIZE: Vector2 = Vector2(22, 22)
 const STYLE_BG_NORMAL: Color = Color(0.24, 0.18, 0.16, 0.88)
@@ -32,10 +13,10 @@ const STYLE_BORDER_ACTIVE: Color = Color(0.98, 0.85, 0.42, 1.0)
 
 var _slot_panels: Array[PanelContainer] = []
 var _slot_icons: Array[TextureRect] = []
+var _slot_counts: Array[Label] = []
 
 
 func _ready() -> void:
-	_seed_starter_tools_if_empty()
 	_build_slot_widgets()
 	InventoryManager.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	InventoryManager.inventory_changed.connect(_refresh_all_slots)
@@ -62,33 +43,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _seed_starter_tools_if_empty() -> void:
-	var has_any: bool = false
-	for slot in InventoryManager.bag_slots:
-		if not slot.is_empty():
-			has_any = true
-			break
-	if has_any:
-		return
-
-	var starter_ids: Array[StringName] = [
-		&"tool_hoe",
-		&"tool_watering_can",
-		&"tool_axe",
-		&"tool_pickaxe",
-	]
-	for i in range(starter_ids.size()):
-		InventoryManager.bag_slots[i] = {
-			"item_id": String(starter_ids[i]),
-			"count": 1,
-		}
-
-
 func _build_slot_widgets() -> void:
 	for child in _slots_row.get_children():
 		child.queue_free()
 	_slot_panels.clear()
 	_slot_icons.clear()
+	_slot_counts.clear()
 
 	for i in range(InventoryManager.HOTBAR_SLOT_COUNT):
 		var panel: PanelContainer = PanelContainer.new()
@@ -113,14 +73,28 @@ func _build_slot_widgets() -> void:
 		var num_lbl: Label = Label.new()
 		num_lbl.text = str(i + 1)
 		num_lbl.position = Vector2(1, -1)
-		num_lbl.add_theme_font_size_override("font_size", 7)
-		num_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 0.75))
+		num_lbl.add_theme_font_size_override("font_size", 6)
+		num_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 0.65))
 		num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(num_lbl)
+
+		var count_lbl: Label = Label.new()
+		count_lbl.text = ""
+		count_lbl.position = Vector2(6, 9)
+		count_lbl.size = Vector2(12, 10)
+		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count_lbl.add_theme_font_size_override("font_size", 7)
+		count_lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.88, 1.0))
+		count_lbl.add_theme_color_override("font_shadow_color", Color(0.1, 0.08, 0.08, 0.95))
+		count_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		count_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(count_lbl)
 
 		_slots_row.add_child(panel)
 		_slot_panels.append(panel)
 		_slot_icons.append(icon)
+		_slot_counts.append(count_lbl)
 
 
 func _on_slot_gui_input(event: InputEvent, index: int) -> void:
@@ -147,14 +121,17 @@ func _refresh_all_slots() -> void:
 
 		var slot: Dictionary = InventoryManager.bag_slots[i] if i < InventoryManager.bag_slots.size() else {}
 		var item_id: StringName = StringName(slot.get("item_id", ""))
-		if ITEM_META.has(item_id):
-			_slot_icons[i].texture = ITEM_META[item_id]["icon"]
-		else:
-			_slot_icons[i].texture = null
+		var cnt: int = int(slot.get("count", 0))
+		var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
 
-	var active_slot: Dictionary = InventoryManager.bag_slots[active_idx] if active_idx < InventoryManager.bag_slots.size() else {}
+		_slot_icons[i].texture = data.icon if data != null else null
+		_slot_counts[i].text = str(cnt) if cnt > 1 else ""
+
+	var active_slot: Dictionary = InventoryManager.get_active_slot()
 	var active_id: StringName = StringName(active_slot.get("item_id", ""))
-	if ITEM_META.has(active_id):
-		_active_label.text = ITEM_META[active_id]["name"]
+	var active_data: ItemData = InventoryManager.get_item_data(active_id) if active_id != &"" else null
+	if active_data != null:
+		var cnt: int = int(active_slot.get("count", 0))
+		_active_label.text = "%s (x%d)" % [active_data.display_name, cnt] if cnt > 1 else active_data.display_name
 	else:
 		_active_label.text = "Trống"

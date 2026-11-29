@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CropData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/crop_data.gd" id="1_crop"]
+
+[resource]
+script = ExtResource("1_crop")
+crop_id = &"pumpkin"
+display_name = "Bí ngô"
+seed_item_id = &"seed_pumpkin"
+harvest_item_id = &"crop_pumpkin"
+harvest_min = 1
+harvest_max = 1
+days_per_stage = Array[int]([2, 2, 2])
+sheet_row = 9
+stage_columns = Array[int]([1, 2, 4, 5])

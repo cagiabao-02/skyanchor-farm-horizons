@@ -1,0 +1,33 @@
+class_name ItemData
+extends Resource
+## Immutable item definition stored as .tres in res://data/items/.
+
+enum ItemCategory {
+	TOOL,
+	SEED,
+	CROP,
+	MATERIAL,
+	ORE,
+	BAR,
+	RARE,
+	ANCHOR,
+}
+
+enum ToolType {
+	NONE,
+	HOE,
+	WATERING_CAN,
+	AXE,
+	PICKAXE,
+}
+
+@export var item_id: StringName = &""
+@export var display_name: String = ""
+@export var category: ItemCategory = ItemCategory.MATERIAL
+@export var icon: Texture2D = null
+@export var max_stack: int = 99
+@export var sell_price: int = 0
+@export var is_protected_from_sell: bool = false
+@export var tool_type: ToolType = ToolType.NONE
+@export var tool_tier: int = 1
+@export var crop_id: StringName = &""

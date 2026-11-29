@@ -9,7 +9,7 @@
 | **Docs** | Bộ tài liệu nền tảng trước khi code | 🟢 Done | 8/8 | Hoàn tất sau phiên review GDD |
 | **Pre-P0** | Khởi tạo Git, thư mục, `project.godot`, test runner | 🟢 Done | 3/3 | Đã nạp Sprout Lands (16×16), cấu hình 480×270 & `git init` |
 | **P0** | Di chuyển & Tương tác lõi (Stardew-style) | 🟢 Done | 4/4 | Nhánh `feat/p0-home-island-movement` |
-| **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | ⚪ Not Started | 0/4 | |
+| **P1** | Nông trại, Vật phẩm & Nhịp ngày đêm | 🟢 Done | 4/4 | Nhánh `feat/p1-farming-day-night` |
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | ⚪ Not Started | 0/4 | |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | ⚪ Not Started | 0/4 | |
 | **P4** | Chế tạo, Kinh tế, Neo đảo & Save/Load | ⚪ Not Started | 0/4 | |
@@ -31,10 +31,10 @@
 - [x] **P0.4** Thanh Hotbar cơ bản (`1–9` & cuộn chuột)
 
 ### P1 — Nông trại, Vật phẩm & Nhịp Ngày Đêm
-- [ ] **P1.1** `TimeManager` (06:00–22:00, ngủ sang ngày, tint ánh sáng ngày/đêm)
-- [ ] **P1.2** `ItemData` / `CropData` (`.tres`) & `InventoryManager` lõi (20 ô, stack 99)
-- [ ] **P1.3** `FarmPlot` & `Crop` (xới → gieo → tưới → lớn qua ngày → thu hoạch)
-- [ ] **P1.4** HUD cơ bản & Unit tests (`test_time_manager.gd`, `test_inventory_manager.gd`)
+- [x] **P1.1** `TimeManager` (06:00–22:00, ngủ sang ngày, tint ánh sáng ngày/đêm)
+- [x] **P1.2** `ItemData` / `CropData` (`.tres`) & `InventoryManager` lõi (20 ô, stack 99)
+- [x] **P1.3** `FarmPlot` & `Crop` (xới → gieo → tưới → lớn qua ngày → thu hoạch)
+- [x] **P1.4** HUD cơ bản & Unit tests (`test_time_manager.gd`, `test_inventory_manager.gd`, `test_farming.gd`)
 
 ### P2 — Hệ thống Đảo & Bản đồ Thế giới
 - [ ] **P2.1** `IslandData` (`.tres` cho 4 đảo phụ MVP) & `IslandInstance`
@@ -72,6 +72,7 @@
 | 2026-11-29 | Cấu hình tile size và viewport theo **asset pack thực tế** khi nạp vào `res://assets/` | Tránh phải làm lại tileset/camera scale sau khi nạp art pack. |
 | 2026-11-29 | Chốt `TILE_SIZE = 16`, viewport `480×270` (`1440×810` window override), filter `Nearest` | Dựa theo kích thước chuẩn `16×16` của bộ Sprout Lands đã nạp vào `res://assets/`. |
 | 2026-11-29 | Đổi tên chính thức sang **Skyanchor Farm: Horizons!** & thay sprite nhân vật chính thành Cô gái nông dân trên mây | Tránh trùng tên game đã có; tạo bản sắc riêng phù hợp cơ chế Neo trời & khám phá chân trời. |
+| 2026-11-29 | Kéo dài khung giờ trong ngày thành **06:00 → 01:00 hôm sau** & đồng bộ viền nâu ấm Sprout Lands (`#865856` / `#90625d`) | Ngày chơi dài và thư giãn hơn (19 giờ game); nhân vật & biển báo hòa màu đồng nhất với nhà và cây Sprout Lands. |
 
 ---
 

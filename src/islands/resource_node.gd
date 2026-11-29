@@ -19,6 +19,7 @@ enum NodeKind {
 	LARGE_IRON_ORE,
 	COAL_ORE,
 	CRYSTAL,
+	MUSHROOM,
 	CHEST,
 }
 
@@ -35,6 +36,8 @@ var drop_min: int = 2
 var drop_max: int = 3
 var hit_color: Color = Color(0.86, 0.68, 0.42)
 var loot_coins: int = 0
+var bonus_item_id: StringName = &""
+var bonus_count: int = 0
 
 var _sprite: Sprite2D = null
 var _shake_timer: float = 0.0
@@ -110,16 +113,23 @@ func get_cell() -> Vector2i:
 	return GridConstants.world_to_cell(global_position)
 
 
+func is_right_click_harvestable() -> bool:
+	return node_kind == NodeKind.CHEST or node_kind == NodeKind.MUSHROOM
+
+
 func get_hover_prompt() -> String:
 	if node_kind == NodeKind.CHEST:
 		return "[Chuột phải] Mở %s" % display_name
+	if node_kind == NodeKind.MUSHROOM:
+		return "[Chuột phải] Hái %s" % display_name
 	var tool_label: String = "Rìu" if required_tool_id == &"tool_axe" else "Cuốc chim"
 	return "%s (%d/%d • Dùng %s)" % [display_name, hp, max_hp, tool_label]
 
 
 func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
-	if node_kind == NodeKind.CHEST:
-		return { "ok": false, "message": "Hãy Click chuột phải để mở rương." }
+	if is_right_click_harvestable():
+		var verb: String = "mở rương" if node_kind == NodeKind.CHEST else "hái nấm"
+		return { "ok": false, "message": "Hãy Click chuột phải để %s." % verb }
 	if tool_id != required_tool_id:
 		var need: String = "Rìu" if required_tool_id == &"tool_axe" else "Cuốc chim"
 		return { "ok": false, "message": "Cần dùng %s để khai thác %s." % [need, display_name] }
@@ -159,26 +169,31 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 
 
 func open_chest() -> Dictionary:
-	if node_kind != NodeKind.CHEST:
+	if not is_right_click_harvestable():
 		return { "ok": false, "message": "" }
 
 	var qty: int = randi_range(drop_min, drop_max)
 	if drop_item_id != &"" and not InventoryManager.can_add_item(drop_item_id, qty):
 		InventoryManager.inventory_full.emit(drop_item_id)
-		return { "ok": false, "message": "Túi đồ đã đầy! Chưa thể mở rương." }
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước." }
 
 	var parts: Array[String] = []
 	if drop_item_id != &"" and qty > 0:
 		InventoryManager.add_item(drop_item_id, qty)
 		var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 		parts.append("+%d %s" % [qty, item_data.display_name if item_data != null else String(drop_item_id)])
+	if bonus_item_id != &"" and bonus_count > 0 and InventoryManager.can_add_item(bonus_item_id, bonus_count):
+		InventoryManager.add_item(bonus_item_id, bonus_count)
+		var b_data: ItemData = InventoryManager.get_item_data(bonus_item_id)
+		parts.append("+%d %s" % [bonus_count, b_data.display_name if b_data != null else String(bonus_item_id)])
 	if loot_coins > 0:
 		InventoryManager.add_coins(loot_coins)
 		parts.append("+%d Xu" % loot_coins)
 
 	hp = 0
 	state_changed.emit(marker_id, 0, true, false)
-	var msg: String = "Mở rương: %s!" % ", ".join(parts)
-	feedback_requested.emit(msg, global_position, Color(1.0, 0.88, 0.42))
+	var prefix: String = "Mở rương" if node_kind == NodeKind.CHEST else "Hái được"
+	var msg: String = "%s: %s!" % [prefix, ", ".join(parts)]
+	feedback_requested.emit(msg, global_position, hit_color)
 	queue_free()
 	return { "ok": true, "message": msg }

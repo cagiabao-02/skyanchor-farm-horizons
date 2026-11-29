@@ -20,6 +20,17 @@ const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/or
 const LARGE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_iron.png")
 const CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
 
+const MUSHROOM_TEX: Texture2D = preload("res://assets/sprites/items/forage_mushroom.png")
+const CHEST_LOOT_TABLE: Array[Dictionary] = [
+	{ "item_id": &"seed_turnip", "min": 2, "max": 4, "coins_min": 15, "coins_max": 35 },
+	{ "item_id": &"seed_carrot", "min": 2, "max": 3, "coins_min": 20, "coins_max": 45 },
+	{ "item_id": &"seed_potato", "min": 1, "max": 3, "coins_min": 25, "coins_max": 50 },
+	{ "item_id": &"seed_pumpkin", "min": 1, "max": 2, "coins_min": 30, "coins_max": 60 },
+	{ "item_id": &"ore_iron", "min": 2, "max": 4, "coins_min": 15, "coins_max": 40 },
+	{ "item_id": &"ore_coal", "min": 2, "max": 5, "coins_min": 20, "coins_max": 40 },
+	{ "item_id": &"material_wood", "min": 4, "max": 8, "coins_min": 20, "coins_max": 45 },
+]
+
 @export var island_width: int = 18
 @export var island_height: int = 12
 @export var ground_tint: Color = Color.WHITE
@@ -315,8 +326,10 @@ static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandDat
 	var r: int = rng.randi_range(1, 100)
 	match arch:
 		IslandData.IslandArchetype.FOREST:
-			if r <= 78:
+			if r <= 56:
 				return ResourceNode.NodeKind.TREE
+			if r <= 82:
+				return ResourceNode.NodeKind.MUSHROOM
 			if r <= 92:
 				return ResourceNode.NodeKind.STONE
 			return ResourceNode.NodeKind.CHEST
@@ -425,14 +438,32 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = 2
 			node.hit_color = Color(0.76, 0.58, 0.96)
 			node.setup_visual(CRYSTAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.MUSHROOM:
+			node.display_name = "Nấm rừng"
+			node.max_hp = 1
+			node.hp = 1
+			node.drop_item_id = &"forage_mushroom"
+			node.drop_min = 1
+			node.drop_max = 2
+			node.hit_color = Color(0.84, 0.56, 0.54)
+			var m_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			m_rng.seed = (island_instance.seed if island_instance != null else 1) ^ m_id.hash()
+			if m_rng.randi_range(1, 100) <= 45:
+				var wild_seeds: Array[StringName] = [&"seed_turnip", &"seed_carrot", &"seed_potato"]
+				node.bonus_item_id = wild_seeds[m_rng.randi_range(0, wild_seeds.size() - 1)]
+				node.bonus_count = 1
+			node.setup_visual(MUSHROOM_TEX, Rect2(), Vector2(0, -2), Vector2(10, 8))
 		ResourceNode.NodeKind.CHEST:
 			node.display_name = "Rương kho báu nhỏ"
 			node.max_hp = 1
 			node.hp = 1
-			node.drop_item_id = &"seed_pumpkin"
-			node.drop_min = 1
-			node.drop_max = 2
-			node.loot_coins = 35
+			var c_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			c_rng.seed = (island_instance.seed if island_instance != null else 1) ^ m_id.hash()
+			var entry: Dictionary = CHEST_LOOT_TABLE[c_rng.randi_range(0, CHEST_LOOT_TABLE.size() - 1)]
+			node.drop_item_id = entry["item_id"]
+			node.drop_min = int(entry["min"])
+			node.drop_max = int(entry["max"])
+			node.loot_coins = c_rng.randi_range(int(entry["coins_min"]), int(entry["coins_max"]))
 			node.hit_color = Color(1.0, 0.88, 0.44)
 			node.setup_visual(CHEST_TEXTURE, Rect2(0, 0, 32, 32), Vector2(0, -4), Vector2(14, 10))
 

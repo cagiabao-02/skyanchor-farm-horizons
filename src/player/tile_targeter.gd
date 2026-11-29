@@ -100,7 +100,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _hovering_mature_crop:
 			crop_harvest_requested.emit(current_target_cell)
 			get_viewport().set_input_as_handled()
-		elif _hovered_resource != null and _hovered_resource.node_kind == ResourceNode.NodeKind.CHEST:
+		elif _hovered_resource != null and _hovered_resource.is_right_click_harvestable():
 			resource_interact_requested.emit(_hovered_resource)
 			get_viewport().set_input_as_handled()
 		elif _hovered_interactable != null:

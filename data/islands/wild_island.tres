@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"wild_island"
+display_name = "Đảo Hoang Bờ Mây"
+archetype = 4
+description = "Hòn đảo yên bình không có mỏ lớn, nhưng ẩn giấu rương nhỏ, ghi chú cũ và khung cảnh đẹp."
+scene_paths = Array[String](["res://scenes/islands/wild_01.tscn"])
+spawn_weight = 20
+required_balloon_tier = 1
+unlock_flag = &""
+can_anchor = false
+accessible_duration_days = 2
+preview_resources = Array[String](["Rương nhỏ", "Ghi chú cổ", "Cảnh quan"])
+badge_color = Color(0.62, 0.78, 0.88, 1)

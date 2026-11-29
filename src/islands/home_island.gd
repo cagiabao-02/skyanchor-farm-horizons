@@ -6,6 +6,7 @@ extends Node2D
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String)
 signal sleep_requested()
+signal dock_map_requested()
 
 const ISLAND_WIDTH: int = 20
 const ISLAND_HEIGHT: int = 12
@@ -15,6 +16,7 @@ const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const HOUSE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 
 const TOOL_COLORS: Dictionary = {
@@ -33,6 +35,9 @@ const TOOL_COLORS: Dictionary = {
 @onready var _clouds_layer: Node2D = $SkyBackdrop/Clouds
 
 var _farm_controller: FarmLayerController = null
+var _balloon_sprite: Sprite2D = null
+var _balloon_base_y: float = 0.0
+var _balloon_time: float = 0.0
 
 
 func _ready() -> void:
@@ -57,6 +62,11 @@ func move_player_to_arrival() -> void:
 
 
 func _process(delta: float) -> void:
+	_balloon_time += delta
+	if _balloon_sprite != null:
+		_balloon_sprite.position.y = _balloon_base_y + sin(_balloon_time * 2.2) * 2.5
+		_balloon_sprite.frame = int(_balloon_time * 4.0) % 2
+
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
 		if cloud != null:
@@ -220,19 +230,28 @@ func _build_props_and_interactables() -> void:
 	var dock: InteractableProp = InteractableProp.new()
 	dock.name = "BalloonDock"
 	dock.prop_id = &"balloon_dock"
-	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu (Bản đồ đảo - mở ở P2/P3)"
-	dock.feedback_message = "Bến khinh khí cầu sẵn sàng! Bản đồ và chuyến bay sẽ mở ở P2/P3."
+	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu — Mở Bản đồ đảo"
+	dock.feedback_message = ""
 	dock.footprint_size = Vector2i(2, 2)
 	dock.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 28.0, 96.0)
 	dock.interacted.connect(_on_prop_interacted)
 	_entities.add_child(dock)
+
+	# Moored Hot Air Balloon floating gently off the east pier
+	_balloon_sprite = Sprite2D.new()
+	_balloon_sprite.name = "MooredBalloon"
+	_balloon_sprite.texture = BALLOON_TEXTURE
+	_balloon_sprite.hframes = 2
+	_balloon_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 64.0, 74.0)
+	_balloon_base_y = _balloon_sprite.position.y
+	_entities.add_child(_balloon_sprite)
 
 	# 3. Welcome Signpost
 	var sign_prop: InteractableProp = InteractableProp.new()
 	sign_prop.name = "WelcomeSign"
 	sign_prop.prop_id = &"welcome_sign"
 	sign_prop.prompt_text = "[Chuột phải] Đọc biển chỉ dẫn"
-	sign_prop.feedback_message = "Cuốc (1) -> Gieo hạt (5-8) -> Tưới (2) -> Ngủ ở nhà -> Chuột phải thu hoạch • Tab mở túi."
+	sign_prop.feedback_message = "Cuốc(1) -> Gieo(5-8) -> Tưới(2) -> Ngủ ở nhà • Tab mở túi • M xem bản đồ đảo."
 	sign_prop.footprint_size = Vector2i(1, 1)
 	sign_prop.position = GridConstants.cell_to_world_center(Vector2i(14, 5))
 
@@ -287,6 +306,9 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
 		sleep_requested.emit()
+		return
+	if prop_id == &"balloon_dock":
+		dock_map_requested.emit()
 		return
 	if not message.is_empty():
 		feedback_emitted.emit(message)

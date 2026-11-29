@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"forest_island"
+display_name = "Đảo Rừng Gió"
+archetype = 1
+description = "Hòn đảo phủ đầy sồi và thông xanh mát, dồi dào gỗ xây dựng, nấm và hạt giống hoang."
+scene_paths = Array[String](["res://scenes/islands/forest_01.tscn"])
+spawn_weight = 32
+required_balloon_tier = 1
+unlock_flag = &""
+can_anchor = false
+accessible_duration_days = 2
+preview_resources = Array[String](["Gỗ sồi", "Hạt giống", "Nấm rừng"])
+badge_color = Color(0.45, 0.76, 0.48, 1)

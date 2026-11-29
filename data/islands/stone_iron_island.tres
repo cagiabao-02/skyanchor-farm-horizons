@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"stone_iron_island"
+display_name = "Đảo Đá & Sắt"
+archetype = 2
+description = "Vách đá nâu đỏ trôi nổi giàu đá tảng, than và mạch quặng sắt để nâng cấp công cụ."
+scene_paths = Array[String](["res://scenes/islands/stone_iron_01.tscn"])
+spawn_weight = 32
+required_balloon_tier = 1
+unlock_flag = &""
+can_anchor = false
+accessible_duration_days = 2
+preview_resources = Array[String](["Đá", "Quặng sắt", "Than"])
+badge_color = Color(0.78, 0.62, 0.46, 1)

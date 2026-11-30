@@ -1,19 +1,32 @@
-[gd_resource type="Theme" load_steps=10 format=3]
+[gd_resource type="Theme" format=3 uid="uid://bq658mpx0p6o4"]
 
-[ext_resource type="Texture2D" path="res://assets/ui/panels/panel_wood_main.png" id="1_panel_main"]
-[ext_resource type="Texture2D" path="res://assets/ui/panels/button_wood_med.png" id="2_btn_med"]
-[ext_resource type="Texture2D" path="res://assets/ui/panels/button_wood_light.png" id="3_btn_light"]
-[ext_resource type="Texture2D" path="res://assets/ui/panels/panel_wood_dark.png" id="4_panel_dark"]
-[ext_resource type="FontFile" path="res://assets/fonts/vt323.ttf" id="5_vt323"]
+[ext_resource type="Texture2D" uid="uid://dtvyn2yh20ty5" path="res://assets/ui/panels/panel_wood_main.png" id="1_panel_main"]
+[ext_resource type="Texture2D" uid="uid://31iifwtntlee" path="res://assets/ui/panels/button_wood_med.png" id="2_btn_med"]
+[ext_resource type="Texture2D" uid="uid://c51s8m2fvcuig" path="res://assets/ui/panels/button_wood_light.png" id="3_btn_light"]
+[ext_resource type="Texture2D" uid="uid://dte5kael5kuuf" path="res://assets/ui/panels/panel_wood_dark.png" id="4_panel_dark"]
+[ext_resource type="FontFile" uid="uid://12d48st1qwbt" path="res://assets/fonts/vt323.ttf" id="5_vt323"]
+[ext_resource type="Texture2D" uid="uid://cj8gf47tlfcdf" path="res://assets/ui/buttons/settings_buttons.png" id="6_settings_btn"]
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_panel_main"]
-content_margin_left = 7.0
-content_margin_top = 6.0
-content_margin_right = 7.0
-content_margin_bottom = 6.0
-texture = ExtResource("1_panel_main")
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_disabled"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+texture = ExtResource("4_panel_dark")
 texture_margin_left = 6.0
-texture_margin_top = 6.0
+texture_margin_top = 5.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+modulate_color = Color(0.85, 0.8, 0.76, 0.72)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_hover"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+texture = ExtResource("3_btn_light")
+texture_margin_left = 6.0
+texture_margin_top = 5.0
 texture_margin_right = 6.0
 texture_margin_bottom = 6.0
 
@@ -28,41 +41,91 @@ texture_margin_top = 5.0
 texture_margin_right = 6.0
 texture_margin_bottom = 6.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_hover"]
-content_margin_left = 6.0
-content_margin_top = 3.0
-content_margin_right = 6.0
-content_margin_bottom = 4.0
-texture = ExtResource("3_btn_light")
-texture_margin_left = 6.0
-texture_margin_top = 5.0
-texture_margin_right = 6.0
-texture_margin_bottom = 6.0
+[sub_resource type="AtlasTexture" id="AtlasTexture_toggle_on"]
+atlas = ExtResource("6_settings_btn")
+region = Rect2(66, 151, 28, 18)
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_disabled"]
-content_margin_left = 6.0
-content_margin_top = 3.0
-content_margin_right = 6.0
+[sub_resource type="AtlasTexture" id="AtlasTexture_toggle_off"]
+atlas = ExtResource("6_settings_btn")
+region = Rect2(2, 151, 28, 18)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slider_grabber"]
+atlas = ExtResource("6_settings_btn")
+region = Rect2(7, 86, 18, 19)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slider_grabber_hl"]
+atlas = ExtResource("6_settings_btn")
+region = Rect2(71, 86, 18, 19)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slider_fill"]
+atlas = ExtResource("6_settings_btn")
+region = Rect2(34, 121, 28, 14)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_slider_fill"]
+content_margin_top = 4.0
 content_margin_bottom = 4.0
-texture = ExtResource("4_panel_dark")
+texture = SubResource("AtlasTexture_slider_fill")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slider_bg"]
+atlas = ExtResource("6_settings_btn")
+region = Rect2(2, 121, 28, 14)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_slider_bg"]
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+texture = SubResource("AtlasTexture_slider_bg")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_panel_main"]
+content_margin_left = 7.0
+content_margin_top = 6.0
+content_margin_right = 7.0
+content_margin_bottom = 6.0
+texture = ExtResource("1_panel_main")
 texture_margin_left = 6.0
-texture_margin_top = 5.0
+texture_margin_top = 6.0
 texture_margin_right = 6.0
 texture_margin_bottom = 6.0
-modulate_color = Color(0.85, 0.80, 0.76, 0.72)
 
 [resource]
 default_font = ExtResource("5_vt323")
 default_font_size = 12
-Button/colors/font_color = Color(0.32, 0.20, 0.17, 1)
+Button/colors/font_color = Color(0.32, 0.2, 0.17, 1)
 Button/colors/font_disabled_color = Color(0.48, 0.37, 0.33, 0.75)
 Button/colors/font_focus_color = Color(0.28, 0.17, 0.14, 1)
 Button/colors/font_hover_color = Color(0.25, 0.15, 0.12, 1)
+Button/colors/font_hover_pressed_color = Color(0.25, 0.15, 0.12, 1)
 Button/colors/font_pressed_color = Color(0.25, 0.15, 0.12, 1)
 Button/styles/disabled = SubResource("StyleBoxTexture_btn_disabled")
 Button/styles/focus = SubResource("StyleBoxTexture_btn_hover")
 Button/styles/hover = SubResource("StyleBoxTexture_btn_hover")
 Button/styles/normal = SubResource("StyleBoxTexture_btn_normal")
 Button/styles/pressed = SubResource("StyleBoxTexture_btn_hover")
+CheckButton/colors/font_color = Color(0.32, 0.2, 0.17, 1)
+CheckButton/colors/font_focus_color = Color(0.28, 0.17, 0.14, 1)
+CheckButton/colors/font_hover_color = Color(0.25, 0.15, 0.12, 1)
+CheckButton/colors/font_hover_pressed_color = Color(0.25, 0.15, 0.12, 1)
+CheckButton/colors/font_pressed_color = Color(0.25, 0.15, 0.12, 1)
+CheckButton/icons/checked = SubResource("AtlasTexture_toggle_on")
+CheckButton/icons/unchecked = SubResource("AtlasTexture_toggle_off")
+CheckButton/styles/focus = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/hover = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/hover_pressed = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/normal = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/pressed = SubResource("StyleBoxEmpty_check")
+HSlider/icons/grabber = SubResource("AtlasTexture_slider_grabber")
+HSlider/icons/grabber_highlight = SubResource("AtlasTexture_slider_grabber_hl")
+HSlider/styles/grabber_area = SubResource("StyleBoxTexture_slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("StyleBoxTexture_slider_fill")
+HSlider/styles/slider = SubResource("StyleBoxTexture_slider_bg")
 Label/colors/font_color = Color(0.33, 0.21, 0.18, 1)
 PanelContainer/styles/panel = SubResource("StyleBoxTexture_panel_main")

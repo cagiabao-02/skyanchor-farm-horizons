@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_island")
 island_id = &"stone_iron_island"
-display_name = "Đảo Đá & Sắt"
+display_name = "Vách Đá Lửa Hồng"
 archetype = 2
 description = "Vách đá nâu đỏ trôi nổi giàu đá tảng, than và mạch quặng sắt để nâng cấp công cụ."
 scene_paths = Array[String](["res://scenes/islands/stone_iron_01.tscn"])

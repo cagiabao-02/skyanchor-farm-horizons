@@ -169,16 +169,37 @@ func try_spawn_daily_island(target_day: int) -> IslandInstance:
 	inst.depart_day = target_day + maxi(1, chosen.accessible_duration_days)
 	inst.depart_hour = DEFAULT_DEPART_HOUR
 	inst.state = IslandInstance.IslandState.APPROACHING
+	inst.discovered = false
 
 	active_instances[inst.instance_id] = inst
 	recent_spawn_ids.append(chosen.island_id)
 	if recent_spawn_ids.size() > 2:
 		recent_spawn_ids.remove_at(0)
 
-	var msg: String = "Đảo mới tiến đến: %s (sẵn sàng lúc 08:00)." % chosen.display_name
+	var msg: String = "Một Đảo Bí Ẩn đang tiến đến (sẵn sàng lúc 08:00)."
 	_log_notification(target_day, TimeManager.get_hour(), "spawn", msg)
 	island_spawned.emit(inst)
 	return inst
+
+
+func get_display_name_for_instance(inst: IslandInstance) -> String:
+	if inst == null:
+		return "Đảo Bí Ẩn"
+	if not inst.is_revealed():
+		return "Đảo Bí Ẩn"
+	var data: IslandData = get_island_data(inst.data_id)
+	return data.display_name if data != null else inst.instance_id
+
+
+func mark_island_discovered(instance_id: String) -> bool:
+	var inst: IslandInstance = get_instance(instance_id)
+	if inst == null or inst.is_revealed():
+		return false
+	inst.discovered = true
+	var data: IslandData = get_island_data(inst.data_id)
+	var real_name: String = data.display_name if data != null else inst.instance_id
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "discover", "Đã khám phá đảo mới: %s!" % real_name)
+	return true
 
 
 func _pick_weighted_candidate(target_day: int) -> IslandData:
@@ -246,8 +267,7 @@ func update_lifecycles(current_day: int, current_hour: int, player_island_overri
 		if inst.state == IslandInstance.IslandState.ANCHORED or inst.state == IslandInstance.IslandState.DEPARTED:
 			continue
 
-		var data: IslandData = get_island_data(inst.data_id)
-		var display_name: String = data.display_name if data != null else inst.instance_id
+		var display_name: String = get_display_name_for_instance(inst)
 
 		# APPROACHING -> ACCESSIBLE
 		if inst.state == IslandInstance.IslandState.APPROACHING:

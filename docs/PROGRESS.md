@@ -13,7 +13,7 @@
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | 🟢 Done | 4/4 | Nhánh `feat/p2-islands-world-map` |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | 🟢 Done | 4/4 | Nhánh `feat/p3-balloon-visiting-islands` |
 | **P4** | Chế tạo, Kinh tế, Mở rộng Đảo, Neo đảo & Save/Load | 🟢 Done | 5/5 | Nhánh `feat/p4-economy-crafting-anchor` |
-| **P5** | Alpha Polish, Art/Audio & Cân bằng | ⚪ Not Started | 0/4 | |
+| **P5** | Alpha Polish, Art/Audio & Cân bằng | 🟢 Done | 4/4 | Nhánh `feat/p5-alpha-polish` |
 
 ---
 
@@ -56,10 +56,10 @@
 - [x] **P4.5** `SaveManager` (JSON v1, atomic write, backup `.bak`) & `test_save_manager.gd`
 
 ### P5 — Alpha Polish, Art/Audio & Cân bằng
-- [ ] **P5.1** Hoàn thiện pixel art, animation 8 hướng, hiệu ứng hạt & mây trời
-- [ ] **P5.2** `AudioManager` (nhạc nền ngày/đêm, ambience, SFX, cài đặt âm lượng)
-- [ ] **P5.3** Onboarding ngày 1, tùy chọn giảm rung & đổi phím cơ bản
-- [ ] **P5.4** Playtest cân bằng Phụ lục GDD & nghiệm thu 7 tiêu chí gameplay
+- [x] **P5.1** Hoàn thiện pixel art, animation 8 hướng, hiệu ứng hạt & mây trời
+- [x] **P5.2** `AudioManager` (nhạc nền ngày/đêm, ambience, SFX, cài đặt âm lượng)
+- [x] **P5.3** Onboarding ngày 1, tùy chọn giảm rung & đổi phím cơ bản
+- [x] **P5.4** Playtest cân bằng Phụ lục GDD & nghiệm thu 7 tiêu chí gameplay
 
 ---
 
@@ -75,15 +75,16 @@
 | 2026-11-29 | Đổi tên chính thức sang **Skyanchor Farm: Horizons!** & thay sprite nhân vật chính thành Cô gái nông dân trên mây | Tránh trùng tên game đã có; tạo bản sắc riêng phù hợp cơ chế Neo trời & khám phá chân trời. |
 | 2026-11-29 | Kéo dài khung giờ trong ngày thành **06:00 → 01:00 hôm sau** & đồng bộ viền nâu ấm Sprout Lands (`#865856` / `#90625d`) | Ngày chơi dài và thư giãn hơn (19 giờ game); nhân vật & biển báo hòa màu đồng nhất với nhà và cây Sprout Lands. |
 | 2026-11-29 | Đưa **đặt/tháo công trình & trang trí cơ bản** + **Mở rộng Đảo chính theo Hướng A** (sửa cầu gỗ mở Khu Vườn Đông & Khu Xưởng Tây) vào mốc **P4** | Tăng động lực khai thác tài nguyên về phát triển đảo nhà; tận dụng sẵn `IslandInstance.buildings`, `unlock_flags` và asset `wood_bridge.png` mà không làm phình scope MVP. |
+| 2026-11-30 | Bổ sung trọn bộ hoàn thiện **P5 Alpha MVP**: Thời tiết ngày (Nắng/Mưa/Gió/Tuyết), Năng lượng (`100/100`, hồi `+2/giờ`), Menu tab kiểu Stardew Valley, 3 trạm chế tạo đặt/nhặt tự do, Đảo Bí Ẩn khám phá lần đầu, ngủ gật `01:00` (mất 10% xu, giữ nguyên đồ), nhạc nền `.ogg` & 18 SFX riêng | Hoàn thiện cảm giác chơi mượt mà, có chiều sâu quản lý năng lượng–khám phá và đồng nhất thẩm mỹ pixel art Sprout Lands trước khi chốt bản Alpha MVP. |
 
 ---
 
 ## Ghi chú Playtest & Cân bằng (Playtest Log)
 
-*(Ghi lại kết quả thử nghiệm cho các thông số "Đề xuất" ở Phụ lục GDD từ mốc P1 trở đi.)*
+- `P5 Alpha MVP`: đã kiểm chứng đầy đủ vòng lặp cốt lõi (cuốc đất tự do, trồng/tưới tự động ngày mưa, khai thác tài nguyên phân bố đều trên Đảo Nhà `28×18`, 2 đảo mở rộng `26×16` và các đảo bay `26×18`/`24×16`, khám phá Đảo Bí Ẩn, ngủ gật `01:00`, lưu/tải JSON v1 và unit tests `98/98 pass`).
 
 ---
 
 ## Vấn đề tồn đọng / Blockers
 
-- Chưa có blocker. Bước tiếp theo: push nhánh `main` lên GitHub (nếu muốn) và tách nhánh `feat/p0-home-island-movement` để bắt đầu mốc **P0**.
+- Không có blocker — toàn bộ lộ trình **Pre-P0 → P5 (Alpha MVP)** đã hoàn tất và sẵn sàng tạo PR chốt mốc P5.

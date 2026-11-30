@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_island")
 island_id = &"special_anchorable_island"
-display_name = "Đảo Lõi Tinh Thể"
+display_name = "Thánh Địa Tinh Thể"
 archetype = 7
 description = "Hòn đảo đặc biệt có bệ cổ đại tương thích với Neo trời (Sky Anchor) để giữ lại vĩnh viễn!"
 scene_paths = Array[String](["res://scenes/islands/special_anchorable_01.tscn"])

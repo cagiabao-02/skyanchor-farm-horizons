@@ -9,6 +9,9 @@ const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_nor
 const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
+@onready var _dimmer: ColorRect = $Dimmer
+@onready var _panel: PanelContainer = $Center/Panel
+@onready var _confirm_panel: PanelContainer = $ConfirmOverlay/ConfirmCenter/ConfirmPanel
 @onready var _header_label: Label = $Center/Panel/VBox/TopBar/Header
 @onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
 @onready var _buy_list: VBoxContainer = $Center/Panel/VBox/Columns/BuyCol/BuyScroll/BuyList
@@ -33,6 +36,38 @@ var _pending_buy_item_id: StringName = &""
 var _pending_qty: int = 0
 
 
+class ShopBagSlotPanel extends PanelContainer:
+	var slot_index: int = -1
+	var on_drop_callback: Callable
+
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		if slot_index < 0 or slot_index >= InventoryManager.bag_slots.size():
+			return null
+		var slot: Dictionary = InventoryManager.bag_slots[slot_index]
+		if slot.is_empty():
+			return null
+		var item_id: StringName = StringName(slot.get("item_id", ""))
+		var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
+		if data != null and data.icon != null:
+			var preview: TextureRect = TextureRect.new()
+			preview.texture = data.icon
+			preview.custom_minimum_size = Vector2(18, 18)
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			set_drag_preview(preview)
+		return { "from_shop_bag_index": slot_index }
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		return data is Dictionary and (data as Dictionary).has("from_shop_bag_index")
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		if data is Dictionary and (data as Dictionary).has("from_shop_bag_index"):
+			var from_idx: int = int((data as Dictionary)["from_shop_bag_index"])
+			if on_drop_callback.is_valid():
+				on_drop_callback.call(from_idx, slot_index)
+
+
 func _ready() -> void:
 	visible = false
 	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
@@ -44,6 +79,9 @@ func _ready() -> void:
 	_sb_row.content_margin_bottom = 3.0
 
 	_close_btn.pressed.connect(close_shop)
+	gui_input.connect(_on_backdrop_gui_input)
+	_dimmer.gui_input.connect(_on_backdrop_gui_input)
+	_confirm_overlay.gui_input.connect(_on_confirm_backdrop_gui_input)
 	_confirm_sell_btn.pressed.connect(_on_confirm_sell_pressed)
 	_cancel_sell_btn.pressed.connect(_close_confirm_dialog)
 	_confirm_overlay.visible = false
@@ -65,6 +103,26 @@ func _make_slot_style(tex: Texture2D) -> StyleBoxTexture:
 	sb.content_margin_right = 3.0
 	sb.content_margin_bottom = 3.0
 	return sb
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if not visible or _confirm_overlay.visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _panel.get_global_rect().has_point(mb.global_position):
+			close_shop()
+			get_viewport().set_input_as_handled()
+
+
+func _on_confirm_backdrop_gui_input(event: InputEvent) -> void:
+	if not _confirm_overlay.visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _confirm_panel.get_global_rect().has_point(mb.global_position):
+			_close_confirm_dialog()
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -119,7 +177,9 @@ func _build_bag_grid() -> void:
 	_bag_locks.clear()
 
 	for i in range(InventoryManager.BAG_SLOT_COUNT):
-		var panel: PanelContainer = PanelContainer.new()
+		var panel: ShopBagSlotPanel = ShopBagSlotPanel.new()
+		panel.slot_index = i
+		panel.on_drop_callback = _on_bag_slot_dropped
 		panel.custom_minimum_size = SLOT_SIZE
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.add_theme_stylebox_override("panel", _sb_normal)
@@ -270,13 +330,19 @@ func _on_buy_pressed(item_id: StringName, count: int) -> void:
 	_confirm_overlay.visible = true
 
 
+func _on_bag_slot_dropped(from_idx: int, to_idx: int) -> void:
+	if InventoryManager.swap_or_merge_bag_slots(from_idx, to_idx):
+		AudioManager.play_sfx(&"ui_click")
+		_refresh_bag_grid()
+
+
 func _on_bag_slot_clicked(event: InputEvent, index: int) -> void:
 	if not (event is InputEventMouseButton):
 		return
 	var mb: InputEventMouseButton = event as InputEventMouseButton
-	if not mb.pressed:
-		return
-	if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
+	var is_left_click: bool = not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	var is_right_click: bool = mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT
+	if not is_left_click and not is_right_click:
 		return
 	if index < 0 or index >= InventoryManager.bag_slots.size():
 		return
@@ -320,9 +386,11 @@ func _on_confirm_sell_pressed() -> void:
 		var buy_msg: String = String(buy_res.get("message", ""))
 		_info_label.text = buy_msg
 		if bool(buy_res.get("ok", false)):
+			AudioManager.play_sfx(&"coin")
 			var gained: Array[StringName] = [buy_id]
 			feedback_emitted.emit(buy_msg, gained)
 		else:
+			AudioManager.play_sfx(&"error")
 			var no_items: Array[StringName] = []
 			feedback_emitted.emit(buy_msg, no_items)
 		_refresh()
@@ -333,12 +401,14 @@ func _on_confirm_sell_pressed() -> void:
 		var msg: String = String(res.get("message", ""))
 		_info_label.text = msg
 		if bool(res.get("ok", false)):
+			AudioManager.play_sfx(&"coin")
 			var sold_id: StringName = StringName(res.get("item_id", &""))
 			var items: Array[StringName] = []
 			if sold_id != &"":
 				items.append(sold_id)
 			feedback_emitted.emit(msg, items)
 		else:
+			AudioManager.play_sfx(&"error")
 			var no_items: Array[StringName] = []
 			feedback_emitted.emit(msg, no_items)
 		_refresh()

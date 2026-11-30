@@ -167,6 +167,7 @@ static func build_snapshot_from_managers(
 		"world": {
 			"day": int(time_mgr.day),
 			"minutes_in_day": int(time_mgr.minutes_in_day),
+			"weather": int(time_mgr.get("current_weather")) if time_mgr.get("current_weather") != null else 0,
 			"world_seed": int(island_mgr.world_seed),
 			"last_spawned_day": int(island_mgr.last_spawned_day),
 			"balloon_tier": int(island_mgr.balloon_tier),
@@ -174,6 +175,7 @@ static func build_snapshot_from_managers(
 			"has_player_pos": bool(game_mgr.has_saved_player_pos) if game_mgr != null else false,
 			"player_x": float(game_mgr.saved_player_pos.x) if game_mgr != null else 0.0,
 			"player_y": float(game_mgr.saved_player_pos.y) if game_mgr != null else 0.0,
+			"energy": int(game_mgr.get("energy")) if (game_mgr != null and game_mgr.get("energy") != null) else 100,
 			"unlock_flags": unlock_arr,
 			"recent_spawn_ids": recent_arr,
 			"departed_history": island_mgr.departed_history.duplicate(true),
@@ -209,6 +211,11 @@ static func apply_snapshot_to_managers(
 	time_mgr.minutes_in_day = int(world_d.get("minutes_in_day", time_mgr.START_MINUTES))
 	time_mgr._accumulated_seconds = 0.0
 	time_mgr.is_paused = false
+	if time_mgr.get("current_weather") != null:
+		var saved_weather: int = clampi(int(world_d.get("weather", 0)), 0, 3)
+		time_mgr.set("current_weather", saved_weather)
+		if time_mgr.has_signal("weather_changed"):
+			time_mgr.weather_changed.emit(saved_weather)
 	time_mgr.time_changed.emit(time_mgr.day, time_mgr.get_hour(), time_mgr.get_minute())
 
 	# 2. Restore IslandManager (last_spawned_day prevents same-day reroll!)
@@ -286,6 +293,11 @@ static func apply_snapshot_to_managers(
 			game_mgr.current_island_id = saved_island
 		else:
 			game_mgr.current_island_id = "home"
+		if game_mgr.get("energy") != null:
+			var saved_e: int = clampi(int(world_d.get("energy", 100)), 0, 100)
+			game_mgr.set("energy", saved_e)
+			if game_mgr.has_signal("energy_changed"):
+				game_mgr.energy_changed.emit(saved_e, int(game_mgr.get("max_energy")))
 		if bool(world_d.get("has_player_pos", false)):
 			game_mgr.has_saved_player_pos = true
 			game_mgr.saved_player_pos = Vector2(

@@ -1,16 +1,16 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://bx60qlq82i7ts"]
 
-[ext_resource type="Script" path="res://src/islands/home_island.gd" id="1_home_script"]
+[ext_resource type="Script" uid="uid://gt47t7h6d45e" path="res://src/islands/home_island.gd" id="1_home_script"]
 [ext_resource type="PackedScene" path="res://scenes/entities/player.tscn" id="2_player_scene"]
-[ext_resource type="Script" path="res://src/player/tile_targeter.gd" id="3_targeter_script"]
+[ext_resource type="Script" uid="uid://b24bvbnks4wjx" path="res://src/player/tile_targeter.gd" id="3_targeter_script"]
 
-[node name="HomeIsland" type="Node2D"]
+[node name="HomeIsland" type="Node2D" unique_id=199398584]
 script = ExtResource("1_home_script")
 
-[node name="SkyBackdrop" type="Node2D" parent="."]
+[node name="SkyBackdrop" type="Node2D" parent="." unique_id=200050362]
 z_index = -10
 
-[node name="SkyFill" type="ColorRect" parent="SkyBackdrop"]
+[node name="SkyFill" type="ColorRect" parent="SkyBackdrop" unique_id=809474223]
 offset_left = -240.0
 offset_top = -180.0
 offset_right = 640.0
@@ -18,20 +18,20 @@ offset_bottom = 420.0
 mouse_filter = 2
 color = Color(0.568627, 0.819608, 0.92549, 1)
 
-[node name="Clouds" type="Node2D" parent="SkyBackdrop"]
+[node name="Clouds" type="Node2D" parent="SkyBackdrop" unique_id=952581610]
 
-[node name="GroundLayer" type="TileMapLayer" parent="."]
+[node name="GroundLayer" type="TileMapLayer" parent="." unique_id=1868015252]
 
-[node name="FarmSoilLayer" type="TileMapLayer" parent="."]
+[node name="FarmSoilLayer" type="TileMapLayer" parent="." unique_id=29703510]
 
-[node name="YSortEntities" type="Node2D" parent="."]
+[node name="YSortEntities" type="Node2D" parent="." unique_id=1840447170]
 y_sort_enabled = true
 
-[node name="Player" parent="YSortEntities" instance=ExtResource("2_player_scene")]
+[node name="Player" parent="YSortEntities" unique_id=1869848237 instance=ExtResource("2_player_scene")]
 
-[node name="ArrivalPoint" type="Marker2D" parent="."]
+[node name="ArrivalPoint" type="Marker2D" parent="." unique_id=1393481183]
 position = Vector2(264, 96)
 
-[node name="TileTargeter" type="Node2D" parent="."]
+[node name="TileTargeter" type="Node2D" parent="." unique_id=2117538802]
 script = ExtResource("3_targeter_script")
 player_path = NodePath("../YSortEntities/Player")

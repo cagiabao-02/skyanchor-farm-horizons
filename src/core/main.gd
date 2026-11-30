@@ -8,16 +8,26 @@ const HOME_ISLAND_SCENE: PackedScene = preload("res://scenes/islands/home_island
 const HOME_EXPANSION_SCENE: PackedScene = preload("res://scenes/islands/home_expansion_island.tscn")
 const FALLBACK_VISITING_SCENE: PackedScene = preload("res://scenes/islands/forest_01.tscn")
 const COIN_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_coin.png")
+const WEATHER_ICON_SUNNY: Texture2D = preload("res://assets/ui/icons/icon_weather_sunny.png")
+const WEATHER_ICON_RAIN: Texture2D = preload("res://assets/ui/icons/icon_weather_rain.png")
+const WEATHER_ICON_WINDY: Texture2D = preload("res://assets/ui/icons/icon_weather_windy.png")
+const WEATHER_ICON_SNOW: Texture2D = preload("res://assets/ui/icons/icon_weather_snow.png")
 const TOAST_DURATION_SEC: float = 3.0
 
 @onready var _island_container: Node2D = $WorldRoot/IslandContainer
 @onready var _daylight_modulate: CanvasModulate = $WorldRoot/DaylightModulate
-@onready var _clock_label: Label = $UI/HUD/StatusPanel/StatusRow/ClockLabel
-@onready var _coins_label: Label = $UI/HUD/StatusPanel/StatusRow/CoinRow/CoinsLabel
+@onready var _weather_overlay: WeatherOverlay = $WorldRoot/WeatherOverlay
+@onready var _menu_btn: Button = $UI/HUD/TopLeftBar/MenuButton
+@onready var _weather_icon: TextureRect = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/WeatherIcon
+@onready var _clock_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/ClockLabel
+@onready var _coins_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow/CoinsLabel
+@onready var _energy_bar: ProgressBar = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyBar
+@onready var _energy_label: Label = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyLabel
 @onready var _prompt_label: Label = $UI/HUD/PromptLabel
 @onready var _toast_row: HBoxContainer = $UI/HUD/ToastRow
 @onready var _toast_icons: HBoxContainer = $UI/HUD/ToastRow/ToastIcons
 @onready var _toast_label: Label = $UI/HUD/ToastRow/ToastLabel
+@onready var _game_menu_ui: GameMenuUI = $UI/GameMenuUI
 @onready var _world_map_ui: WorldMapUI = $UI/WorldMapUI
 @onready var _storage_ui: StorageUI = $UI/StorageUI
 @onready var _shop_ui: ShopUI = $UI/ShopUI
@@ -27,15 +37,28 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _bridge_cost_box: VBoxContainer = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeCostBox
 @onready var _bridge_confirm_ok_btn: Button = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeButtonsRow/ConfirmBridgeButton
 @onready var _bridge_confirm_cancel_btn: Button = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeButtonsRow/CancelBridgeButton
-@onready var _pause_overlay: ColorRect = $UI/PauseOverlay
-@onready var _resume_btn: Button = $UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox/ResumeButton
-@onready var _save_btn: Button = $UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox/SaveButton
-@onready var _load_btn: Button = $UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox/LoadButton
-@onready var _new_game_btn: Button = $UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox/NewGameButton
+@onready var _welcome_overlay: ColorRect = $UI/WelcomeOverlay
+@onready var _welcome_start_btn: Button = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeStartButton
 @onready var _flight_overlay: ColorRect = $UI/BalloonFlightOverlay
+@onready var _flight_cloud_1: ColorRect = $UI/BalloonFlightOverlay/FlightCloud1
+@onready var _flight_cloud_2: ColorRect = $UI/BalloonFlightOverlay/FlightCloud2
+@onready var _flight_cloud_3: ColorRect = $UI/BalloonFlightOverlay/FlightCloud3
 @onready var _flight_balloon: TextureRect = $UI/BalloonFlightOverlay/FlightBalloon
 @onready var _flight_label: Label = $UI/BalloonFlightOverlay/FlightLabel
+signal _pass_out_confirmed()
+
 @onready var _fade_overlay: ColorRect = $UI/FadeOverlay
+@onready var _pass_out_overlay: ColorRect = $UI/PassOutOverlay
+@onready var _pass_out_penalty_label: Label = $UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox/PassOutPenaltyRow/PassOutPenaltyLabel
+@onready var _pass_out_confirm_btn: Button = $UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox/PassOutConfirmButton
+@onready var _pause_confirm_overlay: ColorRect = $UI/PauseConfirmOverlay
+@onready var _pause_confirm_panel: PanelContainer = $UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel
+@onready var _pause_confirm_title: Label = $UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox/PauseConfirmTitle
+@onready var _pause_confirm_body: Label = $UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox/PauseConfirmBody
+@onready var _pause_confirm_ok_btn: Button = $UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox/PauseConfirmButtons/PauseConfirmOkButton
+@onready var _pause_confirm_cancel_btn: Button = $UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox/PauseConfirmButtons/PauseConfirmCancelButton
+@onready var _bridge_confirm_panel: PanelContainer = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel
+@onready var _welcome_panel: PanelContainer = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel
 
 var _current_island_node: Node2D = null
 var _toast_timer: float = 0.0
@@ -44,6 +67,7 @@ var _is_traveling: bool = false
 var _pending_bridge_key: StringName = &""
 var _pending_bridge_travel_id: String = ""
 var _pending_bridge_travel_name: String = ""
+var _pending_pause_action: StringName = &""
 
 
 func _ready() -> void:
@@ -53,9 +77,14 @@ func _ready() -> void:
 	_flight_overlay.visible = false
 	_flight_overlay.modulate.a = 0.0
 
+	TimeManager.defer_day_limit_sleep = true
 	TimeManager.time_changed.connect(_on_time_changed)
+	TimeManager.hour_changed.connect(_on_hour_changed)
 	TimeManager.day_limit_reached.connect(_on_day_limit_reached)
+	TimeManager.weather_changed.connect(_on_weather_changed)
 	InventoryManager.coins_changed.connect(_on_coins_changed)
+	GameManager.energy_changed.connect(_on_energy_changed)
+	GameManager.energy_depleted.connect(_on_energy_depleted)
 	IslandManager.island_spawned.connect(_on_island_spawned)
 	IslandManager.island_warning.connect(_on_island_warning)
 	IslandManager.island_anchored.connect(_on_island_anchored)
@@ -65,16 +94,31 @@ func _ready() -> void:
 	_bridge_confirm_overlay.visible = false
 	_bridge_confirm_ok_btn.pressed.connect(_on_bridge_confirm_ok)
 	_bridge_confirm_cancel_btn.pressed.connect(_close_bridge_confirm)
-	_pause_overlay.visible = false
-	_resume_btn.pressed.connect(_close_pause_menu)
-	_save_btn.pressed.connect(_on_manual_save_pressed)
-	_load_btn.pressed.connect(_on_manual_load_pressed)
-	_new_game_btn.pressed.connect(_on_new_game_pressed)
+	_menu_btn.pressed.connect(_on_hud_menu_pressed)
+	_game_menu_ui.save_requested.connect(_on_manual_save_pressed)
+	_game_menu_ui.load_requested.connect(_on_manual_load_pressed)
+	_game_menu_ui.new_game_requested.connect(_on_new_game_pressed)
+	_game_menu_ui.guide_requested.connect(_on_open_guide_from_pause)
+	_game_menu_ui.open_world_map_requested.connect(func() -> void: _world_map_ui.open_map(false))
+	_setup_energy_bar_style()
+	_welcome_overlay.visible = false
+	_welcome_start_btn.pressed.connect(_close_welcome_overlay)
+	_pause_confirm_overlay.visible = false
+	_pause_confirm_ok_btn.pressed.connect(_on_pause_confirm_ok)
+	_pause_confirm_cancel_btn.pressed.connect(_close_pause_confirm)
+	_pass_out_overlay.visible = false
+	_pass_out_confirm_btn.pressed.connect(func() -> void: _pass_out_confirmed.emit())
+
+	_bind_backdrop_close(_pause_confirm_overlay, _pause_confirm_panel, _close_pause_confirm)
+	_bind_backdrop_close(_bridge_confirm_overlay, _bridge_confirm_panel, _close_bridge_confirm)
+	_bind_backdrop_close(_welcome_overlay, _welcome_panel, _close_welcome_overlay)
 
 	var startup_island: String = IslandManager.HOME_INSTANCE_ID
+	var loaded_existing: bool = false
 	if SaveManager.has_save():
 		var load_res: Dictionary = SaveManager.load_game()
 		if bool(load_res.get("ok", false)):
+			loaded_existing = true
 			startup_island = GameManager.current_island_id
 			if bool(load_res.get("recovered_from_backup", false)):
 				_on_feedback_emitted(String(load_res.get("message", "Đã khôi phục từ bản sao lưu (.bak)!")))
@@ -86,6 +130,8 @@ func _ready() -> void:
 	_load_island_instance(startup_island, true)
 	_refresh_status_hud()
 	_update_daylight()
+	if not loaded_existing and not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
+		_open_welcome_overlay()
 
 
 func _notification(what: int) -> void:
@@ -100,12 +146,13 @@ func _process(delta: float) -> void:
 			_clear_toast()
 
 
-func _load_island_instance(instance_id: String, restore_saved_pos: bool = false) -> void:
+func _load_island_instance(instance_id: String, restore_saved_pos: bool = false, skip_sync: bool = false) -> void:
 	# Persist HomeIsland / HomeExpansionIsland farm plots before unloading
-	if _current_island_node is HomeIsland:
-		(_current_island_node as HomeIsland).sync_farm_to_instance()
-	elif _current_island_node is HomeExpansionIsland:
-		(_current_island_node as HomeExpansionIsland).sync_farm_to_instance()
+	if not skip_sync:
+		if _current_island_node is HomeIsland:
+			(_current_island_node as HomeIsland).sync_farm_to_instance()
+		elif _current_island_node is HomeExpansionIsland:
+			(_current_island_node as HomeExpansionIsland).sync_farm_to_instance()
 
 	for child in _island_container.get_children():
 		child.queue_free()
@@ -126,19 +173,22 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false)
 		home.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
+		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(HomeIsland.ISLAND_WIDTH * GridConstants.TILE_SIZE), float(HomeIsland.ISLAND_HEIGHT * GridConstants.TILE_SIZE)))
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
 
 	if IslandManager.is_home_expansion_id(instance_id):
-		var exp: HomeExpansionIsland = HOME_EXPANSION_SCENE.instantiate() as HomeExpansionIsland
-		exp.configure(instance_id)
-		_island_container.add_child(exp)
-		exp.prompt_changed.connect(_on_prompt_changed)
-		exp.feedback_emitted.connect(_on_feedback_emitted)
-		exp.storage_requested.connect(func() -> void: _storage_ui.open_storage())
-		exp.bridge_travel_requested.connect(_on_bridge_travel_requested)
-		_current_island_node = exp
+		var expansion: HomeExpansionIsland = HOME_EXPANSION_SCENE.instantiate() as HomeExpansionIsland
+		expansion.configure(instance_id)
+		_island_container.add_child(expansion)
+		expansion.prompt_changed.connect(_on_prompt_changed)
+		expansion.feedback_emitted.connect(_on_feedback_emitted)
+		expansion.storage_requested.connect(func() -> void: _storage_ui.open_storage())
+		expansion.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
+		expansion.bridge_travel_requested.connect(_on_bridge_travel_requested)
+		_current_island_node = expansion
 		GameManager.current_island_id = instance_id
+		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(HomeExpansionIsland.ISLAND_WIDTH * GridConstants.TILE_SIZE), float(HomeExpansionIsland.ISLAND_HEIGHT * GridConstants.TILE_SIZE)))
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
 
@@ -158,8 +208,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false)
 	visit.feedback_emitted.connect(_on_feedback_emitted)
 	visit.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
 	visit.storage_requested.connect(func() -> void: _storage_ui.open_storage())
+	visit.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 	_current_island_node = visit
 	GameManager.current_island_id = instance_id
+	_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(visit.island_width * GridConstants.TILE_SIZE), float(visit.island_height * GridConstants.TILE_SIZE)))
 	_apply_restored_player_pos_if_needed(restore_saved_pos)
 
 
@@ -174,6 +226,59 @@ func _apply_restored_player_pos_if_needed(restore_saved_pos: bool) -> void:
 func _refresh_status_hud() -> void:
 	_clock_label.text = "Ngày %d • %s" % [TimeManager.day, TimeManager.format_time()]
 	_coins_label.text = "%d" % InventoryManager.coins
+	_update_weather_icon()
+	_on_energy_changed(GameManager.energy, GameManager.max_energy)
+
+
+func _setup_energy_bar_style() -> void:
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color(0.28, 0.19, 0.15, 0.85)
+	bg.set_corner_radius_all(2)
+	bg.set_border_width_all(1)
+	bg.border_color = Color(0.45, 0.30, 0.22, 1.0)
+	_energy_bar.add_theme_stylebox_override("background", bg)
+	_on_energy_changed(GameManager.energy, GameManager.max_energy)
+
+
+func _on_energy_changed(cur: int, max_val: int) -> void:
+	if _energy_bar == null or _energy_label == null:
+		return
+	_energy_bar.max_value = float(maxi(1, max_val))
+	_energy_bar.value = float(cur)
+	_energy_label.text = "%d/%d" % [cur, max_val]
+	var ratio: float = float(cur) / float(maxi(1, max_val))
+	var fill_col: Color = Color(0.36, 0.76, 0.34, 1.0)
+	if ratio <= 0.25:
+		fill_col = Color(0.84, 0.28, 0.24, 1.0)
+	elif ratio <= 0.50:
+		fill_col = Color(0.90, 0.68, 0.22, 1.0)
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = fill_col
+	fill.set_corner_radius_all(1)
+	_energy_bar.add_theme_stylebox_override("fill", fill)
+
+
+func _on_energy_depleted() -> void:
+	_on_feedback_emitted("Hết năng lượng! Hãy về Đảo Nhà ngủ để hồi phục.")
+
+
+func _update_weather_icon() -> void:
+	if _weather_icon == null:
+		return
+	match TimeManager.current_weather:
+		TimeManager.WeatherType.RAIN:
+			_weather_icon.texture = WEATHER_ICON_RAIN
+		TimeManager.WeatherType.WINDY:
+			_weather_icon.texture = WEATHER_ICON_WINDY
+		TimeManager.WeatherType.SNOW:
+			_weather_icon.texture = WEATHER_ICON_SNOW
+		_:
+			_weather_icon.texture = WEATHER_ICON_SUNNY
+
+
+func _on_weather_changed(_w: int) -> void:
+	_update_weather_icon()
+	_update_daylight()
 
 
 func _update_daylight() -> void:
@@ -186,19 +291,98 @@ func _on_time_changed(_day: int, _hour: int, _minute: int) -> void:
 	_update_daylight()
 
 
+func _on_hour_changed(_day: int, hour: int) -> void:
+	if hour != TimeManager.START_HOUR and GameManager.energy < GameManager.max_energy:
+		GameManager.add_energy(2)
+
+
 func _on_coins_changed(_amount: int) -> void:
 	_refresh_status_hud()
 
 
 func _on_day_limit_reached(_ended_day: int) -> void:
+	if _is_sleeping:
+		return
+	_is_sleeping = true
+	TimeManager.is_paused = true
+	GameManager.push_control_lock()
+
+	# Close any open overlays cleanly before nodding off
+	_close_pause_confirm()
+	_close_pause_menu()
+	_close_bridge_confirm()
+	_close_welcome_overlay()
+	if _shop_ui.visible:
+		_shop_ui.close_shop()
+	if _crafting_ui.visible:
+		_crafting_ui.close_station()
+	if _storage_ui.visible:
+		_storage_ui.close_storage()
+	if _world_map_ui.visible:
+		_world_map_ui.close_map()
+	if _game_menu_ui.visible:
+		_game_menu_ui.close_menu()
+
+	_on_feedback_emitted("Đã 01:00 khuya rồi... bạn bắt đầu ngủ gật...")
+
+	if _current_island_node != null:
+		var player: PlayerController = _current_island_node.get_node_or_null("YSortEntities/Player") as PlayerController
+		if player != null:
+			await player.play_pass_out_animation()
+
+	var tween_out: Tween = create_tween()
+	tween_out.tween_property(_fade_overlay, "color:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+	await tween_out.finished
+
+	var lost_coins: int = int(floor(float(InventoryManager.coins) * 0.10))
+	if lost_coins > 0:
+		InventoryManager.add_coins(-lost_coins)
+		_pass_out_penalty_label.text = "Bị rơi mất 10%% xu: -%d xu (còn %d xu)." % [lost_coins, InventoryManager.coins]
+	else:
+		_pass_out_penalty_label.text = "Bị rơi mất 10% xu (-0 xu)."
+
+	_pass_out_overlay.visible = true
+	await _pass_out_confirmed
+	AudioManager.play_sfx(&"ui_click")
+	_pass_out_overlay.visible = false
+
 	var prev_id: String = GameManager.current_island_id
+	TimeManager.sleep_to_next_day()
+	TimeManager.is_paused = false
+	GameManager.set_energy(int(round(float(GameManager.max_energy) * 0.70)))
 	if prev_id != IslandManager.HOME_INSTANCE_ID:
-		_load_island_instance(IslandManager.HOME_INSTANCE_ID)
+		_load_island_instance(IslandManager.HOME_INSTANCE_ID, false)
 		IslandManager.finalize_departing_island_if_needed(prev_id, TimeManager.day, TimeManager.get_hour())
 	elif _current_island_node is HomeIsland:
 		(_current_island_node as HomeIsland).move_player_to_arrival()
-	_on_feedback_emitted("Đã quá khuya (01:00)! Bạn trở về Đảo Nhà an toàn không mất đồ — Ngày %d bắt đầu." % TimeManager.day)
+		var home_player: PlayerController = _current_island_node.get_node_or_null("YSortEntities/Player") as PlayerController
+		if home_player != null:
+			home_player.reset_posture()
+
+	_refresh_status_hud()
+	_update_daylight()
 	_perform_autosave()
+
+	var tween_in: Tween = create_tween()
+	tween_in.tween_property(_fade_overlay, "color:a", 0.0, 0.95).set_trans(Tween.TRANS_SINE)
+	await tween_in.finished
+
+	GameManager.pop_control_lock()
+	_is_sleeping = false
+	_on_feedback_emitted(_format_morning_message())
+
+
+func _bind_backdrop_close(overlay: Control, panel: Control, close_cb: Callable) -> void:
+	overlay.gui_input.connect(func(event: InputEvent) -> void:
+		if not overlay.visible:
+			return
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				if not panel.get_global_rect().has_point(mb.global_position):
+					close_cb.call()
+					get_viewport().set_input_as_handled()
+	)
 
 
 func _on_sleep_requested() -> void:
@@ -212,6 +396,7 @@ func _on_sleep_requested() -> void:
 	await tween_out.finished
 
 	TimeManager.sleep_to_next_day()
+	GameManager.restore_energy_full()
 	_refresh_status_hud()
 	_update_daylight()
 	_perform_autosave()
@@ -222,7 +407,14 @@ func _on_sleep_requested() -> void:
 
 	GameManager.pop_control_lock()
 	_is_sleeping = false
-	_on_feedback_emitted("Chào buổi sáng! Ngày %d bắt đầu — hãy kiểm tra luống cây và bản đồ đảo." % TimeManager.day)
+	_on_feedback_emitted(_format_morning_message())
+
+
+func _format_morning_message() -> String:
+	var w_name: String = TimeManager.get_weather_name()
+	if TimeManager.current_weather == TimeManager.WeatherType.RAIN:
+		return "Ngày %d (%s) — Các luống cây đã được trời mưa tưới sẵn!" % [TimeManager.day, w_name]
+	return "Chào buổi sáng! Ngày %d bắt đầu • Thời tiết: %s." % [TimeManager.day, w_name]
 
 
 func _on_travel_requested(target_instance_id: String) -> void:
@@ -240,11 +432,15 @@ func _on_travel_requested(target_instance_id: String) -> void:
 
 	var target_inst: IslandInstance = IslandManager.get_instance(target_instance_id)
 	var target_data: IslandData = IslandManager.get_island_data(target_inst.data_id) if target_inst != null else null
-	var dest_name: String = target_data.display_name if target_data != null else target_instance_id
+	var real_dest_name: String = target_data.display_name if target_data != null else target_instance_id
+	var flight_dest_name: String = IslandManager.get_display_name_for_instance(target_inst)
 
-	# Cozy automated Balloon flight animation
-	_flight_label.text = "Khinh khí cầu đang bay tới %s..." % dest_name
+	# Cozy automated Balloon flight animation through drifting clouds
+	_flight_label.text = "Khinh khí cầu đang bay tới %s..." % flight_dest_name
 	_flight_balloon.position = Vector2(216.0, 124.0)
+	_flight_cloud_1.position = Vector2(36.0, 48.0)
+	_flight_cloud_2.position = Vector2(320.0, 74.0)
+	_flight_cloud_3.position = Vector2(120.0, 158.0)
 	_flight_overlay.visible = true
 	_flight_overlay.modulate.a = 0.0
 
@@ -252,9 +448,15 @@ func _on_travel_requested(target_instance_id: String) -> void:
 	tween_in.set_parallel(true)
 	tween_in.tween_property(_flight_overlay, "modulate:a", 1.0, 0.28)
 	tween_in.tween_property(_flight_balloon, "position:y", 86.0, 0.85).set_trans(Tween.TRANS_SINE)
+	tween_in.tween_property(_flight_cloud_1, "position:x", 92.0, 0.95)
+	tween_in.tween_property(_flight_cloud_2, "position:x", 244.0, 0.95)
+	tween_in.tween_property(_flight_cloud_3, "position:x", 184.0, 0.95)
 	await tween_in.finished
 
 	_load_island_instance(target_instance_id)
+	if target_instance_id == IslandManager.HOME_INSTANCE_ID and _current_island_node is HomeIsland:
+		(_current_island_node as HomeIsland).move_player_to_entry(&"balloon_dock")
+	var newly_discovered: bool = IslandManager.mark_island_discovered(target_instance_id)
 	IslandManager.finalize_departing_island_if_needed(from_id, TimeManager.day, TimeManager.get_hour())
 
 	var tween_out: Tween = create_tween()
@@ -265,7 +467,11 @@ func _on_travel_requested(target_instance_id: String) -> void:
 	GameManager.set_session_state(GameManager.SessionState.PLAYING)
 	GameManager.travel_completed.emit(target_instance_id)
 	_is_traveling = false
-	_on_feedback_emitted("Đã đáp xuống %s!" % dest_name)
+	if newly_discovered:
+		AudioManager.play_sfx(&"anchor")
+		_on_feedback_emitted("Khám phá mới! Bạn đã đặt chân lên %s!" % real_dest_name)
+	else:
+		_on_feedback_emitted("Đã đáp xuống %s!" % real_dest_name)
 	_perform_autosave()
 
 
@@ -311,10 +517,8 @@ func _on_feedback_emitted(message: String, item_ids: Array[StringName] = []) -> 
 	_toast_timer = TOAST_DURATION_SEC
 
 
-func _on_island_spawned(instance: IslandInstance) -> void:
-	var data: IslandData = IslandManager.get_island_data(instance.data_id)
-	var name_str: String = data.display_name if data != null else instance.instance_id
-	_on_feedback_emitted("Đảo mới xuất hiện: %s (nhấn M để xem bản đồ)!" % name_str)
+func _on_island_spawned(_instance: IslandInstance) -> void:
+	_on_feedback_emitted("Một Đảo Bí Ẩn vừa xuất hiện trên chân trời (nhấn M để xem bản đồ)!")
 	_perform_autosave()
 
 
@@ -327,19 +531,55 @@ func _on_island_warning(_instance_id: String, reason: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_inventory"):
+		if _game_menu_ui.visible:
+			_game_menu_ui.close_menu()
+		elif not GameManager.is_control_locked() and not _is_sleeping and not _is_traveling:
+			_game_menu_ui.open_menu(0)
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed("pause"):
+		return
+	if _welcome_overlay.visible:
+		_close_welcome_overlay()
+		get_viewport().set_input_as_handled()
 		return
 	if _bridge_confirm_overlay.visible:
 		_close_bridge_confirm()
 		get_viewport().set_input_as_handled()
 		return
-	if _pause_overlay.visible:
-		_close_pause_menu()
+	if _pause_confirm_overlay.visible:
+		_close_pause_confirm()
+		get_viewport().set_input_as_handled()
+		return
+	if _game_menu_ui.visible:
+		_game_menu_ui.close_menu()
 		get_viewport().set_input_as_handled()
 		return
 	if not GameManager.is_control_locked() and not _is_sleeping and not _is_traveling:
 		_open_pause_menu()
 		get_viewport().set_input_as_handled()
+
+
+func _open_welcome_overlay() -> void:
+	if _welcome_overlay.visible:
+		return
+	_welcome_overlay.visible = true
+	GameManager.push_control_lock()
+
+
+func _close_welcome_overlay() -> void:
+	if not _welcome_overlay.visible:
+		return
+	_welcome_overlay.visible = false
+	if not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
+		IslandManager.unlock_flags.append(&"seen_welcome_letter")
+	GameManager.pop_control_lock()
+
+
+func _on_open_guide_from_pause() -> void:
+	_close_pause_menu()
+	_open_welcome_overlay()
 
 
 func _sync_active_island_state() -> void:
@@ -359,19 +599,20 @@ func _perform_autosave() -> void:
 	SaveManager.save_game()
 
 
+func _on_hud_menu_pressed() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	if _game_menu_ui.visible:
+		_close_pause_menu()
+	elif not GameManager.is_control_locked() and not _is_sleeping and not _is_traveling:
+		_open_pause_menu()
+
+
 func _open_pause_menu() -> void:
-	if _pause_overlay.visible:
-		return
-	_load_btn.disabled = not SaveManager.has_save()
-	_pause_overlay.visible = true
-	GameManager.push_control_lock()
+	_game_menu_ui.open_menu(2)
 
 
 func _close_pause_menu() -> void:
-	if not _pause_overlay.visible:
-		return
-	_pause_overlay.visible = false
-	GameManager.pop_control_lock()
+	_game_menu_ui.close_menu()
 
 
 func _on_manual_save_pressed() -> void:
@@ -385,10 +626,50 @@ func _on_manual_save_pressed() -> void:
 
 
 func _on_manual_load_pressed() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	_open_pause_confirm(
+		&"load_save",
+		"Tải lại bản lưu?",
+		"Tiến độ chưa lưu hiện tại sẽ bị thay thế bằng bản lưu gần nhất. Bạn có chắc chắn muốn tải lại?"
+	)
+
+
+func _on_new_game_pressed() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	_open_pause_confirm(
+		&"new_game",
+		"Chơi mới từ Ngày 1?",
+		"Toàn bộ tiến độ hiện tại sẽ được đặt lại về Ngày 1. Bạn có chắc chắn muốn bắt đầu lượt chơi mới?"
+	)
+
+
+func _open_pause_confirm(action: StringName, title_text: String, body_text: String) -> void:
+	_pending_pause_action = action
+	_pause_confirm_title.text = title_text
+	_pause_confirm_body.text = body_text
+	_pause_confirm_overlay.visible = true
+
+
+func _close_pause_confirm() -> void:
+	_pending_pause_action = &""
+	_pause_confirm_overlay.visible = false
+
+
+func _on_pause_confirm_ok() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	var action: StringName = _pending_pause_action
+	_close_pause_confirm()
+	if action == &"load_save":
+		_execute_manual_load()
+	elif action == &"new_game":
+		_execute_new_game()
+
+
+func _execute_manual_load() -> void:
 	_close_pause_menu()
 	var res: Dictionary = SaveManager.load_game()
 	if bool(res.get("ok", false)):
-		_load_island_instance(GameManager.current_island_id, true)
+		_load_island_instance(GameManager.current_island_id, true, true)
 		_refresh_status_hud()
 		_update_daylight()
 		if bool(res.get("recovered_from_backup", false)):
@@ -399,9 +680,10 @@ func _on_manual_load_pressed() -> void:
 		_on_feedback_emitted("Không thể tải bản lưu: %s" % String(res.get("error", "")))
 
 
-func _on_new_game_pressed() -> void:
+func _execute_new_game() -> void:
 	_close_pause_menu()
 	TimeManager.reset_for_new_game()
+	GameManager.restore_energy_full()
 	IslandManager.reset_world()
 	InventoryManager.reset_bag()
 	InventoryManager.reset_storage()
@@ -409,7 +691,8 @@ func _on_new_game_pressed() -> void:
 	InventoryManager.coins = 100
 	InventoryManager.seed_starter_loadout()
 	InventoryManager.coins_changed.emit(InventoryManager.coins)
-	_load_island_instance(IslandManager.HOME_INSTANCE_ID)
+	GameManager.has_saved_player_pos = false
+	_load_island_instance(IslandManager.HOME_INSTANCE_ID, false, true)
 	_refresh_status_hud()
 	_update_daylight()
 	_on_feedback_emitted("Đã bắt đầu lượt chơi mới từ Ngày 1!")
@@ -538,7 +821,13 @@ func _cross_bridge_to(target_instance_id: String, dest_name: String) -> void:
 	t_out.tween_property(_fade_overlay, "color:a", 1.0, 0.2)
 	await t_out.finished
 
+	var from_id: String = GameManager.current_island_id
 	_load_island_instance(target_instance_id)
+	if target_instance_id == IslandManager.HOME_INSTANCE_ID and _current_island_node is HomeIsland:
+		if from_id == "home_west_workshop":
+			(_current_island_node as HomeIsland).move_player_to_entry(&"west_bridge")
+		elif from_id == "home_south_garden":
+			(_current_island_node as HomeIsland).move_player_to_entry(&"south_bridge")
 
 	var t_in: Tween = create_tween()
 	t_in.tween_property(_fade_overlay, "color:a", 0.0, 0.22)

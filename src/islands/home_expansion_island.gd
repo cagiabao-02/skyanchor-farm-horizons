@@ -7,13 +7,20 @@ extends Node2D
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal storage_requested()
+signal crafting_requested(station: RecipeData.StationType)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
-const ISLAND_WIDTH: int = 20
-const ISLAND_HEIGHT: int = 12
-const GARDEN_FARM_RECT: Rect2i = Rect2i(2, 2, 16, 8)
+const ISLAND_WIDTH: int = 26
+const ISLAND_HEIGHT: int = 16
+const GARDEN_FARM_RECT: Rect2i = Rect2i(1, 1, ISLAND_WIDTH - 2, ISLAND_HEIGHT - 2)
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
+const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
+const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
+const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
+const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
+const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
+const MUSHROOM_TEX: Texture2D = preload("res://assets/sprites/items/forage_mushroom.png")
 
 const TOOL_COLORS: Dictionary = {
 	&"tool_hoe": Color(0.76, 0.56, 0.36),
@@ -33,6 +40,7 @@ var expansion_instance_id: String = "home_west_workshop"
 
 var _farm_controller: FarmLayerController = null
 var _placement_controller: PlacementController = null
+var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 
 
 func configure(instance_id: String) -> void:
@@ -51,8 +59,11 @@ func _ready() -> void:
 	if _is_garden_mode():
 		_build_farm_controller()
 	_build_placement_controller()
+	_spawn_expansion_resources()
 
-	_player.global_position = Vector2(160.0, 32.0) if _is_garden_mode() else Vector2(292.0, 96.0)
+	var spawn_x: float = float(ISLAND_WIDTH * GridConstants.TILE_SIZE) * 0.5 if _is_garden_mode() else float(ISLAND_WIDTH * GridConstants.TILE_SIZE) - 28.0
+	var spawn_y: float = 32.0 if _is_garden_mode() else float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
+	_player.global_position = Vector2(spawn_x, spawn_y)
 	_player.tool_action_triggered.connect(_on_player_tool_action)
 
 	_tile_targeter.set_player(_player)
@@ -64,6 +75,7 @@ func _ready() -> void:
 	_tile_targeter.crop_harvest_requested.connect(_on_crop_harvest_requested)
 	_tile_targeter.place_item_requested.connect(_on_place_item_requested)
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
+	_tile_targeter.resource_interact_requested.connect(_on_resource_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 
 
@@ -157,6 +169,46 @@ func _build_island_tiles() -> void:
 					atlas = Vector2i(5, 5)
 			_ground_layer.set_cell(Vector2i(x, y), 0, atlas)
 
+	# Symbolic Home Island shoreline across the return bridge
+	var home_preview: TileMapLayer = TileMapLayer.new()
+	home_preview.name = "HomePreviewLayer"
+	home_preview.tile_set = ground_ts
+	add_child(home_preview)
+	move_child(home_preview, _ground_layer.get_index() + 1)
+	if _is_garden_mode():
+		# Home Island lies to the North across the vertical bridge (flush left-to-right)
+		home_preview.position = Vector2(0.0, -8.0)
+		_paint_preview_rect(home_preview, Rect2i(0, -6, ISLAND_WIDTH, 5))
+	else:
+		# Home Island lies to the East across the horizontal bridge (flush top-to-bottom)
+		home_preview.position = Vector2(5.0, 0.0)
+		_paint_preview_rect(home_preview, Rect2i(ISLAND_WIDTH + 2, 0, 6, ISLAND_HEIGHT))
+
+
+func _paint_preview_rect(target_layer: TileMapLayer, rect: Rect2i) -> void:
+	for ly in range(rect.size.y):
+		for lx in range(rect.size.x):
+			var x: int = rect.position.x + lx
+			var y: int = rect.position.y + ly
+			var atlas: Vector2i = Vector2i(1, 1)
+			if ly == 0 and lx == 0:
+				atlas = Vector2i(0, 0)
+			elif ly == 0 and lx == rect.size.x - 1:
+				atlas = Vector2i(2, 0)
+			elif ly == 0:
+				atlas = Vector2i(1, 0)
+			elif ly == rect.size.y - 1 and lx == 0:
+				atlas = Vector2i(0, 2)
+			elif ly == rect.size.y - 1 and lx == rect.size.x - 1:
+				atlas = Vector2i(2, 2)
+			elif ly == rect.size.y - 1:
+				atlas = Vector2i(1, 2)
+			elif lx == 0:
+				atlas = Vector2i(0, 1)
+			elif lx == rect.size.x - 1:
+				atlas = Vector2i(2, 1)
+			target_layer.set_cell(Vector2i(x, y), 0, atlas)
+
 
 func _build_perimeter_walls() -> void:
 	var walls: StaticBody2D = StaticBody2D.new()
@@ -164,6 +216,12 @@ func _build_perimeter_walls() -> void:
 	add_child(walls)
 	var w: float = float(ISLAND_WIDTH * GridConstants.TILE_SIZE)
 	var h: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE)
+	var cam: Camera2D = _player.get_node_or_null("Camera2D") as Camera2D
+	if cam != null:
+		cam.limit_left = -64
+		cam.limit_top = -56
+		cam.limit_right = int(w) + 88
+		cam.limit_bottom = int(h) + 64
 	var thickness: float = 16.0
 	_add_wall_rect(walls, Vector2(w * 0.5, -thickness * 0.5 + 4.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 12.0), Vector2(w + 32.0, thickness))
@@ -193,14 +251,18 @@ func _build_return_bridge() -> void:
 	prop.prompt_text = "[Chuột phải] Qua cầu quay về Đảo Nhà"
 	prop.footprint_size = Vector2i(2, 2)
 
+	var mid_x: float = float(ISLAND_WIDTH * GridConstants.TILE_SIZE) * 0.5
+	var mid_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
 	if _is_garden_mode():
 		spr.region_rect = Rect2(0, 0, 16, 48)
-		spr.position = Vector2(160.0, -8.0)
-		prop.position = Vector2(160.0, 12.0)
+		spr.position = Vector2(mid_x, -8.0)
+		prop.position = Vector2(mid_x, -2.0)
+		prop.footprint_size = Vector2i(2, 1)
 	else:
 		spr.region_rect = Rect2(32, 0, 48, 16)
-		spr.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 18.0, 96.0)
-		prop.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) - 4.0, 96.0)
+		spr.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 18.0, mid_y)
+		prop.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 6.0, mid_y)
+		prop.footprint_size = Vector2i(1, 2)
 
 	add_child(spr)
 	move_child(spr, _ground_layer.get_index() + 1)
@@ -212,10 +274,24 @@ func _build_farm_controller() -> void:
 	_farm_controller = FarmLayerController.new()
 	_farm_controller.name = "FarmLayerController"
 	add_child(_farm_controller)
-	_farm_controller.setup(_soil_layer, _entities, GARDEN_FARM_RECT)
+	_farm_controller.setup(_soil_layer, _entities, GARDEN_FARM_RECT, _is_cell_blocked_for_tilling)
 	var inst: IslandInstance = IslandManager.get_or_create_expansion_instance(expansion_instance_id)
 	if inst != null and not inst.farm_plots.is_empty():
 		_farm_controller.import_plots_dict(inst.farm_plots)
+
+
+func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
+	if _nodes_by_cell.has(cell):
+		return true
+	if _placement_controller != null and _placement_controller.has_placed_at(cell):
+		return true
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var prop: InteractableProp = node as InteractableProp
+		if prop != null and prop.covers_cell(cell):
+			if prop.prop_id == &"return_home_bridge":
+				continue
+			return true
+	return false
 
 
 func _build_placement_controller() -> void:
@@ -228,6 +304,8 @@ func _build_placement_controller() -> void:
 
 
 func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
+	if _nodes_by_cell.has(cell):
+		return true
 	if _farm_controller != null:
 		var plot: FarmPlotData = _farm_controller.get_plot(cell)
 		if plot != null and plot.tilled:
@@ -237,6 +315,160 @@ func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
 		if prop != null and prop.covers_cell(cell):
 			return true
 	return false
+
+
+func _spawn_expansion_resources() -> void:
+	var inst: IslandInstance = IslandManager.get_or_create_expansion_instance(expansion_instance_id)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = IslandManager.world_seed ^ expansion_instance_id.hash()
+
+	var building_cells: Dictionary = {}
+	if inst != null:
+		for b in inst.buildings:
+			if b is Dictionary:
+				building_cells[Vector2i(int((b as Dictionary).get("x", -99)), int((b as Dictionary).get("y", -99)))] = true
+
+	var spawn_cell: Vector2i = Vector2i(int(ISLAND_WIDTH / 2), 2) if _is_garden_mode() else Vector2i(ISLAND_WIDTH - 2, int(ISLAND_HEIGHT / 2))
+	var placed: int = 0
+	var step_x: int = 3
+	var step_y: int = 2
+	for gy in range(1, ISLAND_HEIGHT - 1, step_y):
+		for gx in range(1, ISLAND_WIDTH - 1, step_x):
+			var cx: int = clampi(gx + rng.randi_range(0, step_x - 1), 1, ISLAND_WIDTH - 2)
+			var cy: int = clampi(gy + rng.randi_range(0, step_y - 1), 1, ISLAND_HEIGHT - 2)
+			var cell: Vector2i = Vector2i(cx, cy)
+			if _nodes_by_cell.has(cell) or building_cells.has(cell):
+				continue
+			if cell.distance_to(spawn_cell) < 2.5:
+				continue
+			if inst != null and inst.farm_plots.has("%d,%d" % [cx, cy]):
+				continue
+
+			var roll: int = rng.randi_range(1, 100)
+			var is_tree_roll: bool = (roll <= 38)
+			var too_close: bool = false
+			for existing_cell in _nodes_by_cell.keys():
+				var ec: Vector2i = existing_cell as Vector2i
+				var en: ResourceNode = _nodes_by_cell[ec] as ResourceNode
+				var req_d: float = 2.3 if (is_tree_roll and en != null and en.node_kind == ResourceNode.NodeKind.TREE) else 1.4
+				if ec.distance_to(cell) < req_d:
+					too_close = true
+					break
+			if too_close:
+				continue
+
+			placed += 1
+			var m_id: String = "%s_res_%03d" % [expansion_instance_id, placed]
+			var saved: Variant = inst.node_states.get(m_id, null) if inst != null else null
+			if saved is Dictionary and bool(saved.get("depleted", false)):
+				continue
+
+			var node: ResourceNode = ResourceNode.new()
+			node.marker_id = m_id
+			node.position = GridConstants.cell_to_world_center(cell)
+			if is_tree_roll:
+				node.node_kind = ResourceNode.NodeKind.TREE
+				node.display_name = "Cây sồi"
+				node.max_hp = 3
+				node.hp = 3
+				node.required_tool_id = &"tool_axe"
+				node.drop_item_id = &"material_wood"
+				node.drop_min = 2
+				node.drop_max = 4
+				node.hit_color = Color(0.84, 0.66, 0.42)
+				node.setup_visual(PROPS_TEXTURE, Rect2(16, 0, 32, 32), Vector2(0, -12), Vector2(12, 8))
+			elif roll <= 56:
+				node.node_kind = ResourceNode.NodeKind.STONE
+				node.display_name = "Đá tảng"
+				node.max_hp = 3
+				node.hp = 3
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"material_stone"
+				node.drop_min = 2
+				node.drop_max = 3
+				node.hit_color = Color(0.80, 0.82, 0.85)
+				node.setup_visual(ROCK_STONE_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+			elif roll <= 68:
+				node.node_kind = ResourceNode.NodeKind.LARGE_STONE
+				node.display_name = "Tảng đá lớn"
+				node.max_hp = 5
+				node.hp = 5
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"material_stone"
+				node.drop_min = 3
+				node.drop_max = 5
+				node.hit_color = Color(0.82, 0.84, 0.86)
+				node.setup_visual(LARGE_STONE_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
+			elif roll <= 80:
+				node.node_kind = ResourceNode.NodeKind.IRON_ORE
+				node.display_name = "Mạch quặng sắt"
+				node.max_hp = 4
+				node.hp = 4
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"ore_iron"
+				node.drop_min = 1
+				node.drop_max = 3
+				node.hit_color = Color(0.84, 0.72, 0.60)
+				node.setup_visual(ORE_IRON_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+			elif roll <= 90:
+				node.node_kind = ResourceNode.NodeKind.COAL_ORE
+				node.display_name = "Mỏ than"
+				node.max_hp = 3
+				node.hp = 3
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"ore_coal"
+				node.drop_min = 1
+				node.drop_max = 3
+				node.hit_color = Color(0.50, 0.52, 0.58)
+				node.setup_visual(ORE_COAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+			else:
+				node.node_kind = ResourceNode.NodeKind.MUSHROOM
+				node.display_name = "Nấm phát sáng"
+				node.max_hp = 1
+				node.hp = 1
+				node.drop_item_id = &"forage_mushroom"
+				node.drop_min = 1
+				node.drop_max = 2
+				node.hit_color = Color(0.62, 0.94, 0.78)
+				node.setup_visual(MUSHROOM_TEX, Rect2(), Vector2(0, -2), Vector2(10, 8))
+
+			if saved is Dictionary:
+				if bool(saved.get("stump", false)):
+					node.convert_to_stump(int(saved.get("hp", 2)))
+				elif saved.has("hp"):
+					node.hp = clampi(int(saved["hp"]), 1, node.max_hp)
+			node.state_changed.connect(_on_expansion_node_state_changed)
+			node.feedback_requested.connect(_on_expansion_node_feedback)
+			_entities.add_child(node)
+			_nodes_by_cell[cell] = node
+
+
+func _on_expansion_node_state_changed(m_id: String, new_hp: int, is_depleted: bool, is_stump: bool) -> void:
+	var inst: IslandInstance = IslandManager.get_or_create_expansion_instance(expansion_instance_id)
+	if inst != null:
+		inst.node_states[m_id] = { "hp": new_hp, "depleted": is_depleted, "stump": is_stump }
+	if is_depleted:
+		for cell in _nodes_by_cell.keys():
+			var n: ResourceNode = _nodes_by_cell[cell] as ResourceNode
+			if n != null and n.marker_id == m_id:
+				_nodes_by_cell.erase(cell)
+				break
+
+
+func _on_expansion_node_feedback(message: String, world_pos: Vector2, accent_color: Color, item_ids: Array[StringName]) -> void:
+	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+	fx.accent_color = accent_color
+	fx.global_position = world_pos
+	add_child(fx)
+	_emit_feedback(message, item_ids)
+
+
+func _on_resource_interact_requested(node: ResourceNode) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var res: Dictionary = node.open_chest()
+	if not bool(res.get("ok", false)):
+		_emit_feedback(String(res.get("message", "")))
 
 
 func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
@@ -259,6 +491,13 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 
 
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
+	var res_node: ResourceNode = _nodes_by_cell.get(target_cell, null) as ResourceNode
+	if res_node != null and is_instance_valid(res_node):
+		var tier: int = InventoryManager.get_tool_tier(tool_id)
+		var res_hit: Dictionary = res_node.hit_by_tool(tool_id, tier)
+		_emit_feedback(String(res_hit.get("message", "")))
+		return
+
 	if (tool_id == &"tool_pickaxe" or tool_id == &"tool_axe") and _placement_controller != null and _placement_controller.has_placed_at(target_cell):
 		var rem: Dictionary = _placement_controller.try_remove(target_cell)
 		if bool(rem.get("ok", false)):
@@ -278,6 +517,7 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 			var res: Dictionary = _farm_controller.try_till(target_cell)
 			if res["ok"]:
 				_spawn_fx(target_cell, fx_color)
+				AudioManager.play_sfx(&"till")
 			_emit_feedback(String(res["message"]))
 			return
 		if tool_id == &"tool_watering_can":
@@ -286,6 +526,13 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 				_spawn_fx(target_cell, fx_color)
 			_emit_feedback(String(res["message"]))
 			return
+		if tool_id == &"tool_pickaxe" or tool_id == &"tool_axe":
+			var unt_res: Dictionary = _farm_controller.try_untill(target_cell)
+			if bool(unt_res.get("ok", false)):
+				_spawn_fx(target_cell, Color(0.76, 0.56, 0.36))
+				AudioManager.play_sfx(&"till")
+				_emit_feedback(String(unt_res.get("message", "")))
+				return
 
 	_spawn_fx(target_cell, TOOL_COLORS.get(tool_id, Color.WHITE))
 
@@ -297,6 +544,7 @@ func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_
 	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(0.62, 0.90, 0.48))
+		AudioManager.play_sfx(&"plant")
 	_emit_feedback(String(res["message"]))
 
 
@@ -306,6 +554,7 @@ func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_harvest(target_cell)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
+		AudioManager.play_sfx(&"pickup")
 	var items: Array[StringName] = []
 	var harvested_id: StringName = StringName(res.get("item_id", &""))
 	if harvested_id != &"":
@@ -330,6 +579,10 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 		return
 	if _placement_controller.is_placed_chest_at(target_cell):
 		storage_requested.emit()
+		return
+	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
+	if st_type >= 0:
+		crafting_requested.emit(st_type as RecipeData.StationType)
 		return
 	var rem: Dictionary = _placement_controller.try_remove(target_cell)
 	if bool(rem.get("ok", false)):

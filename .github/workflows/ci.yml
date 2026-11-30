@@ -1,0 +1,64 @@
+name: Godot CI (Import, Tests & Boot Check)
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "chore/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2-stable"
+  GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
+
+jobs:
+  test-and-verify:
+    name: Headless Tests & Main Scene Boot
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }} Linux binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GODOT_DIR }}
+          key: godot-linux-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${GODOT_DIR}"
+          ZIP_NAME="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${ZIP_NAME}"
+          curl -fsSL "${URL}" -o "${GODOT_DIR}/${ZIP_NAME}"
+          unzip -q "${GODOT_DIR}/${ZIP_NAME}" -d "${GODOT_DIR}"
+          rm -f "${GODOT_DIR}/${ZIP_NAME}"
+          chmod +x "${GODOT_DIR}/Godot_v${GODOT_VERSION}_linux.x86_64"
+
+      - name: Expose Godot CLI in PATH
+        run: |
+          ln -sf "${GODOT_DIR}/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Import assets & rebuild class cache
+        run: godot --headless --path . --import
+
+      - name: Run full headless unit test suite (10 suites)
+        run: godot --headless --path . res://tests/test_runner.tscn
+
+      - name: Verify main scene boots without script/parse errors
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 3 2>&1 | tee boot.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" boot.log; then
+            echo "Detected script/parse errors during main scene boot!"
+            exit 1
+          fi

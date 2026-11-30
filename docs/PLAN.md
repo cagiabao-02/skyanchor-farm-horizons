@@ -176,3 +176,41 @@ flowchart LR
 - **P5.4 — Playtest & Tinh chỉnh Cân bằng:**
   - Kiểm chứng toàn bộ 8 thông số ở Phụ lục GDD (độ dài ngày, cửa sổ đảo, số ô túi, giá bán, yields, công thức Neo trời) và cập nhật file `.tres`.
   - Nghiệm thu toàn bộ **7 tiêu chí nghiệm thu gameplay** trong `docs/GDD.md` Mục 17.
+
+---
+
+## Lộ Trình Sau MVP (Post-MVP Roadmap: P6 → P8)
+
+Sau khi hoàn tất **Alpha MVP (Pre-P0 → P5)** và thiết lập **GitHub Actions CI (`ci.yml`)**, việc phát triển tiếp theo được chia thành 3 mốc rõ ràng để **tăng chiều sâu lối chơi có kiểm soát, không phình scope**:
+
+### Mốc P6 — Chiều Sâu Nội Dung & Động Lực Dài Hạn (Content Expansion)
+- **Mục tiêu:** Giải quyết vòng lặp năng lượng khi đi đảo dài, mở tiến trình Cấp 3 và tạo mục tiêu sưu tầm lâu dài.
+- **P6.1 — Ăn nông sản & Nấu ăn nhẹ (Food & Energy Recovery):**
+  - Cho phép ăn trực tiếp nông sản/nấm hoặc chế biến món ăn nhẹ tại Lửa trại / Bếp để hồi năng lượng giữa chuyến đi (`ItemData.energy_restore`).
+- **P6.2 — Mở rộng Biomes & Tiến trình Cấp 3:**
+  - Thêm **Đảo Vàng** (quặng vàng → Thỏi vàng → Công cụ Cấp 3 & Khinh khí cầu Cấp 3) và **Đảo Đất Màu Mỡ** (hạt giống hiếm giá trị cao).
+  - Thêm biến thể layout thứ 2 (`forest_02.tscn`, `stone_iron_02.tscn`) cho các đảo bay để tăng độ bất ngờ khi khám phá Đảo Bí Ẩn.
+- **P6.3 — Tab Bách Khoa / Bộ Sưu Tập (Collection & Discovery Log):**
+  - Thêm tab thứ 5 trong `GameMenuUI` kiểu Stardew Valley để ghi nhận các đảo đã khám phá, nông sản đã thu hoạch, khoáng sản & công thức đã mở khóa.
+- **P6.4 — Mở rộng Trang trí & Tiện ích Đảo Neo:**
+  - Thêm 4–6 món trang trí mới (đèn lồng phát sáng ban đêm, ghế gỗ, chậu hoa, thùng ủ/cọc biển báo tùy chỉnh) và cho phép đặt trên cả Đảo Nhà lẫn Đảo đã Neo.
+
+### Mốc P7 — Hoàn Thiện Sản Phẩm & Phát Hành (Beta & Release Pipeline)
+- **Mục tiêu:** Đóng gói game thành sản phẩm hoàn chỉnh để người chơi ngoài có thể tải về hoặc chơi trực tiếp trên web.
+- **P7.1 — Màn hình Tiêu đề & Nhiều Slot Lưu (`TitleScreen` + Save Slots 1–3):**
+  - Tách màn hình mở đầu (Tiếp tục / Chọn Slot Lưu / Chơi mới / Cài đặt / Thoát), hỗ trợ đổi tên nông trại.
+- **P7.2 — Tùy chỉnh Phím (Keybinding) & Accessibility:**
+  - Cho phép đổi phím di chuyển/tương tác cơ bản trong Tab Cài đặt và lưu vào `user://settings.cfg`.
+- **P7.3 — Đóng gói & CD Tự động (`export_presets.cfg` + `release.yml`):**
+  - Cấu hình export **Windows (`.exe`)**, **Linux** và **Web (HTML5)**; tạo GitHub Actions `release.yml` tự build & đăng bản chơi lên **GitHub Releases** (và tùy chọn **itch.io / GitHub Pages**) mỗi khi gắn tag `v*.*.*`.
+
+### Mốc P8 — Mở Rộng Cozy Tùy Chọn (Backlog Dài Hạn)
+Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và phản hồi thực tế từ người chơi:
+- **P8.1 — Thương nhân Khinh khí cầu / Sự kiện đặc biệt:** Thương nhân ghé bến theo chu kỳ ngày bán đồ trang trí/hạt giống hiếm.
+- **P8.2 — Mùa vụ nhẹ (Xuân / Hạ / Thu / Đông):** Đổi bảng màu lá/cỏ, tỉ lệ thời tiết theo mùa và 1–2 giống cây đặc trưng mỗi mùa.
+- **P8.3 — Câu cá trên mây (Sky Fishing) hoặc Nuôi thú nhỏ trên đảo nhà.**
+
+### Nguyên Tắc Giữ Hướng (Anti-Scope-Creep Guardrails)
+1. **Mỗi lát cắt P6.x / P7.x = 1 nhánh `feat/...` + 1 PR nhỏ gọn**, có unit test đi kèm và qua sạch **GitHub Actions CI**.
+2. **Không phá vỡ 8 Bất Biến Thiết Kế** trong `AGENTS.md` (1 đảo/ngày không reroll, KKC tự động, không xóa đồ khi đầy túi/01:00, tách `Resource` dữ liệu tĩnh khỏi `IslandInstance`).
+3. **Không làm đồng thời 2 hệ thống lớn** (hoàn thiện & playtest xong P6.1 rồi mới sang P6.2).

@@ -71,9 +71,13 @@ Khi nhận một task mới, thực hiện đúng trình tự sau:
 2. **Tạo nhánh đúng chuẩn:** Không code trực tiếp trên `main`. Tách nhánh `feat/...`, `fix/...`, `chore/...` hoặc `docs/...` theo `docs/GIT_WORKFLOW.md`.
 3. **Triển khai lát cắt nhỏ gọn:** Chỉ sửa đúng phạm vi task đang làm; không tự ý refactor ngoài phạm vi nếu không cần thiết.
 4. **Kiểm thử bắt buộc trước khi báo xong:**
-   - Chạy headless unit tests (khi đã có `res://tests/run_tests.gd`):
+   - Chạy bộ unit tests đầy đủ có Autoloads (`10/10` suite, chạy cả trên GitHub Actions CI):
      ```powershell
-     godot --headless --path . -s res://tests/run_tests.gd
+     godot --headless --path . res://tests/test_runner.tscn
+     ```
+   - Kiểm tra boot scene chính không có lỗi script/parse:
+     ```powershell
+     godot --headless --path . --quit-after 3
      ```
    - Với các thay đổi logic lõi (`TimeManager`, `IslandManager`, `InventoryManager`, `SaveManager`), luôn bổ sung hoặc cập nhật unit test tương ứng.
    - Nếu không chạy được Godot CLI trong môi trường hiện tại, phải nêu rõ trong báo cáo và cung cấp checklist playtest thủ công ngắn gọn để người dùng kiểm chứng trong Godot Editor.

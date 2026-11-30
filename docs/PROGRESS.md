@@ -13,7 +13,10 @@
 | **P2** | Hệ thống Đảo & Bản đồ thế giới | 🟢 Done | 4/4 | Nhánh `feat/p2-islands-world-map` |
 | **P3** | Khinh khí cầu, Đảo phụ Hybrid & Khai thác | 🟢 Done | 4/4 | Nhánh `feat/p3-balloon-visiting-islands` |
 | **P4** | Chế tạo, Kinh tế, Mở rộng Đảo, Neo đảo & Save/Load | 🟢 Done | 5/5 | Nhánh `feat/p4-economy-crafting-anchor` |
-| **P5** | Alpha Polish, Art/Audio & Cân bằng | 🟢 Done | 4/4 | Nhánh `feat/p5-alpha-polish` |
+| **P5** | Alpha Polish, Art/Audio & Cân bằng | 🟢 Done | 4/4 | Đã merge vào `main` |
+| **CI** | GitHub Actions CI & Full Test Suite (10/10) | 🟢 Done | 1/1 | `.github/workflows/ci.yml` + `test_runner.tscn` (151/151 pass) |
+| **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection) | ⬜ Pending | 0/4 | Xem lộ trình chi tiết trong `docs/PLAN.md` |
+| **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | ⬜ Pending | 0/3 | Xem lộ trình chi tiết trong `docs/PLAN.md` |
 
 ---
 
@@ -61,6 +64,16 @@
 - [x] **P5.3** Onboarding ngày 1, tùy chọn giảm rung & đổi phím cơ bản
 - [x] **P5.4** Playtest cân bằng Phụ lục GDD & nghiệm thu 7 tiêu chí gameplay
 
+### CI & Lộ Trình Sau MVP (Post-MVP: P6 → P7)
+- [x] **CI** Thiết lập `.github/workflows/ci.yml` & `tests/test_runner.tscn` (10/10 suite — **151/151 pass**)
+- [ ] **P6.1** Ăn nông sản & nấu ăn nhẹ hồi năng lượng (`ItemData.energy_restore`)
+- [ ] **P6.2** Thêm Đảo Vàng, Đảo Đất Màu Mỡ, tiến trình Cấp 3 & biến thể layout thứ 2
+- [ ] **P6.3** Tab Bách khoa / Bộ sưu tập (Collection Tab) trong `GameMenuUI`
+- [ ] **P6.4** Mở rộng trang trí (đèn lồng phát sáng đêm, ghế, chậu hoa...)
+- [ ] **P7.1** Màn hình Tiêu đề (`TitleScreen`) & Save Slots 1–3
+- [ ] **P7.2** Tùy chỉnh phím (Keybinding) trong Tab Cài đặt
+- [ ] **P7.3** Cấu hình `export_presets.cfg` + CD `release.yml` (Windows / Web)
+
 ---
 
 ## Nhật ký Quyết định (Decision Log)
@@ -77,14 +90,16 @@
 | 2026-11-29 | Đưa **đặt/tháo công trình & trang trí cơ bản** + **Mở rộng Đảo chính theo Hướng A** (sửa cầu gỗ mở Khu Vườn Đông & Khu Xưởng Tây) vào mốc **P4** | Tăng động lực khai thác tài nguyên về phát triển đảo nhà; tận dụng sẵn `IslandInstance.buildings`, `unlock_flags` và asset `wood_bridge.png` mà không làm phình scope MVP. |
 | 2026-11-30 | Bổ sung trọn bộ hoàn thiện **P5 Alpha MVP**: Thời tiết ngày (Nắng/Mưa/Gió/Tuyết), Năng lượng (`100/100`, hồi `+2/giờ`), Menu tab kiểu Stardew Valley, 3 trạm chế tạo đặt/nhặt tự do, Đảo Bí Ẩn khám phá lần đầu, ngủ gật `01:00` (mất 10% xu, giữ nguyên đồ), nhạc nền `.ogg` & 18 SFX riêng | Hoàn thiện cảm giác chơi mượt mà, có chiều sâu quản lý năng lượng–khám phá và đồng nhất thẩm mỹ pixel art Sprout Lands trước khi chốt bản Alpha MVP. |
 
+| 2026-11-30 | Thiết lập **GitHub Actions CI (`ci.yml`)** & nâng cấp `tests/test_runner.tscn` chạy đủ 10/10 test suite có Autoloads (151/151 pass), đồng thời chốt lộ trình **Post-MVP P6 → P8** trong `PLAN.md` | Đảm bảo mọi PR sau MVP đều được kiểm thử tự động trên Godot 4.7.2 và phát triển tiếp có lộ trình rõ ràng, tránh phình scope. |
+
 ---
 
 ## Ghi chú Playtest & Cân bằng (Playtest Log)
 
-- `P5 Alpha MVP`: đã kiểm chứng đầy đủ vòng lặp cốt lõi (cuốc đất tự do, trồng/tưới tự động ngày mưa, khai thác tài nguyên phân bố đều trên Đảo Nhà `28×18`, 2 đảo mở rộng `26×16` và các đảo bay `26×18`/`24×16`, khám phá Đảo Bí Ẩn, ngủ gật `01:00`, lưu/tải JSON v1 và unit tests `98/98 pass`).
+- `P5 Alpha MVP`: đã kiểm chứng đầy đủ vòng lặp cốt lõi (cuốc đất tự do, trồng/tưới tự động ngày mưa, khai thác tài nguyên phân bố đều trên Đảo Nhà `28×18`, 2 đảo mở rộng `26×16` và các đảo bay `26×18`/`24×16`, khám phá Đảo Bí Ẩn, ngủ gật `01:00`, lưu/tải JSON v1 và unit tests `151/151 pass`).
 
 ---
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ lộ trình **Pre-P0 → P5 (Alpha MVP)** đã hoàn tất và sẵn sàng tạo PR chốt mốc P5.
+- Không có blocker — **Alpha MVP (Pre-P0 → P5)** đã merge vào `main`. Bước tiếp theo sau khi merge PR CI & Docs: tách nhánh `feat/p6-1-food-energy` để bắt đầu **P6.1**.

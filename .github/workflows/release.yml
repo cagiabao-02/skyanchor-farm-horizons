@@ -11,13 +11,14 @@ permissions:
 
 env:
   GODOT_VERSION: "4.7.2-stable"
-  GODOT_TEMPLATE_DIR: "${{ runner.temp }}/godot-templates-4.7.2.stable"
-  GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
 
 jobs:
   build-and-release:
     name: Test, Export & Publish Release
     runs-on: ubuntu-latest
+    env:
+      GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
+      GODOT_TEMPLATE_DIR: "${{ runner.temp }}/godot-templates-4.7.2.stable"
 
     steps:
       - name: Checkout repository

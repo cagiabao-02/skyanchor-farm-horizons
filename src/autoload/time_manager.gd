@@ -39,6 +39,10 @@ func _ready() -> void:
 	_weather_rng.randomize()
 
 
+func is_raining() -> bool:
+	return current_weather == WeatherType.RAIN
+
+
 func _process(delta: float) -> void:
 	if is_paused or GameManager.is_control_locked():
 		return

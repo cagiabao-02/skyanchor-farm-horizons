@@ -81,10 +81,40 @@ func run() -> Dictionary:
 	_assert_eq(im.active_instances.has(inst_d1.instance_id), false, "expired island removed safely after player leaves")
 
 	# 8. IslandInstance serialization round-trip
+	special.custom_name = "Đảo Pha Lê"
 	var dict_copy: Dictionary = special.to_dict()
 	var restored: IslandInstance = IslandInstance.from_dict(dict_copy)
 	_assert_eq(restored.instance_id, special.instance_id, "restored instance_id matches")
 	_assert_eq(restored.state, IslandInstance.IslandState.ANCHORED, "restored ANCHORED state preserved")
+	_assert_eq(restored.custom_name, "Đảo Pha Lê", "restored custom_name preserved")
+
+	# 9. Expansion island default names & custom renaming
+	_assert_eq(im.get_expansion_display_name("home_west_workshop"), "Đảo Phía Tây", "default west island name")
+	_assert_eq(im.get_expansion_display_name("home_south_garden"), "Đảo Phía Nam", "default south island name")
+	var renamed: String = im.set_island_custom_name("home_west_workshop", "  Vườn Cà Rốt  ")
+	_assert_eq(renamed, "Vườn Cà Rốt", "custom west island name trimmed & applied")
+	_assert_eq(im.get_expansion_display_name("home_west_workshop"), "Vườn Cà Rốt", "expansion display name reflects custom name")
+	var reset_name: String = im.set_island_custom_name("home_west_workshop", "")
+	_assert_eq(reset_name, "Đảo Phía Tây", "empty custom name resets to default")
+
+	# 10. Unloaded expansion island crops advance & auto-water on rainy mornings without error
+	var west_inst: IslandInstance = IslandManager.get_or_create_expansion_instance("home_west_workshop")
+	var sample_plot: FarmPlotData = FarmPlotData.new()
+	sample_plot.tilled = true
+	sample_plot.watered = true
+	sample_plot.plant(&"turnip")
+	west_inst.farm_plots["3,3"] = sample_plot.to_dict()
+	var prev_weather: TimeManager.WeatherType = TimeManager.current_weather
+	var prev_island: String = GameManager.current_island_id
+	GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
+	TimeManager.current_weather = TimeManager.WeatherType.RAIN
+	IslandManager._advance_unloaded_island_crops()
+	var updated_plot: FarmPlotData = FarmPlotData.from_dict(west_inst.farm_plots["3,3"] as Dictionary)
+	_assert_eq(updated_plot.stage >= 1 or updated_plot.days_in_stage >= 1, true, "unloaded west island crop grows overnight")
+	_assert_eq(updated_plot.watered, true, "unloaded west island crop auto-waters on rainy morning")
+	west_inst.farm_plots.clear()
+	TimeManager.current_weather = prev_weather
+	GameManager.current_island_id = prev_island
 
 	im.free()
 	return { "passed": _passed, "failed": _failed, "errors": _errors }

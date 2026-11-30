@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/food_roasted_mushroom.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = &"food_roasted_mushroom"
+display_name = "Nấm nướng lửa trại"
+category = 8
+icon = ExtResource("2_icon")
+max_stack = 99
+sell_price = 45
+buy_price = 0
+is_protected_from_sell = false
+tool_type = 0
+tool_tier = 1
+crop_id = &""
+energy_restore = 42

@@ -151,6 +151,8 @@ func _get_station_title() -> String:
 			return "Lò nung quặng"
 		RecipeData.StationType.UPGRADE_BENCH:
 			return "Bàn nâng cấp"
+		RecipeData.StationType.CAMPFIRE:
+			return "Lửa trại — Nấu ăn"
 		_:
 			return "Xưởng chế tạo"
 
@@ -161,6 +163,8 @@ func _get_action_verb() -> String:
 			return "Nung ngay"
 		RecipeData.StationType.UPGRADE_BENCH:
 			return "Nâng cấp"
+		RecipeData.StationType.CAMPFIRE:
+			return "Nấu ngay"
 		_:
 			return "Chế tạo"
 
@@ -217,7 +221,11 @@ func _refresh_detail() -> void:
 		return
 
 	_detail_icon.texture = _get_recipe_icon(recipe)
-	_detail_name.text = recipe.display_name
+	var out_data: ItemData = InventoryManager.get_item_data(recipe.output_item_id) if recipe.output_item_id != &"" else null
+	if out_data != null and out_data.energy_restore > 0:
+		_detail_name.text = "%s (+%d NL)" % [recipe.display_name, out_data.energy_restore]
+	else:
+		_detail_name.text = recipe.display_name
 	_detail_desc.text = recipe.description
 
 	for ing_key in recipe.ingredients.keys():
@@ -300,6 +308,8 @@ func _on_confirm_craft_pressed() -> void:
 			craft_sfx = &"smelt_furnace"
 		elif _current_station == RecipeData.StationType.UPGRADE_BENCH:
 			craft_sfx = &"upgrade_anvil"
+		elif _current_station == RecipeData.StationType.CAMPFIRE:
+			craft_sfx = &"cook_campfire"
 		AudioManager.play_sfx(craft_sfx)
 		var new_balloon: int = int(res.get("upgrade_balloon_tier", 0))
 		if new_balloon > IslandManager.balloon_tier:

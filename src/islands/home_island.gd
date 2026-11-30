@@ -23,8 +23,8 @@ const FLAG_GARDEN_BRIDGE: StringName = &"home_garden_bridge"
 const BRIDGE_SPECS: Dictionary = {
 	&"west_workshop": {
 		"flag": FLAG_WORKSHOP_BRIDGE,
-		"name": "Cầu Khu Xưởng Tây",
-		"dest_name": "Khu Xưởng Tây",
+		"name": "Cầu Đảo Phía Tây",
+		"dest_name": "Đảo Phía Tây",
 		"target_instance_id": "home_west_workshop",
 		"ingredients": { &"material_wood": 20, &"material_stone": 15 },
 		"coins": 100,
@@ -32,8 +32,8 @@ const BRIDGE_SPECS: Dictionary = {
 	},
 	&"south_garden": {
 		"flag": FLAG_GARDEN_BRIDGE,
-		"name": "Cầu Khu Vườn Mở Rộng",
-		"dest_name": "Khu Vườn Mở Rộng",
+		"name": "Cầu Đảo Phía Nam",
+		"dest_name": "Đảo Phía Nam",
 		"target_instance_id": "home_south_garden",
 		"ingredients": { &"material_wood": 25, &"material_stone": 15 },
 		"coins": 150,
@@ -104,6 +104,7 @@ func _ready() -> void:
 	_tile_targeter.place_item_requested.connect(_on_place_item_requested)
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
+	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
 
 
 func move_player_to_arrival() -> void:
@@ -813,8 +814,9 @@ func _refresh_bridge_prompt(bridge_key: StringName) -> void:
 		return
 	var spec: Dictionary = BRIDGE_SPECS[bridge_key]
 	var flag: StringName = spec["flag"] as StringName
+	var live_dest: String = IslandManager.get_expansion_display_name(String(spec["target_instance_id"]))
 	if IslandManager.unlock_flags.has(flag):
-		prop.prompt_text = "[Chuột phải] Qua %s → %s" % [String(spec["name"]), String(spec["dest_name"])]
+		prop.prompt_text = "[Chuột phải] Qua %s → %s" % [String(spec["name"]), live_dest]
 	else:
 		prop.prompt_text = "[Chuột phải] Sửa %s (%s)" % [String(spec["name"]), _format_bridge_cost(spec)]
 
@@ -859,8 +861,9 @@ func _request_bridge_repair(bridge_key: StringName) -> void:
 		return
 	var spec: Dictionary = BRIDGE_SPECS[bridge_key].duplicate(true)
 	var flag: StringName = spec["flag"] as StringName
+	var live_dest: String = IslandManager.get_expansion_display_name(String(spec["target_instance_id"]))
 	if IslandManager.unlock_flags.has(flag):
-		bridge_travel_requested.emit(String(spec["target_instance_id"]), String(spec["dest_name"]))
+		bridge_travel_requested.emit(String(spec["target_instance_id"]), live_dest)
 		return
 	spec["cost_text"] = _format_bridge_cost(spec)
 	bridge_repair_requested.emit(bridge_key, spec)
@@ -1035,3 +1038,25 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 
 func _on_sky_anchor_use_requested(_slot_index: int) -> void:
 	_emit_feedback("Đảo Nhà đã là căn cứ chính vĩnh viễn! Hãy mang Neo Trời lên Đảo Lõi Tinh Thể để neo.")
+
+
+func _on_eat_food_requested(_item_id: StringName, slot_index: int) -> void:
+	if _player.is_performing_action():
+		return
+	var res: Dictionary = InventoryManager.try_eat_from_slot(slot_index)
+	if bool(res.get("ok", false)):
+		var eaten_id: StringName = StringName(res.get("item_id", &""))
+		var food_data: ItemData = InventoryManager.get_item_data(eaten_id) if eaten_id != &"" else null
+		var food_icon: Texture2D = food_data.icon if food_data != null else null
+		_player.play_eat_animation(food_icon, int(res.get("restored", 0)))
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.62, 0.94, 0.48)
+		fx.global_position = _player.global_position + Vector2(0, -10)
+		add_child(fx)
+		var items: Array[StringName] = []
+		if eaten_id != &"":
+			items.append(eaten_id)
+		_emit_feedback(String(res["message"]), items)
+	else:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback(String(res.get("message", "")))

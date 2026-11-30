@@ -38,6 +38,8 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _bridge_confirm_ok_btn: Button = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeButtonsRow/ConfirmBridgeButton
 @onready var _bridge_confirm_cancel_btn: Button = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeButtonsRow/CancelBridgeButton
 @onready var _welcome_overlay: ColorRect = $UI/WelcomeOverlay
+@onready var _welcome_back_btn: Button = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeTopRow/WelcomeBackButton
+@onready var _welcome_top_spacer: Control = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeTopRow/WelcomeTopSpacer
 @onready var _welcome_start_btn: Button = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeStartButton
 @onready var _flight_overlay: ColorRect = $UI/BalloonFlightOverlay
 @onready var _flight_cloud_1: ColorRect = $UI/BalloonFlightOverlay/FlightCloud1
@@ -61,7 +63,10 @@ signal _pass_out_confirmed()
 @onready var _welcome_panel: PanelContainer = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel
 
 var _current_island_node: Node2D = null
+const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
+
 var _toast_timer: float = 0.0
+var _welcome_from_menu: bool = false
 var _is_sleeping: bool = false
 var _is_traveling: bool = false
 var _pending_bridge_key: StringName = &""
@@ -102,6 +107,8 @@ func _ready() -> void:
 	_game_menu_ui.open_world_map_requested.connect(func() -> void: _world_map_ui.open_map(false))
 	_setup_energy_bar_style()
 	_welcome_overlay.visible = false
+	_welcome_back_btn.icon = BACK_ARROW_ICON
+	_welcome_back_btn.pressed.connect(_on_welcome_back_pressed)
 	_welcome_start_btn.pressed.connect(_close_welcome_overlay)
 	_pause_confirm_overlay.visible = false
 	_pause_confirm_ok_btn.pressed.connect(_on_pause_confirm_ok)
@@ -130,7 +137,7 @@ func _ready() -> void:
 	_load_island_instance(startup_island, true)
 	_refresh_status_hud()
 	_update_daylight()
-	if not loaded_existing and not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
+	if (not loaded_existing or TimeManager.day == 1) and not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
 		_open_welcome_overlay()
 
 
@@ -311,6 +318,7 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 	_close_pause_confirm()
 	_close_pause_menu()
 	_close_bridge_confirm()
+	_welcome_from_menu = false
 	_close_welcome_overlay()
 	if _shop_ui.visible:
 		_shop_ui.close_shop()
@@ -561,25 +569,38 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _open_welcome_overlay() -> void:
+func _open_welcome_overlay(from_menu: bool = false) -> void:
 	if _welcome_overlay.visible:
 		return
+	_welcome_from_menu = from_menu
+	_welcome_back_btn.visible = from_menu
+	_welcome_top_spacer.visible = from_menu
+	_welcome_start_btn.visible = not from_menu
 	_welcome_overlay.visible = true
 	GameManager.push_control_lock()
 
 
-func _close_welcome_overlay() -> void:
+func _on_welcome_back_pressed() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	_close_welcome_overlay(true)
+
+
+func _close_welcome_overlay(return_to_menu: bool = false) -> void:
 	if not _welcome_overlay.visible:
 		return
+	var should_reopen_menu: bool = return_to_menu or _welcome_from_menu
+	_welcome_from_menu = false
 	_welcome_overlay.visible = false
 	if not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
 		IslandManager.unlock_flags.append(&"seen_welcome_letter")
 	GameManager.pop_control_lock()
+	if should_reopen_menu:
+		_open_pause_menu()
 
 
 func _on_open_guide_from_pause() -> void:
 	_close_pause_menu()
-	_open_welcome_overlay()
+	_open_welcome_overlay(true)
 
 
 func _sync_active_island_state() -> void:
@@ -695,6 +716,7 @@ func _execute_new_game() -> void:
 	_load_island_instance(IslandManager.HOME_INSTANCE_ID, false, true)
 	_refresh_status_hud()
 	_update_daylight()
+	_open_welcome_overlay()
 	_on_feedback_emitted("Đã bắt đầu lượt chơi mới từ Ngày 1!")
 
 

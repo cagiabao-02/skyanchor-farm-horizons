@@ -15,3 +15,4 @@ is_protected_from_sell = false
 tool_type = 0
 tool_tier = 1
 crop_id = &""
+energy_restore = 15

@@ -4,7 +4,9 @@ extends Control
 
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
 const SLOT_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
+const SELECTOR_TEX: Texture2D = preload("res://assets/ui/panels/hotbar_selector.png")
 const SLOT_SIZE: Vector2 = Vector2(24, 24)
+const SELECTOR_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _slots_row: HBoxContainer = $VBox/Panel/SlotsRow
 @onready var _active_label: Label = $VBox/ActiveToolLabel
@@ -14,15 +16,75 @@ var _slot_icons: Array[TextureRect] = []
 var _slot_counts: Array[Label] = []
 var _sb_normal: StyleBoxTexture = null
 var _sb_active: StyleBoxTexture = null
+var _selector_frame: TextureRect = null
+var _selector_tween: Tween = null
+var _selector_initialized: bool = false
 
 
 func _ready() -> void:
 	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL, Color.WHITE)
 	_sb_active = _make_slot_style(SLOT_TEX_ACTIVE, Color(1.04, 1.02, 0.94, 1.0))
 	_build_slot_widgets()
+	_build_selector_frame()
 	InventoryManager.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	InventoryManager.inventory_changed.connect(_refresh_all_slots)
 	_refresh_all_slots()
+	call_deferred("_snap_selector_to_active", false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and _selector_initialized:
+		call_deferred("_snap_selector_to_active", false)
+
+
+func _build_selector_frame() -> void:
+	_selector_frame = TextureRect.new()
+	_selector_frame.name = "HotbarSelectorFrame"
+	_selector_frame.texture = SELECTOR_TEX
+	_selector_frame.custom_minimum_size = SELECTOR_SIZE
+	_selector_frame.size = SELECTOR_SIZE
+	_selector_frame.pivot_offset = SELECTOR_SIZE * 0.5
+	_selector_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_selector_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_selector_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selector_frame.top_level = false
+	_selector_frame.z_index = 0
+	add_child(_selector_frame)
+
+
+func _get_selector_target_pos(idx: int) -> Vector2:
+	if idx < 0 or idx >= _slot_panels.size():
+		return Vector2.ZERO
+	var slot_panel: PanelContainer = _slot_panels[idx]
+	var slot_center: Vector2 = slot_panel.get_global_rect().get_center()
+	return (slot_center - global_position) - (SELECTOR_SIZE * 0.5)
+
+
+func _snap_selector_to_active(animate: bool) -> void:
+	if _selector_frame == null or _slot_panels.is_empty():
+		return
+	var idx: int = clampi(InventoryManager.selected_hotbar_index, 0, _slot_panels.size() - 1)
+	var target_pos: Vector2 = _get_selector_target_pos(idx)
+	_selector_initialized = true
+	if _selector_tween != null and _selector_tween.is_running():
+		_selector_tween.kill()
+	if not animate:
+		_selector_frame.position = target_pos
+		_selector_frame.scale = Vector2.ONE
+		return
+	_selector_tween = create_tween()
+	_selector_tween.set_parallel(true)
+	_selector_tween.tween_property(_selector_frame, "position", target_pos, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_selector_frame.scale = Vector2(1.16, 1.16)
+	_selector_tween.tween_property(_selector_frame, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	# Subtle icon bounce on the newly selected slot
+	if idx >= 0 and idx < _slot_icons.size():
+		var icon: TextureRect = _slot_icons[idx]
+		icon.pivot_offset = icon.size * 0.5
+		var icon_tw: Tween = create_tween()
+		icon.scale = Vector2(1.18, 0.88)
+		icon_tw.tween_property(icon, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _make_slot_style(tex: Texture2D, tint: Color) -> StyleBoxTexture:
@@ -122,6 +184,7 @@ func _on_slot_gui_input(event: InputEvent, index: int) -> void:
 
 func _on_hotbar_slot_changed(_index: int) -> void:
 	_refresh_all_slots()
+	_snap_selector_to_active(true)
 
 
 func _refresh_all_slots() -> void:

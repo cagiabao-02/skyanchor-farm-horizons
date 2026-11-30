@@ -17,6 +17,10 @@ const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_acti
 const TAB_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
 const TAB_TEX_INACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
 const PLAYER_WALK_TEX: Texture2D = preload("res://assets/sprites/player/player_walk_48x48.png")
+const ICON_MENU_SAVE: Texture2D = preload("res://assets/ui/icons/icon_tab_save.png")
+const ICON_MENU_LOAD: Texture2D = preload("res://assets/ui/icons/icon_menu_load.png")
+const ICON_MENU_RESTART: Texture2D = preload("res://assets/ui/icons/icon_menu_restart.png")
+const ICON_MENU_LETTER: Texture2D = preload("res://assets/ui/icons/icon_menu_letter.png")
 const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _dimmer: ColorRect = $Dimmer
@@ -42,10 +46,10 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _save_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/SavePage
 @onready var _save_status_label: Label = $Center/MenuShell/MainPanel/Pages/SavePage/SaveStatusLabel
-@onready var _save_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveButton
-@onready var _load_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/LoadButton
-@onready var _new_game_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/NewGameButton
-@onready var _guide_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/GuideButton
+@onready var _save_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/SaveButton
+@onready var _load_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/LoadButton
+@onready var _new_game_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/NewGameButton
+@onready var _guide_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/GuideButton
 
 @onready var _audio_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/AudioPage
 @onready var _music_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/MusicRow/MusicSlider
@@ -112,6 +116,13 @@ func _ready() -> void:
 			AudioManager.play_sfx(&"ui_click")
 			select_tab(idx)
 		)
+
+	_save_btn.icon = ICON_MENU_SAVE
+	_load_btn.icon = ICON_MENU_LOAD
+	_new_game_btn.icon = ICON_MENU_RESTART
+	_guide_btn.icon = ICON_MENU_LETTER
+	for action_btn in [_save_btn, _load_btn, _new_game_btn, _guide_btn]:
+		action_btn.add_theme_constant_override("h_separation", 8)
 
 	_close_btn.pressed.connect(close_menu)
 	gui_input.connect(_on_backdrop_gui_input)
@@ -291,7 +302,12 @@ func _on_slot_hovered(idx: int) -> void:
 	var item_id: StringName = StringName(slot.get("item_id", ""))
 	var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
 	if data != null:
-		var extra: String = " • Giá bán: %d Xu" % data.sell_price if data.sell_price > 0 else ""
+		var parts: PackedStringArray = PackedStringArray()
+		if data.energy_restore > 0:
+			parts.append("Hồi +%d NL" % data.energy_restore)
+		if data.sell_price > 0:
+			parts.append("Giá bán: %d Xu" % data.sell_price)
+		var extra: String = " • " + " • ".join(parts) if not parts.is_empty() else ""
 		_bag_info_label.text = "%s (x%d)%s" % [data.display_name, int(slot.get("count", 0)), extra]
 	else:
 		_bag_info_label.text = "Ô trống • Kéo thả để sắp xếp (Ô 1–9 là thanh Hotbar)"

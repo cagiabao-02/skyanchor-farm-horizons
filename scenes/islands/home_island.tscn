@@ -30,7 +30,7 @@ y_sort_enabled = true
 [node name="Player" parent="YSortEntities" unique_id=1869848237 instance=ExtResource("2_player_scene")]
 
 [node name="ArrivalPoint" type="Marker2D" parent="." unique_id=1393481183]
-position = Vector2(264, 96)
+position = Vector2(72, 78)
 
 [node name="TileTargeter" type="Node2D" parent="." unique_id=2117538802]
 script = ExtResource("3_targeter_script")

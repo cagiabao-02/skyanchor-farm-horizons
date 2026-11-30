@@ -9,6 +9,7 @@ signal resource_interact_requested(node: ResourceNode)
 signal place_item_requested(item_id: StringName, slot_index: int, target_cell: Vector2i)
 signal placed_interact_requested(target_cell: Vector2i)
 signal sky_anchor_use_requested(slot_index: int)
+signal eat_food_requested(item_id: StringName, slot_index: int)
 
 const COLOR_DIRECT: Color = Color(1.0, 0.92, 0.55, 0.95)
 const COLOR_INTERACT: Color = Color(0.55, 0.95, 0.72, 0.95)
@@ -119,6 +120,9 @@ func _process(_delta: float) -> void:
 		var pd: ItemData = InventoryManager.get_item_data(_preview_item_id)
 		var pname: String = pd.display_name if pd != null else String(_preview_item_id)
 		prompt = "[Chuột trái] Đặt %s" % pname if _preview_valid else "Không thể đặt %s ở ô này" % pname
+	elif active_id != &"" and InventoryManager.is_edible_item(active_id):
+		var food_data: ItemData = InventoryManager.get_item_data(active_id)
+		prompt = "[Chuột trái / phải] Ăn %s (+%d NL)" % [food_data.display_name, food_data.energy_restore]
 	elif _farm_controller != null:
 		prompt = _farm_controller.get_cell_prompt(current_target_cell)
 
@@ -143,6 +147,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _hovered_interactable != null:
 			_hovered_interactable.interact(_player)
 			get_viewport().set_input_as_handled()
+		else:
+			var r_slot_idx: int = InventoryManager.selected_hotbar_index
+			var r_slot: Dictionary = InventoryManager.get_active_slot()
+			var r_item_id: StringName = StringName(r_slot.get("item_id", ""))
+			if r_item_id != &"" and InventoryManager.is_edible_item(r_item_id):
+				eat_food_requested.emit(r_item_id, r_slot_idx)
+				get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("use_tool"):
 		var slot_idx: int = InventoryManager.selected_hotbar_index
 		var slot: Dictionary = InventoryManager.get_active_slot()
@@ -160,6 +171,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif PlacementController.is_placeable_item(item_id):
 			place_item_requested.emit(item_id, slot_idx, current_target_cell)
 			get_viewport().set_input_as_handled()
+		elif item_data != null and item_data.energy_restore > 0:
+			eat_food_requested.emit(item_id, slot_idx)
+			get_viewport().set_input_as_handled()
 		else:
 			if _player.play_tool_action(item_id, current_target_cell):
 				get_viewport().set_input_as_handled()
@@ -174,6 +188,9 @@ func _find_interactable_at(target_cell: Vector2i, player_cell: Vector2i) -> Inte
 			continue
 		if prop.covers_cell(target_cell):
 			return prop
+		# Small 1x1 props (like wooden signs) must be hovered directly so they don't hijack adjacent tiles
+		if prop.footprint_size.x <= 1 and prop.footprint_size.y <= 1:
+			continue
 		var d: int = prop.distance_to_cell(player_cell)
 		if d <= GridConstants.INTERACTION_RANGE_TILES and d < best_dist and prop.distance_to_cell(target_cell) <= 1:
 			best = prop

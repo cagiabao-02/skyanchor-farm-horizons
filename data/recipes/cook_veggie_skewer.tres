@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"cook_veggie_skewer"
+display_name = "Xiên rau củ nướng"
+description = "Củ cải và cà rốt nướng giòn trên que gỗ. Ăn trực tiếp để hồi 55 Năng lượng."
+station = 3
+effect_type = 0
+ingredients = {
+&"crop_turnip": 1,
+&"crop_carrot": 1,
+&"material_wood": 1
+}
+coin_cost = 0
+output_item_id = &"food_veggie_skewer"
+output_count = 1
+target_tool_id = &""
+target_tier = 2

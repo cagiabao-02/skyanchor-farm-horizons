@@ -327,7 +327,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="WelcomePanel" type="PanelContainer" parent="UI/WelcomeOverlay/WelcomeCenter"]
-custom_minimum_size = Vector2(364, 196)
+custom_minimum_size = Vector2(386, 212)
 layout_mode = 2
 
 [node name="WelcomeVBox" type="VBoxContainer" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel"]
@@ -335,23 +335,41 @@ layout_mode = 2
 theme_override_constants/separation = 5
 alignment = 1
 
-[node name="WelcomeTitle" type="Label" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]
+[node name="WelcomeTopRow" type="HBoxContainer" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]
 layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WelcomeBackButton" type="Button" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeTopRow"]
+visible = false
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+expand_icon = true
+icon_alignment = 1
+
+[node name="WelcomeTitle" type="Label" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeTopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "Thư Chào Mừng — Skyanchor Farm: Horizons!"
 horizontal_alignment = 1
+
+[node name="WelcomeTopSpacer" type="Control" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox/WelcomeTopRow"]
+visible = false
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
 
 [node name="WelcomeBody" type="Label" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.36, 0.24, 0.2, 1)
-theme_override_font_sizes/font_size = 10
-text = "• WASD / Mũi tên: Di chuyển 8 hướng trên đảo nổi.
-• Chuột trái / Space / F: Dùng công cụ, gieo hạt, đặt công trình/trang trí.
-• Chuột phải / E: Tương tác (Ngủ, Cửa hàng, Kho, Xưởng, Sửa cầu, Thu hoạch).
-• Tab / I: Mở Túi đồ (kéo thả để sắp xếp 9 ô Hotbar) • M: Mở Bản đồ đảo.
-• Mỗi ngày 07:00 có 1 đảo phụ mới — nâng Khinh khí cầu Cấp 2 & chế Neo Trời để giữ Đảo Lõi Tinh Thể vĩnh viễn!
-• Esc: Tạm dừng, chỉnh âm lượng và Lưu/Tải game."
+theme_override_font_sizes/font_size = 9
+text = "Chào bạn mới đến với quần đảo mây Skyanchor!
+Bạn vừa nhận lại một hòn đảo nông trại yên bình lơ lửng giữa bầu trời, nơi mỗi sáng đều có những đảo bay bí ẩn trôi ngang chân trời.
+
+• Khởi đầu trên Đảo Nhà: Di chuyển bằng WASD, Chuột trái để cuốc đất, gieo hạt, tưới nước hoặc ăn nông sản hồi năng lượng; Chuột phải (hoặc E) để thu hoạch, mở Cửa hàng, Kho, Xưởng và đi ngủ.
+• Khám phá bầu trời: Mỗi ngày 07:00 sẽ có 1 Đảo Bí Ẩn mới (nhấn M xem Bản đồ). Hãy ra bến Khinh khí cầu phía Đông để bay sang khai thác gỗ, quặng và mở rương!
+• Mục tiêu tiếp theo: Sửa cầu gỗ sang Đảo Phía Tây & Đảo Phía Nam, nâng Khinh khí cầu Cấp 2 và chế Neo Trời để giữ Thánh Địa Tinh Thể vĩnh viễn!
+• Mẹo: Nhấn Tab / I mở Túi đồ (kéo thả sắp xếp 9 ô Hotbar) • Esc để Lưu/Tải và cài đặt."
 autowrap_mode = 3
 
 [node name="WelcomeStartButton" type="Button" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]

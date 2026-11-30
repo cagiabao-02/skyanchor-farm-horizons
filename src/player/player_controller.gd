@@ -43,19 +43,23 @@ var _action_phase: int = 0
 var _active_tool_id: StringName = &""
 var _pending_target_cell: Vector2i = Vector2i.ZERO
 var _is_passing_out: bool = false
+var _is_eating: bool = false
 
 @onready var _walk_sprite: Sprite2D = $WalkSprite
 @onready var _action_sprite: Sprite2D = $ActionSprite
+@onready var _eat_sprite: Sprite2D = $EatSprite
 
 
 func _ready() -> void:
 	_action_sprite.visible = false
+	if _eat_sprite != null:
+		_eat_sprite.visible = false
 	_walk_sprite.visible = true
 	_update_walk_frame()
 
 
 func _physics_process(delta: float) -> void:
-	if _is_passing_out:
+	if _is_passing_out or _is_eating:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
@@ -88,11 +92,11 @@ func get_feet_cell() -> Vector2i:
 
 
 func is_performing_action() -> bool:
-	return _is_performing_action
+	return _is_performing_action or _is_eating
 
 
 func play_tool_action(tool_id: StringName, target_cell: Vector2i) -> bool:
-	if _is_performing_action or GameManager.is_control_locked():
+	if _is_performing_action or _is_eating or GameManager.is_control_locked():
 		return false
 	if not TOOL_ROW_OFFSET.has(tool_id):
 		return false
@@ -233,14 +237,118 @@ func play_pass_out_animation() -> void:
 		zzz.queue_free()
 
 
+## Stardew-style eating animation showing the actual food item held overhead,
+## tossed into the mouth, chewed happily with rosy cheeks, and floating "+XX NL".
+func play_eat_animation(food_texture: Texture2D, energy_gained: int = 0) -> void:
+	if _is_eating or _is_passing_out:
+		return
+	_is_eating = true
+	_is_performing_action = false
+	velocity = Vector2.ZERO
+	facing = Facing.DOWN
+
+	_walk_sprite.visible = false
+	_action_sprite.visible = false
+	if _eat_sprite != null:
+		_eat_sprite.visible = true
+		_eat_sprite.frame = 0
+		_eat_sprite.scale = Vector2.ONE
+
+	# Display the exact food item being eaten overhead
+	var food_spr: Sprite2D = null
+	if food_texture != null:
+		food_spr = Sprite2D.new()
+		food_spr.name = "HeldFoodSprite"
+		food_spr.texture = food_texture
+		food_spr.position = Vector2(0.0, -18.0)
+		food_spr.scale = Vector2(0.45, 0.45)
+		food_spr.z_index = 15
+		add_child(food_spr)
+
+		var hold_tw: Tween = create_tween()
+		hold_tw.set_parallel(true)
+		hold_tw.tween_property(food_spr, "position:y", -23.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		hold_tw.tween_property(food_spr, "scale", Vector2(1.0, 1.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await hold_tw.finished
+	else:
+		await get_tree().create_timer(0.22).timeout
+
+	if not is_instance_valid(self) or not _is_eating:
+		if is_instance_valid(food_spr):
+			food_spr.queue_free()
+		return
+
+	# Phase 2: Open mouth & toss food into mouth
+	if _eat_sprite != null:
+		_eat_sprite.frame = 1
+	if is_instance_valid(food_spr):
+		var toss_tw: Tween = create_tween()
+		toss_tw.tween_property(food_spr, "position:y", -27.0, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		toss_tw.tween_property(food_spr, "position:y", -11.0, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		toss_tw.parallel().tween_property(food_spr, "scale", Vector2(0.28, 0.28), 0.13)
+		toss_tw.parallel().tween_property(food_spr, "rotation_degrees", 25.0, 0.13)
+		await toss_tw.finished
+		if is_instance_valid(food_spr):
+			food_spr.queue_free()
+	else:
+		await get_tree().create_timer(0.20).timeout
+
+	if not is_instance_valid(self) or not _is_eating:
+		return
+
+	# Bite SFX + floating "+XX NL" label
+	var audio_node: Node = get_node_or_null("/root/AudioManager")
+	if audio_node != null:
+		audio_node.call("play_sfx", &"eat")
+
+	var energy_lbl: Label = null
+	if energy_gained > 0:
+		energy_lbl = Label.new()
+		energy_lbl.text = "+%d NL" % energy_gained
+		energy_lbl.position = Vector2(-16.0, -28.0)
+		energy_lbl.z_index = 30
+		energy_lbl.add_theme_font_size_override("font_size", 10)
+		energy_lbl.add_theme_color_override("font_color", Color(0.70, 0.98, 0.56, 1.0))
+		energy_lbl.add_theme_color_override("font_shadow_color", Color(0.22, 0.14, 0.10, 0.92))
+		energy_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		energy_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		add_child(energy_lbl)
+
+		var lbl_tw: Tween = create_tween()
+		lbl_tw.set_parallel(true)
+		lbl_tw.tween_property(energy_lbl, "position:y", -44.0, 0.72).set_trans(Tween.TRANS_SINE)
+		lbl_tw.tween_property(energy_lbl, "modulate:a", 0.0, 0.28).set_delay(0.44)
+
+	# Phase 3: Cozy rhythmic chewing (alternating frames 2 and 3)
+	for chew_i in range(4):
+		if not is_instance_valid(self) or not _is_eating:
+			break
+		if _eat_sprite != null:
+			_eat_sprite.frame = 2 if (chew_i % 2 == 0) else 3
+		await get_tree().create_timer(0.11).timeout
+
+	if is_instance_valid(energy_lbl):
+		energy_lbl.queue_free()
+
+	if is_instance_valid(self) and _is_eating:
+		_is_eating = false
+		if _eat_sprite != null:
+			_eat_sprite.visible = false
+		_walk_sprite.visible = true
+		_update_walk_frame()
+
+
 func reset_posture() -> void:
 	_is_passing_out = false
 	_is_performing_action = false
+	_is_eating = false
 	_walk_sprite.rotation = 0.0
 	_walk_sprite.scale = Vector2.ONE
 	_walk_sprite.position = Vector2.ZERO
 	_walk_sprite.offset = Vector2(0.0, -8.0)
 	_walk_sprite.visible = true
 	_action_sprite.visible = false
+	if _eat_sprite != null:
+		_eat_sprite.visible = false
 	facing = Facing.DOWN
 	_update_walk_frame()

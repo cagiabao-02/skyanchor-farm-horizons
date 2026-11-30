@@ -11,8 +11,8 @@ permissions:
 
 env:
   GODOT_VERSION: "4.7.2-stable"
-  GODOT_TEMPLATE_DIR: "${{ runner.temp }}/godot-templates-4.7.2.stable"
-  GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
+  GODOT_DIR: "/tmp/godot-4.7.2-stable"
+  GODOT_TEMPLATE_DIR: "/tmp/godot-templates-4.7.2.stable"
 
 jobs:
   build-and-release:

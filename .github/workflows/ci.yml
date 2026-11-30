@@ -14,7 +14,7 @@ on:
 
 env:
   GODOT_VERSION: "4.7.2-stable"
-  GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
+  GODOT_DIR: "/tmp/godot-4.7.2-stable"
 
 jobs:
   test-and-verify:
@@ -51,7 +51,7 @@ jobs:
       - name: Import assets & rebuild class cache
         run: godot --headless --path . --import
 
-      - name: Run full headless unit test suite (10 suites)
+      - name: Run full headless unit test suite
         run: godot --headless --path . res://tests/test_runner.tscn
 
       - name: Verify main scene boots without script/parse errors

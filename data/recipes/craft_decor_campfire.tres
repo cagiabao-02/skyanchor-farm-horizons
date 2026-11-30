@@ -6,7 +6,7 @@
 script = ExtResource("1_recipe")
 recipe_id = &"craft_decor_campfire"
 display_name = "Lửa trại"
-description = "Lửa trại ấm áp trang trí sân nhà hoặc đảo đã neo."
+description = "Lửa trại ấm áp để trang trí và nấu ăn nhẹ hồi năng lượng."
 station = 0
 effect_type = 0
 ingredients = {

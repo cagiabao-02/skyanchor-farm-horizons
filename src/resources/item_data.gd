@@ -11,6 +11,7 @@ enum ItemCategory {
 	BAR,
 	RARE,
 	ANCHOR,
+	FOOD,
 }
 
 enum ToolType {
@@ -32,3 +33,4 @@ enum ToolType {
 @export var tool_type: ToolType = ToolType.NONE
 @export var tool_tier: int = 1
 @export var crop_id: StringName = &""
+@export var energy_restore: int = 0

@@ -88,6 +88,7 @@ func _ready() -> void:
 	_tile_targeter.place_item_requested.connect(_on_place_item_requested)
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
+	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
 
 	if island_instance != null:
 		_populate_from_instance()
@@ -757,3 +758,25 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 
 func _on_sky_anchor_use_requested(_slot_index: int) -> void:
 	_try_activate_sky_anchor()
+
+
+func _on_eat_food_requested(_item_id: StringName, slot_index: int) -> void:
+	if _player.is_performing_action():
+		return
+	var res: Dictionary = InventoryManager.try_eat_from_slot(slot_index)
+	if bool(res.get("ok", false)):
+		var eaten_id: StringName = StringName(res.get("item_id", &""))
+		var food_data: ItemData = InventoryManager.get_item_data(eaten_id) if eaten_id != &"" else null
+		var food_icon: Texture2D = food_data.icon if food_data != null else null
+		_player.play_eat_animation(food_icon, int(res.get("restored", 0)))
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.62, 0.94, 0.48)
+		fx.global_position = _player.global_position + Vector2(0, -10)
+		add_child(fx)
+		var items: Array[StringName] = []
+		if eaten_id != &"":
+			items.append(eaten_id)
+		_emit_feedback(String(res["message"]), items)
+	else:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback(String(res.get("message", "")))

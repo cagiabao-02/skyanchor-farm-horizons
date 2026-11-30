@@ -6,6 +6,7 @@ enum StationType {
 	WORKBENCH,
 	FURNACE,
 	UPGRADE_BENCH,
+	CAMPFIRE,
 }
 
 enum RecipeEffect {
@@ -36,5 +37,7 @@ func get_station_label() -> String:
 			return "Lò nung"
 		StationType.UPGRADE_BENCH:
 			return "Bàn nâng cấp"
+		StationType.CAMPFIRE:
+			return "Lửa trại"
 		_:
 			return "Xưởng"

@@ -63,6 +63,7 @@ const PLACEABLE_SPECS: Dictionary = {
 		"col_size": Vector2(12, 10),
 		"z_index": 0,
 		"is_chest": false,
+		"station_type": RecipeData.StationType.CAMPFIRE,
 	},
 	&"station_workbench": {
 		"tex": "res://assets/sprites/buildings/station_workbench.png",

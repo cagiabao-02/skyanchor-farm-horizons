@@ -70,8 +70,32 @@ func get_instance(instance_id: String) -> IslandInstance:
 	return active_instances.get(instance_id, null) as IslandInstance
 
 
+const EXPANSION_DEFAULT_NAMES: Dictionary = {
+	"home_west_workshop": "Đảo Phía Tây",
+	"home_south_garden": "Đảo Phía Nam",
+}
+
+
 func is_home_expansion_id(instance_id: String) -> bool:
 	return instance_id == "home_west_workshop" or instance_id == "home_south_garden"
+
+
+func get_expansion_display_name(instance_id: String) -> String:
+	var inst: IslandInstance = get_instance(instance_id)
+	if inst != null and not inst.custom_name.strip_edges().is_empty():
+		return inst.custom_name.strip_edges()
+	return String(EXPANSION_DEFAULT_NAMES.get(instance_id, instance_id))
+
+
+func set_island_custom_name(instance_id: String, new_name: String) -> String:
+	var inst: IslandInstance = get_or_create_expansion_instance(instance_id) if is_home_expansion_id(instance_id) else get_instance(instance_id)
+	if inst == null:
+		return ""
+	var cleaned: String = new_name.strip_edges()
+	if cleaned.length() > 24:
+		cleaned = cleaned.substr(0, 24)
+	inst.custom_name = cleaned
+	return get_display_name_for_instance(inst)
 
 
 func get_or_create_expansion_instance(instance_id: String) -> IslandInstance:
@@ -134,8 +158,33 @@ func _ensure_home_instance() -> void:
 
 
 func _on_day_started(new_day: int) -> void:
+	_advance_unloaded_island_crops()
 	update_lifecycles(new_day, TimeManager.START_HOUR)
 	try_spawn_daily_island(new_day)
+
+
+func _advance_unloaded_island_crops() -> void:
+	var gm: Node = get_node_or_null("/root/GameManager")
+	var current_id: String = String(gm.get("current_island_id")) if gm != null else ""
+	var inv: Node = get_node_or_null("/root/InventoryManager")
+	var tm: Node = get_node_or_null("/root/TimeManager")
+	var is_raining: bool = (tm != null and int(tm.get("current_weather")) == 1)
+	for inst_v in active_instances.values():
+		var inst: IslandInstance = inst_v as IslandInstance
+		if inst == null or inst.instance_id == current_id or inst.farm_plots.is_empty():
+			continue
+		for k in inst.farm_plots.keys():
+			var raw: Variant = inst.farm_plots[k]
+			if not (raw is Dictionary):
+				continue
+			var plot: FarmPlotData = FarmPlotData.from_dict(raw as Dictionary)
+			var crop_data: CropData = null
+			if plot.has_crop() and inv != null:
+				crop_data = inv.call("get_crop_data", plot.crop_id) as CropData
+			plot.advance_day(crop_data)
+			if is_raining and plot.tilled:
+				plot.watered = true
+			inst.farm_plots[k] = plot.to_dict()
 
 
 func _on_hour_changed(cur_day: int, cur_hour: int) -> void:
@@ -185,6 +234,10 @@ func try_spawn_daily_island(target_day: int) -> IslandInstance:
 func get_display_name_for_instance(inst: IslandInstance) -> String:
 	if inst == null:
 		return "Đảo Bí Ẩn"
+	if not inst.custom_name.strip_edges().is_empty():
+		return inst.custom_name.strip_edges()
+	if EXPANSION_DEFAULT_NAMES.has(inst.instance_id):
+		return String(EXPANSION_DEFAULT_NAMES[inst.instance_id])
 	if not inst.is_revealed():
 		return "Đảo Bí Ẩn"
 	var data: IslandData = get_island_data(inst.data_id)

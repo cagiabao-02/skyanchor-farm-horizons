@@ -1,8 +1,8 @@
 class_name HomeExpansionIsland
 extends Node2D
-## Dedicated 20x12 expansion island scene for Home Island bridges:
-## - "home_west_workshop": spacious 20x12 workshop & decor yard (east bridge back to Home).
-## - "home_south_garden": spacious 20x12 farm meadow (16x8 = 128 plots, north bridge back to Home).
+## Dedicated 26x16 expansion island scene for Home Island bridges:
+## - "home_west_workshop" (Đảo Phía Tây): full farming + building/decor yard (east bridge back to Home).
+## - "home_south_garden" (Đảo Phía Nam): full farming + building/decor yard (north bridge back to Home).
 
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
@@ -15,6 +15,12 @@ const ISLAND_HEIGHT: int = 16
 const GARDEN_FARM_RECT: Rect2i = Rect2i(1, 1, ISLAND_WIDTH - 2, ISLAND_HEIGHT - 2)
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
+const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const PANEL_WOOD_TEX: Texture2D = preload("res://assets/ui/panels/panel_wood_main.png")
+const PANEL_INNER_TEX: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
+const BTN_WOOD_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
+const BTN_WOOD_LIGHT_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
+const PENCIL_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_pencil.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
 const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
@@ -41,6 +47,16 @@ var expansion_instance_id: String = "home_west_workshop"
 var _farm_controller: FarmLayerController = null
 var _placement_controller: PlacementController = null
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
+var _name_sign_prop: InteractableProp = null
+var _name_sign_cell: Vector2i = Vector2i.ZERO
+var _rename_layer: CanvasLayer = null
+var _rename_overlay: Control = null
+var _rename_panel: PanelContainer = null
+var _view_box: VBoxContainer = null
+var _view_name_label: Label = null
+var _edit_box: VBoxContainer = null
+var _rename_input: LineEdit = null
+var _rename_open: bool = false
 
 
 func configure(instance_id: String) -> void:
@@ -56,8 +72,9 @@ func _ready() -> void:
 	_build_island_tiles()
 	_build_perimeter_walls()
 	_build_return_bridge()
-	if _is_garden_mode():
-		_build_farm_controller()
+	_build_name_sign()
+	_build_rename_dialog()
+	_build_farm_controller()
 	_build_placement_controller()
 	_spawn_expansion_resources()
 
@@ -67,8 +84,7 @@ func _ready() -> void:
 	_player.tool_action_triggered.connect(_on_player_tool_action)
 
 	_tile_targeter.set_player(_player)
-	if _farm_controller != null:
-		_tile_targeter.set_farm_controller(_farm_controller)
+	_tile_targeter.set_farm_controller(_farm_controller)
 	_tile_targeter.set_placement_controller(_placement_controller)
 	_tile_targeter.hovered_prompt_changed.connect(func(text: String) -> void: prompt_changed.emit(text))
 	_tile_targeter.seed_plant_requested.connect(_on_seed_plant_requested)
@@ -77,6 +93,7 @@ func _ready() -> void:
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
 	_tile_targeter.resource_interact_requested.connect(_on_resource_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
+	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
 
 
 func sync_farm_to_instance() -> void:
@@ -255,7 +272,7 @@ func _build_return_bridge() -> void:
 	var mid_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
 	if _is_garden_mode():
 		spr.region_rect = Rect2(0, 0, 16, 48)
-		spr.position = Vector2(mid_x, -8.0)
+		spr.position = Vector2(mid_x, -16.0)
 		prop.position = Vector2(mid_x, -2.0)
 		prop.footprint_size = Vector2i(2, 1)
 	else:
@@ -265,9 +282,286 @@ func _build_return_bridge() -> void:
 		prop.footprint_size = Vector2i(1, 2)
 
 	add_child(spr)
-	move_child(spr, _ground_layer.get_index() + 1)
+	var home_preview: Node = get_node_or_null("HomePreviewLayer")
+	var target_idx: int = (home_preview.get_index() + 1) if home_preview != null else (_ground_layer.get_index() + 1)
+	move_child(spr, target_idx)
 	prop.interacted.connect(_on_prop_interacted)
 	_entities.add_child(prop)
+
+
+func _build_name_sign() -> void:
+	_name_sign_cell = Vector2i(15, 1) if _is_garden_mode() else Vector2i(ISLAND_WIDTH - 2, 6)
+	var sign_pos: Vector2 = GridConstants.cell_to_world_center(_name_sign_cell)
+
+	var body: StaticBody2D = StaticBody2D.new()
+	body.name = "IslandNameSignBody"
+	body.position = sign_pos
+	var spr: Sprite2D = Sprite2D.new()
+	spr.texture = SIGN_TEXTURE
+	spr.offset = Vector2(0.0, -3.0)
+	body.add_child(spr)
+	var col: CollisionShape2D = CollisionShape2D.new()
+	var shp: RectangleShape2D = RectangleShape2D.new()
+	shp.size = Vector2(12.0, 10.0)
+	col.shape = shp
+	body.add_child(col)
+	_entities.add_child(body)
+
+	_name_sign_prop = InteractableProp.new()
+	_name_sign_prop.name = "IslandNameSignProp"
+	_name_sign_prop.prop_id = &"island_name_sign"
+	_name_sign_prop.footprint_size = Vector2i(1, 1)
+	_name_sign_prop.position = sign_pos
+	_name_sign_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_name_sign_prop)
+	_refresh_name_sign_prompt()
+
+
+func _refresh_name_sign_prompt() -> void:
+	if _name_sign_prop == null:
+		return
+	var current_name: String = IslandManager.get_expansion_display_name(expansion_instance_id)
+	_name_sign_prop.prompt_text = "[Chuột phải] Bảng tên: %s (Đổi tên đảo)" % current_name
+
+
+func _make_ui_box(tex: Texture2D, margin: float, pad_h: float = 8.0, pad_v: float = 6.0) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = margin
+	sb.texture_margin_top = margin
+	sb.texture_margin_right = margin
+	sb.texture_margin_bottom = margin + 1.0
+	sb.content_margin_left = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_right = pad_h
+	sb.content_margin_bottom = pad_v
+	return sb
+
+
+func _build_rename_dialog() -> void:
+	_rename_layer = CanvasLayer.new()
+	_rename_layer.name = "RenameIslandLayer"
+	_rename_layer.layer = 35
+	add_child(_rename_layer)
+
+	_rename_overlay = Control.new()
+	_rename_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rename_overlay.visible = false
+	_rename_overlay.gui_input.connect(_on_rename_backdrop_input)
+	_rename_layer.add_child(_rename_overlay)
+
+	var dimmer: ColorRect = ColorRect.new()
+	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dimmer.color = Color(0.08, 0.06, 0.05, 0.45)
+	dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rename_overlay.add_child(dimmer)
+
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rename_overlay.add_child(center)
+
+	_rename_panel = PanelContainer.new()
+	_rename_panel.custom_minimum_size = Vector2(212, 0)
+	_rename_panel.add_theme_stylebox_override("panel", _make_ui_box(PANEL_WOOD_TEX, 8.0, 6.0, 6.0))
+	center.add_child(_rename_panel)
+
+	var root_vbox: VBoxContainer = VBoxContainer.new()
+	root_vbox.add_theme_constant_override("separation", 6)
+	_rename_panel.add_child(root_vbox)
+
+	var sb_btn: StyleBoxTexture = _make_ui_box(BTN_WOOD_TEX, 5.0, 8.0, 3.0)
+	var sb_btn_hover: StyleBoxTexture = _make_ui_box(BTN_WOOD_LIGHT_TEX, 5.0, 8.0, 3.0)
+	var sb_icon_btn: StyleBoxTexture = _make_ui_box(BTN_WOOD_TEX, 4.0, 2.0, 2.0)
+	var sb_icon_btn_hover: StyleBoxTexture = _make_ui_box(BTN_WOOD_LIGHT_TEX, 4.0, 2.0, 2.0)
+	var sb_plaque: StyleBoxTexture = _make_ui_box(PANEL_INNER_TEX, 5.0, 8.0, 5.0)
+
+	# --- View Mode: single clean wooden nameplate with sign icon, island name, and compact pencil button ---
+	_view_box = VBoxContainer.new()
+	_view_box.add_theme_constant_override("separation", 0)
+	root_vbox.add_child(_view_box)
+
+	var plaque: PanelContainer = PanelContainer.new()
+	plaque.add_theme_stylebox_override("panel", sb_plaque)
+	_view_box.add_child(plaque)
+
+	var name_row: HBoxContainer = HBoxContainer.new()
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_row.add_theme_constant_override("separation", 6)
+	plaque.add_child(name_row)
+
+	var sign_mini: TextureRect = TextureRect.new()
+	sign_mini.texture = SIGN_TEXTURE
+	sign_mini.custom_minimum_size = Vector2(14, 14)
+	sign_mini.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sign_mini.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	name_row.add_child(sign_mini)
+
+	_view_name_label = Label.new()
+	_view_name_label.text = IslandManager.get_expansion_display_name(expansion_instance_id)
+	_view_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_view_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_view_name_label.add_theme_font_size_override("font_size", 12)
+	_view_name_label.add_theme_color_override("font_color", Color(0.28, 0.16, 0.12, 1.0))
+	name_row.add_child(_view_name_label)
+
+	var edit_icon_btn: Button = Button.new()
+	edit_icon_btn.icon = PENCIL_ICON_TEX
+	edit_icon_btn.custom_minimum_size = Vector2(18, 18)
+	edit_icon_btn.expand_icon = true
+	edit_icon_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	edit_icon_btn.add_theme_stylebox_override("normal", sb_icon_btn)
+	edit_icon_btn.add_theme_stylebox_override("hover", sb_icon_btn_hover)
+	edit_icon_btn.add_theme_stylebox_override("pressed", sb_icon_btn_hover)
+	edit_icon_btn.pressed.connect(_enter_rename_edit_mode)
+	name_row.add_child(edit_icon_btn)
+
+	# --- Edit Mode: warm parchment input box + compact cozy buttons ---
+	_edit_box = VBoxContainer.new()
+	_edit_box.add_theme_constant_override("separation", 6)
+	_edit_box.visible = false
+	root_vbox.add_child(_edit_box)
+
+	var edit_top: HBoxContainer = HBoxContainer.new()
+	edit_top.add_theme_constant_override("separation", 4)
+	_edit_box.add_child(edit_top)
+
+	var title: Label = Label.new()
+	title.text = "ĐỔI TÊN ĐẢO (TỐI ĐA 24 KÝ TỰ)"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_color_override("font_color", Color(0.45, 0.28, 0.20, 1.0))
+	edit_top.add_child(title)
+
+	var edit_x_btn: Button = Button.new()
+	edit_x_btn.text = "×"
+	edit_x_btn.custom_minimum_size = Vector2(18, 16)
+	edit_x_btn.add_theme_font_size_override("font_size", 10)
+	edit_x_btn.add_theme_color_override("font_color", Color(0.36, 0.22, 0.16, 1.0))
+	edit_x_btn.add_theme_color_override("font_hover_color", Color(0.24, 0.12, 0.08, 1.0))
+	edit_x_btn.add_theme_stylebox_override("normal", sb_icon_btn)
+	edit_x_btn.add_theme_stylebox_override("hover", sb_icon_btn_hover)
+	edit_x_btn.add_theme_stylebox_override("pressed", sb_icon_btn_hover)
+	edit_x_btn.pressed.connect(_close_rename_dialog)
+	edit_top.add_child(edit_x_btn)
+
+	var sb_input: StyleBoxTexture = _make_ui_box(PANEL_INNER_TEX, 5.0, 8.0, 5.0)
+	_rename_input = LineEdit.new()
+	_rename_input.max_length = 24
+	_rename_input.placeholder_text = IslandManager.get_expansion_display_name(expansion_instance_id)
+	_rename_input.add_theme_font_size_override("font_size", 11)
+	_rename_input.add_theme_color_override("font_color", Color(0.25, 0.15, 0.11, 1.0))
+	_rename_input.add_theme_color_override("font_placeholder_color", Color(0.58, 0.44, 0.34, 0.8))
+	_rename_input.add_theme_color_override("caret_color", Color(0.45, 0.25, 0.18, 1.0))
+	_rename_input.add_theme_color_override("selection_color", Color(0.84, 0.68, 0.46, 0.7))
+	_rename_input.add_theme_stylebox_override("normal", sb_input)
+	_rename_input.add_theme_stylebox_override("focus", sb_input)
+	_rename_input.text_submitted.connect(func(_t: String) -> void: _confirm_rename())
+	_edit_box.add_child(_rename_input)
+
+	var btn_row: HBoxContainer = HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 5)
+	_edit_box.add_child(btn_row)
+
+	var btn_specs: Array[Array] = [
+		["Lưu", _confirm_rename],
+		["Mặc định", _reset_default_name],
+		["Hủy", _show_rename_view_mode],
+	]
+	for spec in btn_specs:
+		var b: Button = Button.new()
+		b.text = String(spec[0])
+		b.custom_minimum_size = Vector2(56, 22)
+		b.add_theme_font_size_override("font_size", 10)
+		b.add_theme_color_override("font_color", Color(0.28, 0.17, 0.13, 1.0))
+		b.add_theme_color_override("font_hover_color", Color(0.20, 0.11, 0.08, 1.0))
+		b.add_theme_stylebox_override("normal", sb_btn)
+		b.add_theme_stylebox_override("hover", sb_btn_hover)
+		b.add_theme_stylebox_override("pressed", sb_btn_hover)
+		b.pressed.connect(spec[1] as Callable)
+		btn_row.add_child(b)
+
+
+func _open_rename_dialog() -> void:
+	if _rename_open or _rename_overlay == null:
+		return
+	_rename_open = true
+	_rename_overlay.visible = true
+	GameManager.push_control_lock()
+	_show_rename_view_mode()
+	AudioManager.play_sfx(&"ui_click")
+
+
+func _show_rename_view_mode() -> void:
+	if _view_name_label != null:
+		_view_name_label.text = IslandManager.get_expansion_display_name(expansion_instance_id)
+	if _view_box != null:
+		_view_box.visible = true
+	if _edit_box != null:
+		_edit_box.visible = false
+
+
+func _enter_rename_edit_mode() -> void:
+	if _view_box != null:
+		_view_box.visible = false
+	if _edit_box != null:
+		_edit_box.visible = true
+	if _rename_input != null:
+		_rename_input.text = IslandManager.get_expansion_display_name(expansion_instance_id)
+		_rename_input.grab_focus()
+		_rename_input.select_all()
+	AudioManager.play_sfx(&"ui_click")
+
+
+func _close_rename_dialog() -> void:
+	if not _rename_open:
+		return
+	_rename_open = false
+	if _rename_overlay != null:
+		_rename_overlay.visible = false
+	GameManager.pop_control_lock()
+
+
+func _confirm_rename() -> void:
+	if not _rename_open:
+		return
+	var saved_name: String = IslandManager.set_island_custom_name(expansion_instance_id, _rename_input.text)
+	_refresh_name_sign_prompt()
+	_close_rename_dialog()
+	AudioManager.play_sfx(&"ui_click")
+	_emit_feedback("Đã đổi tên đảo thành: %s!" % saved_name)
+
+
+func _reset_default_name() -> void:
+	if not _rename_open:
+		return
+	var default_name: String = IslandManager.set_island_custom_name(expansion_instance_id, "")
+	_refresh_name_sign_prompt()
+	_close_rename_dialog()
+	AudioManager.play_sfx(&"ui_click")
+	_emit_feedback("Đã đặt lại tên mặc định: %s!" % default_name)
+
+
+func _on_rename_backdrop_input(event: InputEvent) -> void:
+	if not _rename_open:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _rename_panel.get_global_rect().has_point(mb.global_position):
+			_close_rename_dialog()
+			get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _rename_open and event.is_action_pressed("pause"):
+		_close_rename_dialog()
+		get_viewport().set_input_as_handled()
+
+
+func _exit_tree() -> void:
+	if _rename_open:
+		_close_rename_dialog()
 
 
 func _build_farm_controller() -> void:
@@ -328,7 +622,7 @@ func _spawn_expansion_resources() -> void:
 			if b is Dictionary:
 				building_cells[Vector2i(int((b as Dictionary).get("x", -99)), int((b as Dictionary).get("y", -99)))] = true
 
-	var spawn_cell: Vector2i = Vector2i(int(ISLAND_WIDTH / 2), 2) if _is_garden_mode() else Vector2i(ISLAND_WIDTH - 2, int(ISLAND_HEIGHT / 2))
+	var spawn_cell: Vector2i = Vector2i(ISLAND_WIDTH >> 1, 2) if _is_garden_mode() else Vector2i(ISLAND_WIDTH - 2, ISLAND_HEIGHT >> 1)
 	var placed: int = 0
 	var step_x: int = 3
 	var step_y: int = 2
@@ -337,7 +631,7 @@ func _spawn_expansion_resources() -> void:
 			var cx: int = clampi(gx + rng.randi_range(0, step_x - 1), 1, ISLAND_WIDTH - 2)
 			var cy: int = clampi(gy + rng.randi_range(0, step_y - 1), 1, ISLAND_HEIGHT - 2)
 			var cell: Vector2i = Vector2i(cx, cy)
-			if _nodes_by_cell.has(cell) or building_cells.has(cell):
+			if _nodes_by_cell.has(cell) or building_cells.has(cell) or cell == _name_sign_cell:
 				continue
 			if cell.distance_to(spawn_cell) < 2.5:
 				continue
@@ -487,6 +781,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"return_home_bridge":
 		bridge_travel_requested.emit(IslandManager.HOME_INSTANCE_ID, "Đảo Nhà Skyanchor")
 		return
+	if prop_id == &"island_name_sign":
+		_open_rename_dialog()
+		return
 	_emit_feedback(message)
 
 
@@ -539,7 +836,6 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 
 func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
 	if _farm_controller == null:
-		_emit_feedback("Khu Xưởng Tây không có đất trồng — hãy sang Khu Vườn Mở Rộng!")
 		return
 	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
 	if res["ok"]:
@@ -598,3 +894,25 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 
 func _on_sky_anchor_use_requested(_slot_index: int) -> void:
 	_emit_feedback("Khu mở rộng thuộc Đảo Nhà đã neo vĩnh viễn rồi!")
+
+
+func _on_eat_food_requested(_item_id: StringName, slot_index: int) -> void:
+	if _player.is_performing_action():
+		return
+	var res: Dictionary = InventoryManager.try_eat_from_slot(slot_index)
+	if bool(res.get("ok", false)):
+		var eaten_id: StringName = StringName(res.get("item_id", &""))
+		var food_data: ItemData = InventoryManager.get_item_data(eaten_id) if eaten_id != &"" else null
+		var food_icon: Texture2D = food_data.icon if food_data != null else null
+		_player.play_eat_animation(food_icon, int(res.get("restored", 0)))
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.62, 0.94, 0.48)
+		fx.global_position = _player.global_position + Vector2(0, -10)
+		add_child(fx)
+		var items: Array[StringName] = []
+		if eaten_id != &"":
+			items.append(eaten_id)
+		_emit_feedback(String(res["message"]), items)
+	else:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback(String(res.get("message", "")))

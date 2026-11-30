@@ -63,6 +63,12 @@ const SFX_BANK: Dictionary = {
 	&"upgrade_anvil": [
 		"res://assets/audio/sfx/sfx_upgrade_anvil.wav",
 	],
+	&"cook_campfire": [
+		"res://assets/audio/sfx/sfx_cook_sizzle.wav",
+	],
+	&"eat": [
+		"res://assets/audio/sfx/sfx_eat_crunch.wav",
+	],
 	&"anchor": [
 		"res://assets/audio/sfx/sfx_anchor_chime.wav",
 	],

@@ -620,3 +620,40 @@ func craft_recipe(recipe_id: StringName, current_balloon_tier: int = 1) -> Dicti
 		"output_item_id": out_item_id,
 		"upgrade_balloon_tier": upgrade_balloon_tier,
 	}
+
+
+func is_edible_item(item_id: StringName) -> bool:
+	if item_id == &"":
+		return false
+	var data: ItemData = get_item_data(item_id)
+	return data != null and data.energy_restore > 0
+
+
+func try_eat_from_slot(slot_index: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= bag_slots.size():
+		return { "ok": false, "message": "Ô túi đồ không hợp lệ." }
+	var slot: Dictionary = bag_slots[slot_index]
+	if slot.is_empty():
+		return { "ok": false, "message": "Không có vật phẩm để ăn." }
+	var item_id: StringName = StringName(slot.get("item_id", ""))
+	var data: ItemData = get_item_data(item_id)
+	if data == null or data.energy_restore <= 0:
+		return { "ok": false, "message": "Vật phẩm này không thể ăn." }
+	if GameManager.energy >= GameManager.max_energy:
+		return {
+			"ok": false,
+			"full": true,
+			"message": "Năng lượng đã đầy rồi (%d/%d)!" % [GameManager.energy, GameManager.max_energy],
+		}
+	if not consume_from_slot(slot_index, 1):
+		return { "ok": false, "message": "Không thể dùng vật phẩm này." }
+	var before: int = GameManager.energy
+	GameManager.add_energy(data.energy_restore)
+	var gained: int = GameManager.energy - before
+	return {
+		"ok": true,
+		"item_id": item_id,
+		"restored": gained,
+		"energy_restore": data.energy_restore,
+		"message": "Đã ăn %s (+%d Năng lượng)!" % [data.display_name, gained],
+	}

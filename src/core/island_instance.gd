@@ -12,6 +12,7 @@ enum IslandState {
 
 var instance_id: String = ""
 var data_id: StringName = &""
+var custom_name: String = ""
 var seed: int = 0
 var scene_variant_index: int = 0
 var spawn_day: int = 1
@@ -61,6 +62,7 @@ func to_dict() -> Dictionary:
 	return {
 		"instance_id": instance_id,
 		"data_id": String(data_id),
+		"custom_name": custom_name,
 		"seed": seed,
 		"scene_variant_index": scene_variant_index,
 		"spawn_day": spawn_day,
@@ -82,6 +84,7 @@ static func from_dict(d: Dictionary) -> IslandInstance:
 	var inst: IslandInstance = IslandInstance.new()
 	inst.instance_id = String(d.get("instance_id", ""))
 	inst.data_id = StringName(d.get("data_id", ""))
+	inst.custom_name = String(d.get("custom_name", ""))
 	inst.seed = int(d.get("seed", 0))
 	inst.scene_variant_index = int(d.get("scene_variant_index", 0))
 	inst.spawn_day = int(d.get("spawn_day", 1))

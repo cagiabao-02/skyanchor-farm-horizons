@@ -15,7 +15,7 @@
 | **P4** | Chế tạo, Kinh tế, Mở rộng Đảo, Neo đảo & Save/Load | 🟢 Done | 5/5 | Nhánh `feat/p4-economy-crafting-anchor` |
 | **P5** | Alpha Polish, Art/Audio & Cân bằng | 🟢 Done | 4/4 | Đã merge vào `main` |
 | **CI** | GitHub Actions CI & Full Test Suite (10/10) | 🟢 Done | 1/1 | `.github/workflows/ci.yml` + `test_runner.tscn` (151/151 pass) |
-| **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection) | ⬜ Pending | 0/4 | Xem lộ trình chi tiết trong `docs/PLAN.md` |
+| **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection) | 🟡 In Progress | 1/4 | Đã hoàn thành P6.1 (Ăn nông sản & nấu ăn Lửa Trại) |
 | **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | ⬜ Pending | 0/3 | Xem lộ trình chi tiết trong `docs/PLAN.md` |
 
 ---
@@ -66,7 +66,7 @@
 
 ### CI & Lộ Trình Sau MVP (Post-MVP: P6 → P7)
 - [x] **CI** Thiết lập `.github/workflows/ci.yml` & `tests/test_runner.tscn` (10/10 suite — **151/151 pass**)
-- [ ] **P6.1** Ăn nông sản & nấu ăn nhẹ hồi năng lượng (`ItemData.energy_restore`)
+- [x] **P6.1** Ăn nông sản & nấu ăn nhẹ hồi năng lượng (`ItemData.energy_restore`, 3 món ăn Lửa Trại, `test_food_energy.gd`)
 - [ ] **P6.2** Thêm Đảo Vàng, Đảo Đất Màu Mỡ, tiến trình Cấp 3 & biến thể layout thứ 2
 - [ ] **P6.3** Tab Bách khoa / Bộ sưu tập (Collection Tab) trong `GameMenuUI`
 - [ ] **P6.4** Mở rộng trang trí (đèn lồng phát sáng đêm, ghế, chậu hoa...)

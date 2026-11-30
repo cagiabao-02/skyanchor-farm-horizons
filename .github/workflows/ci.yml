@@ -14,13 +14,12 @@ on:
 
 env:
   GODOT_VERSION: "4.7.2-stable"
+  GODOT_DIR: "/tmp/godot-4.7.2-stable"
 
 jobs:
   test-and-verify:
     name: Headless Tests & Main Scene Boot
     runs-on: ubuntu-latest
-    env:
-      GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
 
     steps:
       - name: Checkout repository

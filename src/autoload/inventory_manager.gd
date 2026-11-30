@@ -151,20 +151,18 @@ func get_max_stack_for(item_id: StringName) -> int:
 
 
 func _load_dir_into_registry(dir_path: String, target: Dictionary, key_prop: StringName) -> void:
-	var dir: DirAccess = DirAccess.open(dir_path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var fn: String = dir.get_next()
-	while fn != "":
-		if not dir.current_is_dir() and fn.ends_with(".tres"):
+	var seen: Dictionary = {}
+	for raw_fn in ResourceLoader.list_directory(dir_path):
+		var fn: String = String(raw_fn).trim_suffix(".remap")
+		if seen.has(fn):
+			continue
+		if fn.ends_with(".tres") or fn.ends_with(".res"):
+			seen[fn] = true
 			var res: Resource = load(dir_path.path_join(fn))
 			if res != null:
 				var id_val: StringName = StringName(res.get(key_prop))
 				if id_val != &"":
 					target[id_val] = res
-		fn = dir.get_next()
-	dir.list_dir_end()
 
 
 func _init_empty_bag() -> void:

@@ -42,20 +42,18 @@ func _ready() -> void:
 
 func load_island_registry() -> void:
 	_island_registry.clear()
-	var dir: DirAccess = DirAccess.open(ISLANDS_DIR)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var fn: String = dir.get_next()
-	while fn != "":
-		if not dir.current_is_dir() and fn.ends_with(".tres"):
+	var seen: Dictionary = {}
+	for raw_fn in ResourceLoader.list_directory(ISLANDS_DIR):
+		var fn: String = String(raw_fn).trim_suffix(".remap")
+		if seen.has(fn):
+			continue
+		if fn.ends_with(".tres") or fn.ends_with(".res"):
+			seen[fn] = true
 			var res: Resource = load(ISLANDS_DIR.path_join(fn))
 			if res is IslandData:
 				var data: IslandData = res as IslandData
 				if data.island_id != &"":
 					_island_registry[data.island_id] = data
-		fn = dir.get_next()
-	dir.list_dir_end()
 
 
 func register_island_data(data: IslandData) -> void:

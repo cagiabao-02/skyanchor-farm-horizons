@@ -6,6 +6,7 @@ const BAG_SLOT_COUNT: int = 20
 const STORAGE_SLOT_COUNT: int = 20
 const HOTBAR_SLOT_COUNT: int = 9
 const DEFAULT_MAX_STACK: int = 99
+const DEFAULT_CHEST_ID: String = "home_default"
 const ITEMS_DIR: String = "res://data/items"
 const CROPS_DIR: String = "res://data/crops"
 const RECIPES_DIR: String = "res://data/recipes"
@@ -22,6 +23,7 @@ var coins: int = 100
 var selected_hotbar_index: int = 0
 var bag_slots: Array[Dictionary] = []
 var storage_slots: Array[Dictionary] = []
+var chest_storages: Dictionary = {} # String (chest_id) -> Array[Dictionary]
 var tool_tiers: Dictionary = {} # StringName -> int
 
 var _item_registry: Dictionary = {}
@@ -130,8 +132,35 @@ func _init_empty_storage() -> void:
 
 func reset_storage() -> void:
 	storage_slots.clear()
+	chest_storages.clear()
 	_init_empty_storage()
 	storage_changed.emit()
+
+
+func get_chest_slots(chest_id: String = DEFAULT_CHEST_ID) -> Array[Dictionary]:
+	if chest_id.is_empty() or chest_id == DEFAULT_CHEST_ID:
+		_init_empty_storage()
+		return storage_slots
+	if not chest_storages.has(chest_id):
+		var fresh: Array[Dictionary] = []
+		for _i in range(STORAGE_SLOT_COUNT):
+			fresh.append({})
+		chest_storages[chest_id] = fresh
+	return chest_storages[chest_id] as Array[Dictionary]
+
+
+func is_chest_empty(chest_id: String) -> bool:
+	var slots: Array[Dictionary] = get_chest_slots(chest_id)
+	for slot in slots:
+		if not slot.is_empty() and int(slot.get("count", 0)) > 0:
+			return false
+	return true
+
+
+func remove_chest_storage(chest_id: String) -> void:
+	if chest_id != DEFAULT_CHEST_ID and chest_storages.has(chest_id):
+		chest_storages.erase(chest_id)
+		storage_changed.emit()
 
 
 func _add_to_container(container: Array[Dictionary], item_id: StringName, count: int) -> int:
@@ -164,8 +193,8 @@ func _add_to_container(container: Array[Dictionary], item_id: StringName, count:
 	return remaining
 
 
-func transfer_bag_to_storage(bag_index: int) -> bool:
-	_init_empty_storage()
+func transfer_bag_to_storage(bag_index: int, chest_id: String = DEFAULT_CHEST_ID) -> bool:
+	var target_storage: Array[Dictionary] = get_chest_slots(chest_id)
 	if bag_index < 0 or bag_index >= bag_slots.size():
 		return false
 	var slot: Dictionary = bag_slots[bag_index]
@@ -173,7 +202,7 @@ func transfer_bag_to_storage(bag_index: int) -> bool:
 		return false
 	var item_id: StringName = StringName(slot.get("item_id", ""))
 	var cnt: int = int(slot.get("count", 0))
-	var leftover: int = _add_to_container(storage_slots, item_id, cnt)
+	var leftover: int = _add_to_container(target_storage, item_id, cnt)
 	if leftover == cnt:
 		return false
 	if leftover <= 0:
@@ -185,11 +214,11 @@ func transfer_bag_to_storage(bag_index: int) -> bool:
 	return true
 
 
-func transfer_storage_to_bag(storage_index: int) -> bool:
-	_init_empty_storage()
-	if storage_index < 0 or storage_index >= storage_slots.size():
+func transfer_storage_to_bag(storage_index: int, chest_id: String = DEFAULT_CHEST_ID) -> bool:
+	var target_storage: Array[Dictionary] = get_chest_slots(chest_id)
+	if storage_index < 0 or storage_index >= target_storage.size():
 		return false
-	var slot: Dictionary = storage_slots[storage_index]
+	var slot: Dictionary = target_storage[storage_index]
 	if slot.is_empty():
 		return false
 	var item_id: StringName = StringName(slot.get("item_id", ""))
@@ -199,7 +228,7 @@ func transfer_storage_to_bag(storage_index: int) -> bool:
 		inventory_full.emit(item_id)
 		return false
 	if leftover <= 0:
-		storage_slots[storage_index] = {}
+		target_storage[storage_index] = {}
 	else:
 		slot["count"] = leftover
 	inventory_changed.emit()
@@ -242,10 +271,16 @@ func swap_or_merge_bag_slots(from_index: int, to_index: int) -> bool:
 	return true
 
 
-func swap_or_merge_container_slots(from_is_bag: bool, from_index: int, to_is_bag: bool, to_index: int) -> bool:
-	_init_empty_storage()
-	var src_arr: Array[Dictionary] = bag_slots if from_is_bag else storage_slots
-	var dst_arr: Array[Dictionary] = bag_slots if to_is_bag else storage_slots
+func swap_or_merge_container_slots(
+	from_is_bag: bool,
+	from_index: int,
+	to_is_bag: bool,
+	to_index: int,
+	chest_id: String = DEFAULT_CHEST_ID
+) -> bool:
+	var target_storage: Array[Dictionary] = get_chest_slots(chest_id)
+	var src_arr: Array[Dictionary] = bag_slots if from_is_bag else target_storage
+	var dst_arr: Array[Dictionary] = bag_slots if to_is_bag else target_storage
 	if from_index < 0 or from_index >= src_arr.size():
 		return false
 	if to_index < 0 or to_index >= dst_arr.size():
@@ -440,6 +475,36 @@ func consume_from_slot(slot_index: int, count: int = 1) -> bool:
 	return true
 
 
+func discard_bag_slot(slot_index: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= bag_slots.size():
+		return { "ok": false, "message": "Ô túi đồ không hợp lệ." }
+	var slot: Dictionary = bag_slots[slot_index]
+	if slot.is_empty():
+		return { "ok": false, "message": "Ô trống." }
+	var item_id: StringName = StringName(slot.get("item_id", ""))
+	var cnt: int = int(slot.get("count", 0))
+	var data: ItemData = get_item_data(item_id)
+	if data != null and (
+		data.is_protected_from_sell
+		or data.category == ItemData.ItemCategory.TOOL
+		or data.category == ItemData.ItemCategory.ANCHOR
+	):
+		return {
+			"ok": false,
+			"protected": true,
+			"message": "Không thể vứt bỏ %s!" % data.display_name,
+		}
+	bag_slots[slot_index] = {}
+	inventory_changed.emit()
+	var label: String = data.display_name if data != null else String(item_id)
+	return {
+		"ok": true,
+		"item_id": item_id,
+		"count": cnt,
+		"message": "Đã vứt bỏ %s (x%d)!" % [label, cnt],
+	}
+
+
 func add_coins(delta: int) -> void:
 	coins = maxi(0, coins + delta)
 	coins_changed.emit(coins)
@@ -551,11 +616,16 @@ func can_craft_recipe(recipe: RecipeData, current_balloon_tier: int = 1) -> Dict
 		return { "allowed": false, "reason": "Không tìm thấy công thức." }
 
 	if recipe.effect_type == RecipeData.RecipeEffect.UPGRADE_TOOL:
-		if get_tool_tier(recipe.target_tool_id) >= recipe.target_tier:
+		var cur_t: int = get_tool_tier(recipe.target_tool_id)
+		if cur_t >= recipe.target_tier:
 			return { "allowed": false, "reason": "Công cụ này đã đạt Cấp %d!" % recipe.target_tier }
+		if recipe.target_tier > 2 and cur_t < recipe.target_tier - 1:
+			return { "allowed": false, "reason": "Cần nâng cấp công cụ lên Cấp %d trước!" % (recipe.target_tier - 1) }
 	elif recipe.effect_type == RecipeData.RecipeEffect.UPGRADE_BALLOON:
 		if current_balloon_tier >= recipe.target_tier:
 			return { "allowed": false, "reason": "Khinh khí cầu đã đạt Cấp %d!" % recipe.target_tier }
+		if recipe.target_tier > 2 and current_balloon_tier < recipe.target_tier - 1:
+			return { "allowed": false, "reason": "Cần nâng cấp Khinh khí cầu lên Cấp %d trước!" % (recipe.target_tier - 1) }
 
 	for ing_key in recipe.ingredients.keys():
 		var ing_id: StringName = StringName(ing_key)
@@ -611,7 +681,10 @@ func craft_recipe(recipe_id: StringName, current_balloon_tier: int = 1) -> Dicti
 			msg = "Đã nâng cấp %s!" % recipe.display_name
 		RecipeData.RecipeEffect.UPGRADE_BALLOON:
 			upgrade_balloon_tier = recipe.target_tier
-			msg = "Khinh khí cầu đã nâng lên Cấp %d — mở tuyến Đảo Lõi Tinh Thể!" % recipe.target_tier
+			if recipe.target_tier == 2:
+				msg = "Khinh khí cầu đã nâng lên Cấp 2 — mở tuyến Thánh Địa Tinh Thể, Đỉnh Vàng & Thảo Nguyên Màu Mỡ!"
+			else:
+				msg = "Khinh khí cầu đã nâng lên Cấp %d — chinh phục tầng mây cao nhất!" % recipe.target_tier
 
 	recipe_crafted.emit(recipe_id)
 	return {

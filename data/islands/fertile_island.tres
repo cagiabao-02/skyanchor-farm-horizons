@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"fertile_island"
+display_name = "Thảo Nguyên Màu Mỡ"
+archetype = 3
+description = "Đảo cỏ xanh mướt tràn đầy sức sống, ẩn giấu nấm rừng, rương hạt giống quý và Hạt Khế Sao hiếm có!"
+scene_paths = Array[String](["res://scenes/islands/fertile_01.tscn"])
+spawn_weight = 26
+required_balloon_tier = 2
+unlock_flag = &""
+can_anchor = false
+accessible_duration_days = 2
+preview_resources = Array[String](["Hạt Khế Sao hiếm", "Nấm rừng", "Rương hạt giống"])
+badge_color = Color(0.46, 0.88, 0.56, 1)

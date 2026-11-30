@@ -125,8 +125,9 @@ func _ready() -> void:
 		action_btn.add_theme_constant_override("h_separation", 8)
 
 	_close_btn.pressed.connect(close_menu)
+	_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gui_input.connect(_on_backdrop_gui_input)
-	_dimmer.gui_input.connect(_on_backdrop_gui_input)
 
 	# Portrait atlas (front-facing farmer frame from player_walk_48x48.png)
 	var portrait_atlas: AtlasTexture = AtlasTexture.new()
@@ -221,6 +222,27 @@ func _on_backdrop_gui_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 
+func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+	if not visible or _current_tab != 0:
+		return false
+	if not (data is Dictionary) or not (data as Dictionary).has("from_menu_bag_index"):
+		return false
+	return not _menu_shell.get_global_rect().has_point(get_global_mouse_position())
+
+
+func _drop_data(_at_position: Vector2, data: Variant) -> void:
+	if not _can_drop_data(_at_position, data):
+		return
+	var from_idx: int = int((data as Dictionary)["from_menu_bag_index"])
+	var res: Dictionary = InventoryManager.discard_bag_slot(from_idx)
+	if bool(res.get("ok", false)):
+		AudioManager.play_sfx(&"ui_click")
+	else:
+		AudioManager.play_sfx(&"error")
+	_bag_info_label.text = String(res.get("message", ""))
+	_refresh_bag_and_profile()
+
+
 func _refresh_if_open() -> void:
 	if visible:
 		_refresh()
@@ -310,7 +332,7 @@ func _on_slot_hovered(idx: int) -> void:
 		var extra: String = " • " + " • ".join(parts) if not parts.is_empty() else ""
 		_bag_info_label.text = "%s (x%d)%s" % [data.display_name, int(slot.get("count", 0)), extra]
 	else:
-		_bag_info_label.text = "Ô trống • Kéo thả để sắp xếp (Ô 1–9 là thanh Hotbar)"
+		_bag_info_label.text = "Ô trống • Kéo thả để sắp xếp • Kéo ra ngoài khung để vứt bỏ"
 
 
 func _on_slot_exited(idx: int) -> void:

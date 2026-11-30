@@ -148,6 +148,11 @@ func is_placed_chest_at(cell: Vector2i) -> bool:
 	return bool(PLACEABLE_SPECS[item_id].get("is_chest", false))
 
 
+func get_chest_id_at(cell: Vector2i) -> String:
+	var prefix: String = _island_instance.instance_id if _island_instance != null else "chest"
+	return "%s:%d,%d" % [prefix, cell.x, cell.y]
+
+
 func get_placed_station_type(cell: Vector2i) -> int:
 	var item_id: StringName = get_placed_item_id(cell)
 	if item_id == &"" or not PLACEABLE_SPECS.has(item_id):
@@ -208,11 +213,17 @@ func try_remove(cell: Vector2i) -> Dictionary:
 	if not _placed_ids.has(cell):
 		return { "ok": false, "message": "" }
 	var item_id: StringName = _placed_ids[cell] as StringName
+	var removing_chest: bool = is_placed_chest_at(cell)
+	var chest_id: String = get_chest_id_at(cell) if removing_chest else ""
+	if removing_chest and not InventoryManager.is_chest_empty(chest_id):
+		return { "ok": false, "message": "Rương vẫn còn vật phẩm bên trong! Hãy lấy hết đồ ra trước khi thu hồi." }
 	if not InventoryManager.can_add_item(item_id, 1):
 		InventoryManager.inventory_full.emit(item_id)
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hồi." }
 
 	InventoryManager.add_item(item_id, 1)
+	if removing_chest:
+		InventoryManager.remove_chest_storage(chest_id)
 	_despawn_placed_node(cell)
 	_erase_cell_from_instance(cell)
 	var data: ItemData = InventoryManager.get_item_data(item_id)

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/tool_pickaxe.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"upgrade_pickaxe_t3"
+display_name = "Nâng cấp Cuốc chim Cấp 3"
+description = "Rèn mũi vàng & tinh thể — phá vỡ đá lớn, mỏ vàng và tinh thể nhanh gấp ba!"
+station = 2
+effect_type = 1
+ingredients = {
+&"bar_gold": 4,
+&"crystal_amethyst": 2
+}
+coin_cost = 280
+output_item_id = &""
+output_count = 1
+target_tool_id = &"tool_pickaxe"
+target_tier = 3
+icon = ExtResource("2_icon")

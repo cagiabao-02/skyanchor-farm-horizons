@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
-[ext_resource type="Texture2D" path="res://assets/sprites/items/sky_anchor.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_balloon.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_recipe")
 recipe_id = &"upgrade_balloon_t2"
 display_name = "Nâng cấp Khinh khí cầu Cấp 2"
-description = "Gia cố khung sắt & buồng đốt — mở tuyến bay tới Đảo Lõi Tinh Thể (có thể Neo trời)!"
+description = "Gia cố khung sắt & buồng đốt — mở tuyến bay tới Thánh Địa Tinh Thể, Đỉnh Vàng & Thảo Nguyên Màu Mỡ!"
 station = 2
 effect_type = 2
 ingredients = {

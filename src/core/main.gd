@@ -141,9 +141,8 @@ func _ready() -> void:
 		_open_welcome_overlay()
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-		_perform_autosave()
+func _notification(_what: int) -> void:
+	pass
 
 
 func _process(delta: float) -> void:
@@ -173,7 +172,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.feedback_emitted.connect(_on_feedback_emitted)
 		home.sleep_requested.connect(_on_sleep_requested)
 		home.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
-		home.storage_requested.connect(func() -> void: _storage_ui.open_storage())
+		home.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 		home.shop_requested.connect(func() -> void: _shop_ui.open_shop())
 		home.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 		home.bridge_repair_requested.connect(_on_bridge_repair_requested)
@@ -190,7 +189,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		_island_container.add_child(expansion)
 		expansion.prompt_changed.connect(_on_prompt_changed)
 		expansion.feedback_emitted.connect(_on_feedback_emitted)
-		expansion.storage_requested.connect(func() -> void: _storage_ui.open_storage())
+		expansion.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 		expansion.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 		expansion.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = expansion
@@ -214,7 +213,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 	visit.prompt_changed.connect(_on_prompt_changed)
 	visit.feedback_emitted.connect(_on_feedback_emitted)
 	visit.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
-	visit.storage_requested.connect(func() -> void: _storage_ui.open_storage())
+	visit.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 	visit.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 	_current_island_node = visit
 	GameManager.current_island_id = instance_id
@@ -369,7 +368,6 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 
 	_refresh_status_hud()
 	_update_daylight()
-	_perform_autosave()
 
 	var tween_in: Tween = create_tween()
 	tween_in.tween_property(_fade_overlay, "color:a", 0.0, 0.95).set_trans(Tween.TRANS_SINE)
@@ -407,7 +405,6 @@ func _on_sleep_requested() -> void:
 	GameManager.restore_energy_full()
 	_refresh_status_hud()
 	_update_daylight()
-	_perform_autosave()
 
 	var tween_in: Tween = create_tween()
 	tween_in.tween_property(_fade_overlay, "color:a", 0.0, 0.4)
@@ -480,7 +477,6 @@ func _on_travel_requested(target_instance_id: String) -> void:
 		_on_feedback_emitted("Khám phá mới! Bạn đã đặt chân lên %s!" % real_dest_name)
 	else:
 		_on_feedback_emitted("Đã đáp xuống %s!" % real_dest_name)
-	_perform_autosave()
 
 
 func _on_prompt_changed(prompt_text: String) -> void:
@@ -527,11 +523,10 @@ func _on_feedback_emitted(message: String, item_ids: Array[StringName] = []) -> 
 
 func _on_island_spawned(_instance: IslandInstance) -> void:
 	_on_feedback_emitted("Một Đảo Bí Ẩn vừa xuất hiện trên chân trời (nhấn M để xem bản đồ)!")
-	_perform_autosave()
 
 
 func _on_island_anchored(_instance_id: String) -> void:
-	_perform_autosave()
+	pass
 
 
 func _on_island_warning(_instance_id: String, reason: String) -> void:
@@ -615,9 +610,6 @@ func _sync_active_island_state() -> void:
 			GameManager.has_saved_player_pos = true
 
 
-func _perform_autosave() -> void:
-	_sync_active_island_state()
-	SaveManager.save_game()
 
 
 func _on_hud_menu_pressed() -> void:
@@ -830,8 +822,6 @@ func _on_bridge_confirm_ok() -> void:
 		return
 	var res: Dictionary = (_current_island_node as HomeIsland).complete_bridge_repair(key)
 	_on_feedback_emitted(String(res.get("message", "")))
-	if bool(res.get("ok", false)):
-		_perform_autosave()
 
 
 func _cross_bridge_to(target_instance_id: String, dest_name: String) -> void:
@@ -857,4 +847,3 @@ func _cross_bridge_to(target_instance_id: String, dest_name: String) -> void:
 	GameManager.pop_control_lock()
 	_is_traveling = false
 	_on_feedback_emitted("Đã tới %s!" % dest_name)
-	_perform_autosave()

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_balloon.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"upgrade_balloon_t3"
+display_name = "Nâng cấp Khinh khí cầu Cấp 3"
+description = "Lắp buồng đốt vàng & lõi tinh thể — chinh phục tầng mây cao nhất bầu trời!"
+station = 2
+effect_type = 2
+ingredients = {
+&"bar_gold": 6,
+&"bar_iron": 8,
+&"crystal_amethyst": 4
+}
+coin_cost = 450
+output_item_id = &""
+output_count = 1
+target_tool_id = &""
+target_tier = 3
+icon = ExtResource("2_icon")

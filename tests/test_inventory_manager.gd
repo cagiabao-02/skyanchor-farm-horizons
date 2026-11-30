@@ -55,5 +55,21 @@ func run() -> Dictionary:
 	_assert_eq(inv.bag_slots[0]["count"], 9, "merged stack count is 5 + 4 = 9")
 	_assert_eq(inv.bag_slots[13].is_empty(), true, "source slot emptied after full merge")
 
+	# Discard bag slot: deletes normal items, blocks protected tools & sky anchor
+	var disc_ok: Dictionary = inv.discard_bag_slot(0)
+	_assert_eq(bool(disc_ok.get("ok", false)), true, "discard_bag_slot removes normal material")
+	_assert_eq(inv.bag_slots[0].is_empty(), true, "discarded slot is now empty")
+	inv.bag_slots[1] = { "item_id": "tool_hoe", "count": 1 }
+	var disc_tool: Dictionary = inv.discard_bag_slot(1)
+	_assert_eq(bool(disc_tool.get("ok", false)), false, "discard_bag_slot blocks discarding tools")
+	_assert_eq(inv.bag_slots[1]["item_id"], "tool_hoe", "protected tool remains in bag")
+
+	# Independent per-chest storage
+	inv.bag_slots[0] = { "item_id": "material_wood", "count": 7 }
+	_assert_eq(inv.transfer_bag_to_storage(0, "home:5,5"), true, "transfer into custom chest home:5,5 succeeds")
+	_assert_eq(inv.is_chest_empty("home:5,5"), false, "chest home:5,5 is no longer empty")
+	_assert_eq(inv.is_chest_empty("home:6,5"), true, "separate chest home:6,5 remains empty")
+	_assert_eq(inv.is_chest_empty(inv.DEFAULT_CHEST_ID), true, "default home chest remains independent")
+
 	inv.free()
 	return { "passed": _passed, "failed": _failed, "errors": _errors }

@@ -7,7 +7,7 @@ signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal sleep_requested()
 signal dock_map_requested()
-signal storage_requested()
+signal storage_requested(chest_id: String)
 signal shop_requested()
 signal crafting_requested(station: RecipeData.StationType)
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
@@ -726,7 +726,7 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		dock_map_requested.emit()
 		return
 	if prop_id == &"storage_chest":
-		storage_requested.emit()
+		storage_requested.emit(InventoryManager.DEFAULT_CHEST_ID)
 		return
 	if prop_id == &"seed_shop":
 		shop_requested.emit()
@@ -1018,7 +1018,7 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 	if _placement_controller == null or not _placement_controller.has_placed_at(target_cell):
 		return
 	if _placement_controller.is_placed_chest_at(target_cell):
-		storage_requested.emit()
+		storage_requested.emit(_placement_controller.get_chest_id_at(target_cell))
 		return
 	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
 	if st_type >= 0:

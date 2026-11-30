@@ -186,6 +186,7 @@ static func build_snapshot_from_managers(
 			"selected_hotbar_index": int(inv_mgr.selected_hotbar_index),
 			"bag_slots": inv_mgr.bag_slots.duplicate(true),
 			"storage_slots": inv_mgr.storage_slots.duplicate(true),
+			"chest_storages": inv_mgr.chest_storages.duplicate(true),
 			"tool_tiers": tool_tiers_out,
 		},
 		"islands": islands_out,
@@ -280,6 +281,19 @@ static func apply_snapshot_to_managers(
 			inv_mgr.storage_slots.append(Dictionary((raw_storage as Array)[i]).duplicate(true))
 		else:
 			inv_mgr.storage_slots.append({})
+
+	inv_mgr.chest_storages.clear()
+	var raw_chests: Variant = inv_d.get("chest_storages", {})
+	if raw_chests is Dictionary:
+		for cid in (raw_chests as Dictionary).keys():
+			var raw_arr: Variant = (raw_chests as Dictionary)[cid]
+			var norm: Array[Dictionary] = []
+			for i in range(inv_mgr.STORAGE_SLOT_COUNT):
+				if raw_arr is Array and i < (raw_arr as Array).size() and (raw_arr as Array)[i] is Dictionary:
+					norm.append(Dictionary((raw_arr as Array)[i]).duplicate(true))
+				else:
+					norm.append({})
+			inv_mgr.chest_storages[String(cid)] = norm
 
 	inv_mgr.inventory_changed.emit()
 	inv_mgr.storage_changed.emit()

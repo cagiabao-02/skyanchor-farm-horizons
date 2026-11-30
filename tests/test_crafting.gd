@@ -25,9 +25,9 @@ func run() -> Dictionary:
 	var furnace_recipes: Array = inv.get_recipes_for_station(RecipeData.StationType.FURNACE)
 	var wb_recipes: Array = inv.get_recipes_for_station(RecipeData.StationType.WORKBENCH)
 	var up_recipes: Array = inv.get_recipes_for_station(RecipeData.StationType.UPGRADE_BENCH)
-	_assert_eq(furnace_recipes.size(), 2, "furnace has 2 smelting recipes")
+	_assert_eq(furnace_recipes.size(), 3, "furnace has 3 smelting recipes")
 	_assert_eq(wb_recipes.size(), 5, "workbench has 5 crafting recipes")
-	_assert_eq(up_recipes.size(), 3, "upgrade bench has 3 upgrade recipes")
+	_assert_eq(up_recipes.size(), 6, "upgrade bench has 6 upgrade recipes")
 
 	# 2. Smelting fails when missing ingredients
 	var fail_smelt: Dictionary = inv.craft_recipe(&"smelt_iron_bar", 1)

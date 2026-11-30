@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_decor_flower_bed"
+display_name = "Bụi hoa trang trí (x2)"
+description = "Thảm hoa mềm mại có thể đi ngang qua — trang trí hai bên lối đi cực đẹp!"
+station = 0
+effect_type = 0
+ingredients = {
+&"forage_mushroom": 1,
+&"material_wood": 2
+}
+coin_cost = 0
+output_item_id = &"decor_flower_bed"
+output_count = 2
+target_tool_id = &""
+target_tier = 2

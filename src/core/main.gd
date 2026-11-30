@@ -621,7 +621,7 @@ func _on_hud_menu_pressed() -> void:
 
 
 func _open_pause_menu() -> void:
-	_game_menu_ui.open_menu(2)
+	_game_menu_ui.open_menu(3)
 
 
 func _close_pause_menu() -> void:
@@ -700,6 +700,7 @@ func _execute_new_game() -> void:
 	IslandManager.reset_world()
 	InventoryManager.reset_bag()
 	InventoryManager.reset_storage()
+	InventoryManager.reset_collection()
 	InventoryManager.tool_tiers.clear()
 	InventoryManager.coins = 100
 	InventoryManager.seed_starter_loadout()

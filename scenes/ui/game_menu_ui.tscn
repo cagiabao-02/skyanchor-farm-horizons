@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/ui/game_menu_ui.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_tab_bag.png" id="2_tab_bag"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_tab_audio.png" id="5_tab_audio"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_close_x.tres" id="6_close_x"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_coin.png" id="7_coin"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_tab_collection.png" id="8_tab_collection"]
 
 [node name="GameMenuUI" type="Control"]
 visible = false
@@ -62,6 +63,14 @@ layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 icon = ExtResource("3_tab_map")
+icon_alignment = 1
+
+[node name="TabCollectionButton" type="Button" parent="Center/MenuShell/TabStrip"]
+custom_minimum_size = Vector2(36, 22)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+icon = ExtResource("8_tab_collection")
 icon_alignment = 1
 
 [node name="TabSaveButton" type="Button" parent="Center/MenuShell/TabStrip"]
@@ -216,6 +225,83 @@ size_flags_horizontal = 4
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "Mở Bản đồ chi tiết (M)"
+
+[node name="CollectionPage" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CollectionTopBar" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/CollectionPage"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="CatCropsBtn" type="Button" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "Nông sản"
+
+[node name="CatMaterialsBtn" type="Button" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+text = "Khoáng sản"
+
+[node name="CatIslandsBtn" type="Button" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+text = "Đảo bay"
+
+[node name="CatRecipesBtn" type="Button" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+text = "Công thức"
+
+[node name="CollectionProgressLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.36, 0.22, 0.16, 1)
+theme_override_font_sizes/font_size = 9
+text = "0/0"
+horizontal_alignment = 2
+
+[node name="CollectionScroll" type="ScrollContainer" parent="Center/MenuShell/MainPanel/Pages/CollectionPage"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CollectionContent" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="CollectionGrid" type="GridContainer" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionScroll/CollectionContent"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 9
+
+[node name="CollectionIslandList" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionScroll/CollectionContent"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="CollectionInfoLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/CollectionPage"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.24, 0.18, 1)
+theme_override_font_sizes/font_size = 10
+text = "Rê chuột vào ô để xem thông tin chi tiết"
+horizontal_alignment = 1
+clip_text = true
 
 [node name="SavePage" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages"]
 visible = false

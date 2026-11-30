@@ -147,6 +147,10 @@ static func build_snapshot_from_managers(
 	for u in island_mgr.unlock_flags:
 		unlock_arr.append(String(u))
 
+	var discovered_islands_arr: Array[String] = []
+	for di in island_mgr.discovered_island_ids:
+		discovered_islands_arr.append(String(di))
+
 	var recent_arr: Array[String] = []
 	for r in island_mgr.recent_spawn_ids:
 		recent_arr.append(String(r))
@@ -154,6 +158,14 @@ static func build_snapshot_from_managers(
 	var tool_tiers_out: Dictionary = {}
 	for k in inv_mgr.tool_tiers.keys():
 		tool_tiers_out[String(k)] = int(inv_mgr.tool_tiers[k])
+
+	var discovered_items_out: Dictionary = {}
+	for k in inv_mgr.discovered_items.keys():
+		discovered_items_out[String(k)] = int(inv_mgr.discovered_items[k])
+
+	var crafted_recipes_out: Dictionary = {}
+	for k in inv_mgr.crafted_recipes.keys():
+		crafted_recipes_out[String(k)] = int(inv_mgr.crafted_recipes[k])
 
 	var islands_out: Dictionary = {}
 	for inst_id in island_mgr.active_instances.keys():
@@ -177,6 +189,7 @@ static func build_snapshot_from_managers(
 			"player_y": float(game_mgr.saved_player_pos.y) if game_mgr != null else 0.0,
 			"energy": int(game_mgr.get("energy")) if (game_mgr != null and game_mgr.get("energy") != null) else 100,
 			"unlock_flags": unlock_arr,
+			"discovered_island_ids": discovered_islands_arr,
 			"recent_spawn_ids": recent_arr,
 			"departed_history": island_mgr.departed_history.duplicate(true),
 			"notification_log": island_mgr.notification_log.duplicate(true),
@@ -188,6 +201,8 @@ static func build_snapshot_from_managers(
 			"storage_slots": inv_mgr.storage_slots.duplicate(true),
 			"chest_storages": inv_mgr.chest_storages.duplicate(true),
 			"tool_tiers": tool_tiers_out,
+			"discovered_items": discovered_items_out,
+			"crafted_recipes": crafted_recipes_out,
 		},
 		"islands": islands_out,
 	}
@@ -230,6 +245,12 @@ static func apply_snapshot_to_managers(
 		for f in raw_flags:
 			island_mgr.unlock_flags.append(StringName(String(f)))
 
+	island_mgr.discovered_island_ids.clear()
+	var raw_disc_isl: Variant = world_d.get("discovered_island_ids", [])
+	if raw_disc_isl is Array:
+		for di in raw_disc_isl:
+			island_mgr.record_island_type_discovered(StringName(String(di)))
+
 	island_mgr.recent_spawn_ids.clear()
 	var raw_recent: Variant = world_d.get("recent_spawn_ids", [])
 	if raw_recent is Array:
@@ -255,6 +276,8 @@ static func apply_snapshot_to_managers(
 		if raw_inst is Dictionary:
 			var inst: IslandInstance = IslandInstance.from_dict(raw_inst as Dictionary)
 			island_mgr.active_instances[inst.instance_id] = inst
+			if inst.discovered and inst.data_id != island_mgr.HOME_DATA_ID:
+				island_mgr.record_island_type_discovered(inst.data_id)
 	island_mgr._ensure_home_instance()
 
 	# 3. Restore InventoryManager
@@ -295,8 +318,30 @@ static func apply_snapshot_to_managers(
 					norm.append({})
 			inv_mgr.chest_storages[String(cid)] = norm
 
+	inv_mgr.discovered_items.clear()
+	var raw_disc_items: Variant = inv_d.get("discovered_items", {})
+	if raw_disc_items is Dictionary:
+		for ik in (raw_disc_items as Dictionary).keys():
+			inv_mgr.discovered_items[StringName(String(ik))] = int((raw_disc_items as Dictionary)[ik])
+	# Backfill discovered items from existing bag/storage for older saves
+	for slot in inv_mgr.bag_slots:
+		var sid: StringName = StringName(slot.get("item_id", ""))
+		if sid != &"" and not inv_mgr.discovered_items.has(sid):
+			inv_mgr.discovered_items[sid] = maxi(1, int(slot.get("count", 1)))
+	for slot in inv_mgr.storage_slots:
+		var sid: StringName = StringName(slot.get("item_id", ""))
+		if sid != &"" and not inv_mgr.discovered_items.has(sid):
+			inv_mgr.discovered_items[sid] = maxi(1, int(slot.get("count", 1)))
+
+	inv_mgr.crafted_recipes.clear()
+	var raw_crafted: Variant = inv_d.get("crafted_recipes", {})
+	if raw_crafted is Dictionary:
+		for rk in (raw_crafted as Dictionary).keys():
+			inv_mgr.crafted_recipes[StringName(String(rk))] = int((raw_crafted as Dictionary)[rk])
+
 	inv_mgr.inventory_changed.emit()
 	inv_mgr.storage_changed.emit()
+	inv_mgr.collection_updated.emit()
 	inv_mgr.coins_changed.emit(inv_mgr.coins)
 	inv_mgr.hotbar_slot_changed.emit(inv_mgr.selected_hotbar_index)
 

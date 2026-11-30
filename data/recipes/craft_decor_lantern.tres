@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_decor_lantern"
+display_name = "Đèn lồng gỗ"
+description = "Cột đèn lồng tự động phát ánh sáng vàng ấm áp mỗi khi trời tối!"
+station = 0
+effect_type = 0
+ingredients = {
+&"bar_iron": 1,
+&"material_wood": 4,
+&"ore_coal": 1
+}
+coin_cost = 0
+output_item_id = &"decor_lantern"
+output_count = 1
+target_tool_id = &""
+target_tier = 2

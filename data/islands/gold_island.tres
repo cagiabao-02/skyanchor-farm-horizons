@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"gold_island"
+display_name = "Đỉnh Vàng Rực Nắng"
+archetype = 5
+description = "Hòn đảo ánh kim lấp lánh giàu mạch quặng vàng, than đá và rương kho báu. Cần Cuốc chim Cấp 2 trở lên để khai thác mạch vàng!"
+scene_paths = Array[String](["res://scenes/islands/gold_01.tscn"])
+spawn_weight = 24
+required_balloon_tier = 2
+unlock_flag = &""
+can_anchor = false
+accessible_duration_days = 2
+preview_resources = Array[String](["Quặng vàng", "Quặng sắt", "Than", "Rương báu"])
+badge_color = Color(0.96, 0.80, 0.34, 1)

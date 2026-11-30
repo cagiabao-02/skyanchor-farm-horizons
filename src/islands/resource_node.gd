@@ -10,6 +10,7 @@ const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_b
 const SMALL_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
 const SMALL_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
 const SMALL_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
+const SMALL_GOLD_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_gold.png")
 const SMALL_CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
 const STUMP_REGION: Rect2 = Rect2(64, 32, 16, 16)
 
@@ -25,6 +26,8 @@ enum NodeKind {
 	LARGE_CRYSTAL,
 	MUSHROOM,
 	CHEST,
+	GOLD_ORE,
+	LARGE_GOLD_ORE,
 }
 
 var marker_id: String = ""
@@ -99,6 +102,15 @@ func convert_to_stump(saved_hp: int = 2) -> void:
 		drop_max = 2
 		if _sprite != null:
 			_sprite.texture = SMALL_COAL_TEX
+			_sprite.region_enabled = false
+			_sprite.offset = Vector2(0, -3)
+	elif node_kind == NodeKind.LARGE_GOLD_ORE:
+		display_name = "Mảnh quặng vàng nhỏ"
+		drop_item_id = &"ore_gold"
+		drop_min = 1
+		drop_max = 2
+		if _sprite != null:
+			_sprite.texture = SMALL_GOLD_TEX
 			_sprite.region_enabled = false
 			_sprite.offset = Vector2(0, -3)
 	elif node_kind == NodeKind.LARGE_CRYSTAL:
@@ -193,6 +205,7 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		or node_kind == NodeKind.LARGE_STONE
 		or node_kind == NodeKind.LARGE_IRON_ORE
 		or node_kind == NodeKind.LARGE_COAL_ORE
+		or node_kind == NodeKind.LARGE_GOLD_ORE
 		or node_kind == NodeKind.LARGE_CRYSTAL
 	):
 		convert_to_stump(2)

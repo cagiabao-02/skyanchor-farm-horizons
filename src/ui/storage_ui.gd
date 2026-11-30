@@ -17,6 +17,8 @@ var _bag_icons: Array[TextureRect] = []
 var _bag_counts: Array[Label] = []
 var _storage_icons: Array[TextureRect] = []
 var _storage_counts: Array[Label] = []
+var _storage_panels: Array[StorageSlotPanel] = []
+var _active_chest_id: String = InventoryManager.DEFAULT_CHEST_ID
 var _sb_normal: StyleBoxTexture = null
 var _sb_hover: StyleBoxTexture = null
 
@@ -24,10 +26,11 @@ var _sb_hover: StyleBoxTexture = null
 class StorageSlotPanel extends PanelContainer:
 	var slot_index: int = -1
 	var is_bag: bool = true
+	var chest_id: String = InventoryManager.DEFAULT_CHEST_ID
 	var on_drop_callback: Callable
 
 	func _get_drag_data(_at_position: Vector2) -> Variant:
-		var arr: Array[Dictionary] = InventoryManager.bag_slots if is_bag else InventoryManager.storage_slots
+		var arr: Array[Dictionary] = InventoryManager.bag_slots if is_bag else InventoryManager.get_chest_slots(chest_id)
 		if slot_index < 0 or slot_index >= arr.size():
 			return null
 		var slot: Dictionary = arr[slot_index]
@@ -98,7 +101,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func open_storage() -> void:
+func open_storage(chest_id: String = InventoryManager.DEFAULT_CHEST_ID) -> void:
+	_active_chest_id = chest_id if not chest_id.is_empty() else InventoryManager.DEFAULT_CHEST_ID
+	for p in _storage_panels:
+		p.chest_id = _active_chest_id
 	if not visible:
 		visible = true
 		GameManager.push_control_lock()
@@ -168,12 +174,14 @@ func _build_grid(
 		panel.mouse_exited.connect(func() -> void: panel.add_theme_stylebox_override("panel", _sb_normal))
 
 		grid.add_child(panel)
+		if not is_bag:
+			_storage_panels.append(panel)
 		icons_out.append(icon)
 		counts_out.append(cnt_lbl)
 
 
 func _on_slot_dropped(from_is_bag: bool, from_index: int, to_is_bag: bool, to_index: int) -> void:
-	if InventoryManager.swap_or_merge_container_slots(from_is_bag, from_index, to_is_bag, to_index):
+	if InventoryManager.swap_or_merge_container_slots(from_is_bag, from_index, to_is_bag, to_index, _active_chest_id):
 		AudioManager.play_sfx(&"ui_click")
 		_refresh()
 
@@ -184,12 +192,12 @@ func _on_slot_clicked(event: InputEvent, index: int, is_bag: bool) -> void:
 		var is_quick_click: bool = (not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT) or (mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT)
 		if is_quick_click:
 			if is_bag:
-				if InventoryManager.transfer_bag_to_storage(index):
+				if InventoryManager.transfer_bag_to_storage(index, _active_chest_id):
 					AudioManager.play_sfx(&"ui_click")
 				else:
-					_info_label.text = "Kho đã đầy hoặc ô trống!"
+					_info_label.text = "Rương đã đầy hoặc ô trống!"
 			else:
-				if InventoryManager.transfer_storage_to_bag(index):
+				if InventoryManager.transfer_storage_to_bag(index, _active_chest_id):
 					AudioManager.play_sfx(&"ui_click")
 				else:
 					_info_label.text = "Túi đồ đã đầy hoặc ô trống!"
@@ -197,14 +205,14 @@ func _on_slot_clicked(event: InputEvent, index: int, is_bag: bool) -> void:
 
 func _on_slot_hovered(panel: PanelContainer, index: int, is_bag: bool) -> void:
 	panel.add_theme_stylebox_override("panel", _sb_hover)
-	var arr: Array[Dictionary] = InventoryManager.bag_slots if is_bag else InventoryManager.storage_slots
+	var arr: Array[Dictionary] = InventoryManager.bag_slots if is_bag else InventoryManager.get_chest_slots(_active_chest_id)
 	if index < 0 or index >= arr.size():
 		return
 	var slot: Dictionary = arr[index]
 	var item_id: StringName = StringName(slot.get("item_id", ""))
 	var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
 	if data != null:
-		var action_hint: String = "Click để cất vào Kho" if is_bag else "Click để lấy ra Túi"
+		var action_hint: String = "Click để cất vào Rương" if is_bag else "Click để lấy ra Túi"
 		_info_label.text = "%s (x%d) • %s" % [data.display_name, int(slot.get("count", 0)), action_hint]
 	else:
 		_info_label.text = "Ô trống"
@@ -212,7 +220,7 @@ func _on_slot_hovered(panel: PanelContainer, index: int, is_bag: bool) -> void:
 
 func _refresh() -> void:
 	_refresh_container(InventoryManager.bag_slots, _bag_icons, _bag_counts)
-	_refresh_container(InventoryManager.storage_slots, _storage_icons, _storage_counts)
+	_refresh_container(InventoryManager.get_chest_slots(_active_chest_id), _storage_icons, _storage_counts)
 
 
 func _refresh_container(arr: Array[Dictionary], icons: Array[TextureRect], counts: Array[Label]) -> void:

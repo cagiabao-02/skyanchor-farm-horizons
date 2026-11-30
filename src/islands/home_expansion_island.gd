@@ -6,7 +6,7 @@ extends Node2D
 
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
-signal storage_requested()
+signal storage_requested(chest_id: String)
 signal crafting_requested(station: RecipeData.StationType)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
@@ -874,7 +874,7 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 	if _placement_controller == null or not _placement_controller.has_placed_at(target_cell):
 		return
 	if _placement_controller.is_placed_chest_at(target_cell):
-		storage_requested.emit()
+		storage_requested.emit(_placement_controller.get_chest_id_at(target_cell))
 		return
 	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
 	if st_type >= 0:

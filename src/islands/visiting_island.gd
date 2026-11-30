@@ -6,7 +6,7 @@ extends Node2D
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal dock_map_requested()
-signal storage_requested()
+signal storage_requested(chest_id: String)
 signal crafting_requested(station: RecipeData.StationType)
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
@@ -21,6 +21,8 @@ const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/or
 const LARGE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_coal.png")
 const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
 const LARGE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_iron.png")
+const ORE_GOLD_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_gold.png")
+const LARGE_GOLD_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_ore_gold.png")
 const CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/node_crystal_amethyst.png")
 const LARGE_CRYSTAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_crystal_amethyst.png")
 const PEDESTAL_TEX: Texture2D = preload("res://assets/sprites/buildings/sky_anchor_pedestal.png")
@@ -34,6 +36,17 @@ const CHEST_LOOT_TABLE: Array[Dictionary] = [
 	{ "item_id": &"ore_iron", "min": 2, "max": 4, "coins_min": 15, "coins_max": 40 },
 	{ "item_id": &"ore_coal", "min": 2, "max": 5, "coins_min": 20, "coins_max": 40 },
 	{ "item_id": &"material_wood", "min": 4, "max": 8, "coins_min": 20, "coins_max": 45 },
+]
+const FERTILE_CHEST_LOOT_TABLE: Array[Dictionary] = [
+	{ "item_id": &"seed_starfruit", "min": 1, "max": 2, "coins_min": 35, "coins_max": 70 },
+	{ "item_id": &"seed_starfruit", "min": 1, "max": 2, "coins_min": 40, "coins_max": 80 },
+	{ "item_id": &"seed_pumpkin", "min": 2, "max": 3, "coins_min": 30, "coins_max": 60 },
+	{ "item_id": &"seed_potato", "min": 2, "max": 4, "coins_min": 25, "coins_max": 55 },
+]
+const GOLD_CHEST_LOOT_TABLE: Array[Dictionary] = [
+	{ "item_id": &"ore_gold", "min": 2, "max": 4, "coins_min": 45, "coins_max": 90 },
+	{ "item_id": &"bar_iron", "min": 1, "max": 3, "coins_min": 40, "coins_max": 80 },
+	{ "item_id": &"seed_starfruit", "min": 1, "max": 1, "coins_min": 50, "coins_max": 100 },
 ]
 
 @export var island_width: int = 26
@@ -322,10 +335,17 @@ func _populate_from_instance() -> void:
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = island_instance.seed
+	var max_chests: int = 3 if (archetype_override == IslandData.IslandArchetype.WILD or archetype_override == IslandData.IslandArchetype.FERTILE) else 2
+	var spawned_chests: int = 0
 
 	for marker in markers:
 		var m_id: String = String(marker.name)
 		var kind: ResourceNode.NodeKind = _roll_kind_for_archetype(rng, archetype_override)
+		if kind == ResourceNode.NodeKind.CHEST:
+			if spawned_chests >= max_chests:
+				kind = _chest_fallback_kind(archetype_override)
+			else:
+				spawned_chests += 1
 
 		var saved: Variant = island_instance.node_states.get(m_id, null)
 		if saved is Dictionary and bool(saved.get("depleted", false)):
@@ -360,6 +380,11 @@ func _populate_from_instance() -> void:
 			if cx <= 1 and abs(cy - 6) <= 1:
 				continue
 			var kind: ResourceNode.NodeKind = _roll_kind_for_archetype(scatter_rng, archetype_override)
+			if kind == ResourceNode.NodeKind.CHEST:
+				if spawned_chests >= max_chests:
+					kind = _chest_fallback_kind(archetype_override)
+				else:
+					spawned_chests += 1
 			var min_dist: float = 2.1 if kind == ResourceNode.NodeKind.TREE else 1.4
 			var too_close: bool = false
 			for existing_cell in _nodes_by_cell.keys():
@@ -426,35 +451,65 @@ static func roll_kind_deterministic(seed_val: int, marker_index: int, arch: Isla
 	return last_kind
 
 
+static func _chest_fallback_kind(arch: IslandData.IslandArchetype) -> ResourceNode.NodeKind:
+	match arch:
+		IslandData.IslandArchetype.FOREST, IslandData.IslandArchetype.FERTILE, IslandData.IslandArchetype.WILD:
+			return ResourceNode.NodeKind.MUSHROOM
+		IslandData.IslandArchetype.GOLD:
+			return ResourceNode.NodeKind.GOLD_ORE
+		_:
+			return ResourceNode.NodeKind.STONE
+
+
 static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandData.IslandArchetype) -> ResourceNode.NodeKind:
 	var r: int = rng.randi_range(1, 100)
 	match arch:
 		IslandData.IslandArchetype.FOREST:
-			if r <= 56:
+			if r <= 58:
 				return ResourceNode.NodeKind.TREE
-			if r <= 82:
+			if r <= 85:
 				return ResourceNode.NodeKind.MUSHROOM
-			if r <= 92:
+			if r <= 97:
 				return ResourceNode.NodeKind.STONE
 			return ResourceNode.NodeKind.CHEST
 		IslandData.IslandArchetype.STONE_IRON:
-			if r <= 20:
+			if r <= 21:
 				return ResourceNode.NodeKind.STONE
-			if r <= 38:
+			if r <= 39:
 				return ResourceNode.NodeKind.LARGE_STONE
-			if r <= 58:
+			if r <= 60:
 				return ResourceNode.NodeKind.IRON_ORE
-			if r <= 76:
+			if r <= 78:
 				return ResourceNode.NodeKind.LARGE_IRON_ORE
-			if r <= 86:
+			if r <= 88:
 				return ResourceNode.NodeKind.COAL_ORE
-			if r <= 94:
+			if r <= 97:
 				return ResourceNode.NodeKind.LARGE_COAL_ORE
 			return ResourceNode.NodeKind.CHEST
-		IslandData.IslandArchetype.WILD:
-			if r <= 24:
+		IslandData.IslandArchetype.FERTILE:
+			if r <= 6:
 				return ResourceNode.NodeKind.CHEST
-			if r <= 56:
+			if r <= 52:
+				return ResourceNode.NodeKind.MUSHROOM
+			if r <= 88:
+				return ResourceNode.NodeKind.TREE
+			return ResourceNode.NodeKind.STONE
+		IslandData.IslandArchetype.GOLD:
+			if r <= 30:
+				return ResourceNode.NodeKind.GOLD_ORE
+			if r <= 52:
+				return ResourceNode.NodeKind.LARGE_GOLD_ORE
+			if r <= 70:
+				return ResourceNode.NodeKind.IRON_ORE
+			if r <= 84:
+				return ResourceNode.NodeKind.COAL_ORE
+			if r <= 96:
+				return ResourceNode.NodeKind.STONE
+			return ResourceNode.NodeKind.CHEST
+		IslandData.IslandArchetype.WILD:
+			if r <= 7:
+				return ResourceNode.NodeKind.CHEST
+			if r <= 52:
 				return ResourceNode.NodeKind.TREE
 			if r <= 78:
 				return ResourceNode.NodeKind.MUSHROOM
@@ -462,19 +517,19 @@ static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandDat
 				return ResourceNode.NodeKind.STONE
 			return ResourceNode.NodeKind.COAL_ORE
 		IslandData.IslandArchetype.SPECIAL_ANCHORABLE:
-			if r <= 14:
+			if r <= 15:
 				return ResourceNode.NodeKind.CRYSTAL
-			if r <= 22:
+			if r <= 24:
 				return ResourceNode.NodeKind.LARGE_CRYSTAL
-			if r <= 44:
+			if r <= 46:
 				return ResourceNode.NodeKind.TREE
-			if r <= 62:
+			if r <= 64:
 				return ResourceNode.NodeKind.STONE
-			if r <= 76:
+			if r <= 78:
 				return ResourceNode.NodeKind.IRON_ORE
-			if r <= 88:
+			if r <= 90:
 				return ResourceNode.NodeKind.COAL_ORE
-			if r <= 94:
+			if r <= 97:
 				return ResourceNode.NodeKind.MUSHROOM
 			return ResourceNode.NodeKind.CHEST
 		_:
@@ -558,6 +613,28 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = 5
 			node.hit_color = Color(0.88, 0.74, 0.56)
 			node.setup_visual(LARGE_IRON_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
+		ResourceNode.NodeKind.GOLD_ORE:
+			node.display_name = "Mạch quặng vàng"
+			node.max_hp = 5
+			node.hp = 5
+			node.required_tool_id = &"tool_pickaxe"
+			node.required_tool_tier = 2
+			node.drop_item_id = &"ore_gold"
+			node.drop_min = 1
+			node.drop_max = 3
+			node.hit_color = Color(0.98, 0.84, 0.36)
+			node.setup_visual(ORE_GOLD_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+		ResourceNode.NodeKind.LARGE_GOLD_ORE:
+			node.display_name = "Mỏ vàng lớn"
+			node.max_hp = 8
+			node.hp = 8
+			node.required_tool_id = &"tool_pickaxe"
+			node.required_tool_tier = 2
+			node.drop_item_id = &"ore_gold"
+			node.drop_min = 2
+			node.drop_max = 4
+			node.hit_color = Color(1.0, 0.88, 0.42)
+			node.setup_visual(LARGE_GOLD_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
 		ResourceNode.NodeKind.CRYSTAL:
 			node.display_name = "Cụm Tinh Thể Tím"
 			node.max_hp = 4
@@ -588,7 +665,16 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.hit_color = Color(0.84, 0.56, 0.54)
 			var m_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 			m_rng.seed = (island_instance.seed if island_instance != null else 1) ^ m_id.hash()
-			if m_rng.randi_range(1, 100) <= 45:
+			if archetype_override == IslandData.IslandArchetype.FERTILE:
+				var f_roll: int = m_rng.randi_range(1, 100)
+				if f_roll <= 22:
+					node.bonus_item_id = &"seed_starfruit"
+					node.bonus_count = 1
+				elif f_roll <= 62:
+					var fertile_seeds: Array[StringName] = [&"seed_pumpkin", &"seed_potato", &"seed_carrot"]
+					node.bonus_item_id = fertile_seeds[m_rng.randi_range(0, fertile_seeds.size() - 1)]
+					node.bonus_count = 1
+			elif m_rng.randi_range(1, 100) <= 45:
 				var wild_seeds: Array[StringName] = [&"seed_turnip", &"seed_carrot", &"seed_potato"]
 				node.bonus_item_id = wild_seeds[m_rng.randi_range(0, wild_seeds.size() - 1)]
 				node.bonus_count = 1
@@ -599,7 +685,12 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.hp = 1
 			var c_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 			c_rng.seed = (island_instance.seed if island_instance != null else 1) ^ m_id.hash()
-			var entry: Dictionary = CHEST_LOOT_TABLE[c_rng.randi_range(0, CHEST_LOOT_TABLE.size() - 1)]
+			var loot_table: Array[Dictionary] = CHEST_LOOT_TABLE
+			if archetype_override == IslandData.IslandArchetype.FERTILE:
+				loot_table = FERTILE_CHEST_LOOT_TABLE
+			elif archetype_override == IslandData.IslandArchetype.GOLD:
+				loot_table = GOLD_CHEST_LOOT_TABLE
+			var entry: Dictionary = loot_table[c_rng.randi_range(0, loot_table.size() - 1)]
 			node.drop_item_id = entry["item_id"]
 			node.drop_min = int(entry["min"])
 			node.drop_max = int(entry["max"])
@@ -735,7 +826,7 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 	if _placement_controller == null or not _placement_controller.has_placed_at(target_cell):
 		return
 	if _placement_controller.is_placed_chest_at(target_cell):
-		storage_requested.emit()
+		storage_requested.emit(_placement_controller.get_chest_id_at(target_cell))
 		return
 	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
 	if st_type >= 0:

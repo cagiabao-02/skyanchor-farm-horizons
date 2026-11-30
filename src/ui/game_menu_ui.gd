@@ -27,6 +27,7 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _menu_shell: VBoxContainer = $Center/MenuShell
 @onready var _tab_bag_btn: Button = $Center/MenuShell/TabStrip/TabBagButton
 @onready var _tab_map_btn: Button = $Center/MenuShell/TabStrip/TabMapButton
+@onready var _tab_collection_btn: Button = $Center/MenuShell/TabStrip/TabCollectionButton
 @onready var _tab_save_btn: Button = $Center/MenuShell/TabStrip/TabSaveButton
 @onready var _tab_audio_btn: Button = $Center/MenuShell/TabStrip/TabAudioButton
 @onready var _close_btn: Button = $Center/MenuShell/TabStrip/CloseButton
@@ -44,6 +45,16 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _islands_list: VBoxContainer = $Center/MenuShell/MainPanel/Pages/MapPage/IslandsScroll/IslandsList
 @onready var _open_full_map_btn: Button = $Center/MenuShell/MainPanel/Pages/MapPage/OpenFullMapButton
 
+@onready var _collection_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/CollectionPage
+@onready var _cat_crops_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatCropsBtn
+@onready var _cat_materials_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatMaterialsBtn
+@onready var _cat_islands_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatIslandsBtn
+@onready var _cat_recipes_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatRecipesBtn
+@onready var _collection_progress_label: Label = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CollectionProgressLabel
+@onready var _collection_grid: GridContainer = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionScroll/CollectionContent/CollectionGrid
+@onready var _collection_island_list: VBoxContainer = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionScroll/CollectionContent/CollectionIslandList
+@onready var _collection_info_label: Label = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionInfoLabel
+
 @onready var _save_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/SavePage
 @onready var _save_status_label: Label = $Center/MenuShell/MainPanel/Pages/SavePage/SaveStatusLabel
 @onready var _save_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/SaveButton
@@ -58,7 +69,9 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _reduce_shake_check: CheckButton = $Center/MenuShell/MainPanel/Pages/AudioPage/ReduceShakeCheck
 
 var _current_tab: int = 0
+var _current_collection_cat: int = 0
 var _tab_buttons: Array[Button] = []
+var _collection_cat_buttons: Array[Button] = []
 var _pages: Array[Control] = []
 var _slot_panels: Array[PanelContainer] = []
 var _slot_icons: Array[TextureRect] = []
@@ -108,13 +121,20 @@ func _ready() -> void:
 	_sb_tab_active = _make_box(TAB_TEX_ACTIVE, 5.0, 5.0, 4.0, 2.0)
 	_sb_tab_inactive = _make_box(TAB_TEX_INACTIVE, 5.0, 5.0, 5.0, 2.0)
 
-	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_save_btn, _tab_audio_btn]
-	_pages = [_bag_page, _map_page, _save_page, _audio_page]
+	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_collection_btn, _tab_save_btn, _tab_audio_btn]
+	_pages = [_bag_page, _map_page, _collection_page, _save_page, _audio_page]
+	_collection_cat_buttons = [_cat_crops_btn, _cat_materials_btn, _cat_islands_btn, _cat_recipes_btn]
 
 	for idx in range(_tab_buttons.size()):
 		_tab_buttons[idx].pressed.connect(func() -> void:
 			AudioManager.play_sfx(&"ui_click")
 			select_tab(idx)
+		)
+
+	for c_idx in range(_collection_cat_buttons.size()):
+		_collection_cat_buttons[c_idx].pressed.connect(func() -> void:
+			AudioManager.play_sfx(&"ui_click")
+			_select_collection_category(c_idx)
 		)
 
 	_save_btn.icon = ICON_MENU_SAVE
@@ -157,8 +177,10 @@ func _ready() -> void:
 
 	_build_bag_grid()
 	InventoryManager.inventory_changed.connect(_refresh_if_open)
+	InventoryManager.collection_updated.connect(_refresh_if_open)
 	InventoryManager.coins_changed.connect(func(_c: int) -> void: _refresh_if_open())
 	GameManager.energy_changed.connect(func(_cur: int, _m: int) -> void: _refresh_if_open())
+	_select_collection_category(0)
 	select_tab(0)
 
 
@@ -258,6 +280,8 @@ func _refresh() -> void:
 	_refresh_bag_and_profile()
 	if _current_tab == 1:
 		_refresh_islands_list()
+	elif _current_tab == 2:
+		_refresh_collection_page()
 
 
 func _build_bag_grid() -> void:
@@ -401,3 +425,187 @@ func _refresh_islands_list() -> void:
 		var here_tag: String = " [Đang ở đây]" if inst.instance_id == GameManager.current_island_id else ""
 		row.text = "• %s — %s%s" % [name_str, status, here_tag]
 		_islands_list.add_child(row)
+
+
+func _select_collection_category(cat_idx: int) -> void:
+	_current_collection_cat = clampi(cat_idx, 0, _collection_cat_buttons.size() - 1)
+	for i in range(_collection_cat_buttons.size()):
+		var is_active: bool = (i == _current_collection_cat)
+		var btn: Button = _collection_cat_buttons[i]
+		btn.button_pressed = is_active
+		var sb: StyleBoxTexture = _sb_tab_active if is_active else _sb_tab_inactive
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", sb)
+		btn.add_theme_stylebox_override("pressed", sb)
+		btn.add_theme_stylebox_override("hover_pressed", sb)
+		btn.modulate = Color.WHITE if is_active else Color(0.90, 0.86, 0.82, 1.0)
+	_refresh_collection_page()
+
+
+func _refresh_collection_page() -> void:
+	for child in _collection_grid.get_children():
+		child.queue_free()
+	for child in _collection_island_list.get_children():
+		child.queue_free()
+
+	_collection_info_label.text = "Rê chuột vào ô để xem thông tin chi tiết"
+
+	if _current_collection_cat == 2:
+		_collection_grid.visible = false
+		_collection_island_list.visible = true
+		_refresh_collection_islands()
+		return
+
+	_collection_grid.visible = true
+	_collection_island_list.visible = false
+
+	var discovered_cnt: int = 0
+	var total_cnt: int = 0
+
+	if _current_collection_cat == 3:
+		# Recipes collection
+		var recipes: Array[RecipeData] = InventoryManager.get_all_registered_recipes()
+		total_cnt = recipes.size()
+		for r in recipes:
+			var times: int = int(InventoryManager.crafted_recipes.get(r.recipe_id, 0))
+			var unlocked: bool = times > 0
+			if unlocked:
+				discovered_cnt += 1
+			var tex: Texture2D = r.icon
+			if tex == null and r.output_item_id != &"":
+				var od: ItemData = InventoryManager.get_item_data(r.output_item_id)
+				tex = od.icon if od != null else null
+			var info: String = (
+				"%s (%s) • Đã chế tạo: %d lần" % [r.display_name, r.get_station_label(), times]
+				if unlocked
+				else "??? (%s) • Chưa từng chế tạo" % r.get_station_label()
+			)
+			_add_collection_slot(tex, unlocked, times, info)
+	else:
+		# Items collection (0 = Crops & Food, 1 = Ores, Bars, Materials, Rare & Anchor)
+		var items: Array[ItemData] = InventoryManager.get_all_registered_items()
+		for d in items:
+			var match_cat: bool = false
+			if _current_collection_cat == 0:
+				match_cat = (d.category == ItemData.ItemCategory.CROP or d.category == ItemData.ItemCategory.FOOD)
+			else:
+				match_cat = (
+					d.category == ItemData.ItemCategory.ORE
+					or d.category == ItemData.ItemCategory.BAR
+					or d.category == ItemData.ItemCategory.RARE
+					or d.item_id == &"material_stone"
+				)
+			if not match_cat:
+				continue
+			total_cnt += 1
+			var qty: int = int(InventoryManager.discovered_items.get(d.item_id, 0))
+			var unlocked: bool = qty > 0
+			if unlocked:
+				discovered_cnt += 1
+			var info: String = "??? • Chưa khám phá"
+			if unlocked:
+				var parts: PackedStringArray = PackedStringArray()
+				parts.append("%s" % d.display_name)
+				parts.append("Đã thu: %d" % qty)
+				if d.sell_price > 0:
+					parts.append("Bán: %d Xu" % d.sell_price)
+				if d.energy_restore > 0:
+					parts.append("Hồi +%d NL" % d.energy_restore)
+				info = " • ".join(parts)
+			_add_collection_slot(d.icon, unlocked, qty, info)
+
+	var pct: int = int(round(float(discovered_cnt) * 100.0 / float(maxi(1, total_cnt))))
+	_collection_progress_label.text = "%d/%d (%d%%)" % [discovered_cnt, total_cnt, pct]
+
+
+func _add_collection_slot(tex: Texture2D, unlocked: bool, count_val: int, hover_info: String) -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.custom_minimum_size = SLOT_SIZE
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override("panel", _sb_normal)
+
+	var box: Control = Control.new()
+	box.custom_minimum_size = Vector2(22, 22)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(box)
+
+	var icon: TextureRect = TextureRect.new()
+	icon.texture = tex
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.position = Vector2(3, 3)
+	icon.size = Vector2(16, 16)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.modulate = Color.WHITE if unlocked else Color(0.16, 0.12, 0.10, 0.72)
+	box.add_child(icon)
+
+	if unlocked and count_val > 0:
+		var cnt: Label = Label.new()
+		cnt.text = str(mini(count_val, 999))
+		cnt.position = Vector2(2, 12)
+		cnt.size = Vector2(19, 10)
+		cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		cnt.add_theme_font_size_override("font_size", 8)
+		cnt.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+		cnt.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.86, 0.9))
+		cnt.add_theme_constant_override("shadow_offset_x", 1)
+		cnt.add_theme_constant_override("shadow_offset_y", 1)
+		cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(cnt)
+
+	panel.mouse_entered.connect(func() -> void:
+		panel.add_theme_stylebox_override("panel", _sb_hover)
+		_collection_info_label.text = hover_info
+	)
+	panel.mouse_exited.connect(func() -> void:
+		panel.add_theme_stylebox_override("panel", _sb_normal)
+	)
+	_collection_grid.add_child(panel)
+
+
+func _refresh_collection_islands() -> void:
+	var all_islands: Array[IslandData] = IslandManager.get_all_visiting_island_data()
+	var discovered_cnt: int = 0
+	for d in all_islands:
+		var unlocked: bool = IslandManager.discovered_island_ids.has(d.island_id)
+		if unlocked:
+			discovered_cnt += 1
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _sb_normal)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(row)
+
+		var badge: ColorRect = ColorRect.new()
+		badge.custom_minimum_size = Vector2(8, 14)
+		badge.color = d.badge_color if unlocked else Color(0.35, 0.30, 0.28, 0.65)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(badge)
+
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0) if unlocked else Color(0.50, 0.40, 0.34, 0.85))
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if unlocked:
+			var res_str: String = ", ".join(d.preview_resources)
+			lbl.text = "%s (KKC Cấp %d) — %s" % [d.display_name, d.required_balloon_tier, res_str]
+		else:
+			lbl.text = "??? — Chưa khám phá (Yêu cầu KKC Cấp %d)" % d.required_balloon_tier
+		row.add_child(lbl)
+
+		var hover_text: String = d.description if unlocked else "Hãy bay sang Đảo Bí Ẩn trên Bản đồ (M) để khám phá hòn đảo này!"
+		card.mouse_entered.connect(func() -> void:
+			card.add_theme_stylebox_override("panel", _sb_hover)
+			_collection_info_label.text = hover_text
+		)
+		card.mouse_exited.connect(func() -> void:
+			card.add_theme_stylebox_override("panel", _sb_normal)
+		)
+		_collection_island_list.add_child(card)
+
+	var pct: int = int(round(float(discovered_cnt) * 100.0 / float(maxi(1, all_islands.size()))))
+	_collection_progress_label.text = "%d/%d (%d%%)" % [discovered_cnt, all_islands.size(), pct]

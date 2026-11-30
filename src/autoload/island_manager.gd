@@ -22,6 +22,7 @@ var world_seed: int = 20261129
 var last_spawned_day: int = 0
 var balloon_tier: int = 1
 var unlock_flags: Array[StringName] = []
+var discovered_island_ids: Array[StringName] = []
 var recent_spawn_ids: Array[StringName] = []
 var active_instances: Dictionary = {} # instance_id -> IslandInstance
 var departed_history: Array[String] = []
@@ -64,6 +65,27 @@ func register_island_data(data: IslandData) -> void:
 
 func get_island_data(data_id: StringName) -> IslandData:
 	return _island_registry.get(data_id, null) as IslandData
+
+
+func get_all_visiting_island_data() -> Array[IslandData]:
+	var out: Array[IslandData] = []
+	for res in _island_registry.values():
+		var d: IslandData = res as IslandData
+		if d != null and d.archetype != IslandData.IslandArchetype.HOME:
+			out.append(d)
+	out.sort_custom(func(a: IslandData, b: IslandData) -> bool:
+		if a.required_balloon_tier != b.required_balloon_tier:
+			return a.required_balloon_tier < b.required_balloon_tier
+		return a.display_name < b.display_name
+	)
+	return out
+
+
+func record_island_type_discovered(data_id: StringName) -> void:
+	if data_id == &"" or data_id == HOME_DATA_ID:
+		return
+	if not discovered_island_ids.has(data_id):
+		discovered_island_ids.append(data_id)
 
 
 func get_instance(instance_id: String) -> IslandInstance:
@@ -138,6 +160,7 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	last_spawned_day = 0
 	balloon_tier = 1
 	unlock_flags.clear()
+	discovered_island_ids.clear()
 	recent_spawn_ids.clear()
 	active_instances.clear()
 	departed_history.clear()
@@ -249,6 +272,7 @@ func mark_island_discovered(instance_id: String) -> bool:
 	if inst == null or inst.is_revealed():
 		return false
 	inst.discovered = true
+	record_island_type_discovered(inst.data_id)
 	var data: IslandData = get_island_data(inst.data_id)
 	var real_name: String = data.display_name if data != null else inst.instance_id
 	_log_notification(TimeManager.day, TimeManager.get_hour(), "discover", "Đã khám phá đảo mới: %s!" % real_name)

@@ -18,6 +18,7 @@ signal coins_changed(amount: int)
 signal inventory_full(item_id: StringName)
 signal recipe_crafted(recipe_id: StringName)
 signal tool_upgraded(tool_id: StringName, new_tier: int)
+signal collection_updated()
 
 var coins: int = 100
 var selected_hotbar_index: int = 0
@@ -25,6 +26,8 @@ var bag_slots: Array[Dictionary] = []
 var storage_slots: Array[Dictionary] = []
 var chest_storages: Dictionary = {} # String (chest_id) -> Array[Dictionary]
 var tool_tiers: Dictionary = {} # StringName -> int
+var discovered_items: Dictionary = {} # StringName -> int (cumulative collected)
+var crafted_recipes: Dictionary = {} # StringName -> int (times crafted)
 
 var _item_registry: Dictionary = {}
 var _crop_registry: Dictionary = {}
@@ -67,6 +70,56 @@ func get_crop_data(crop_id: StringName) -> CropData:
 
 func get_recipe_data(recipe_id: StringName) -> RecipeData:
 	return _recipe_registry.get(recipe_id, null) as RecipeData
+
+
+func get_all_registered_items() -> Array[ItemData]:
+	var out: Array[ItemData] = []
+	for res in _item_registry.values():
+		var d: ItemData = res as ItemData
+		if d != null:
+			out.append(d)
+	out.sort_custom(func(a: ItemData, b: ItemData) -> bool:
+		if int(a.category) != int(b.category):
+			return int(a.category) < int(b.category)
+		return a.display_name < b.display_name
+	)
+	return out
+
+
+func get_all_registered_recipes() -> Array[RecipeData]:
+	var out: Array[RecipeData] = []
+	for res in _recipe_registry.values():
+		var r: RecipeData = res as RecipeData
+		if r != null:
+			out.append(r)
+	out.sort_custom(func(a: RecipeData, b: RecipeData) -> bool:
+		if int(a.station) != int(b.station):
+			return int(a.station) < int(b.station)
+		return a.display_name < b.display_name
+	)
+	return out
+
+
+func record_item_collected(item_id: StringName, count: int = 1) -> void:
+	if item_id == &"" or count <= 0:
+		return
+	var prev: int = int(discovered_items.get(item_id, 0))
+	discovered_items[item_id] = prev + count
+	collection_updated.emit()
+
+
+func record_recipe_crafted(recipe_id: StringName) -> void:
+	if recipe_id == &"":
+		return
+	var prev: int = int(crafted_recipes.get(recipe_id, 0))
+	crafted_recipes[recipe_id] = prev + 1
+	collection_updated.emit()
+
+
+func reset_collection() -> void:
+	discovered_items.clear()
+	crafted_recipes.clear()
+	collection_updated.emit()
 
 
 func get_recipes_for_station(station: RecipeData.StationType) -> Array[RecipeData]:
@@ -416,6 +469,7 @@ func add_item(item_id: StringName, count: int) -> int:
 			remaining -= to_add
 
 	if remaining < count:
+		record_item_collected(item_id, count - remaining)
 		inventory_changed.emit()
 	if remaining > 0:
 		inventory_full.emit(item_id)
@@ -686,6 +740,7 @@ func craft_recipe(recipe_id: StringName, current_balloon_tier: int = 1) -> Dicti
 			else:
 				msg = "Khinh khí cầu đã nâng lên Cấp %d — chinh phục tầng mây cao nhất!" % recipe.target_tier
 
+	record_recipe_crafted(recipe_id)
 	recipe_crafted.emit(recipe_id)
 	return {
 		"ok": true,

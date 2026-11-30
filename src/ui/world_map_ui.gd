@@ -9,6 +9,8 @@ const BTN_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/button_wood_me
 const BTN_TEX_SELECTED: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
 const PANEL_TEX_INNER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 
+@onready var _dimmer: ColorRect = $Dimmer
+@onready var _panel: PanelContainer = $Panel
 @onready var _header_label: Label = $Panel/VBox/TopBar/HeaderLabel
 @onready var _close_btn: Button = $Panel/VBox/TopBar/CloseButton
 @onready var _island_list: VBoxContainer = $Panel/VBox/Body/LeftScroll/IslandList
@@ -38,6 +40,8 @@ func _ready() -> void:
 	_log_panel.add_theme_stylebox_override("panel", inner_box)
 
 	_close_btn.pressed.connect(func() -> void: close_map())
+	gui_input.connect(_on_backdrop_gui_input)
+	_dimmer.gui_input.connect(_on_backdrop_gui_input)
 	_travel_btn.pressed.connect(_on_travel_button_pressed)
 
 	IslandManager.island_spawned.connect(func(_inst: IslandInstance) -> void: _refresh_if_open())
@@ -59,6 +63,16 @@ func _make_tex_box(tex: Texture2D, margin_h: float, margin_v: float) -> StyleBox
 	sb.content_margin_right = 6.0
 	sb.content_margin_bottom = 4.0
 	return sb
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _panel.get_global_rect().has_point(mb.global_position):
+			close_map()
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,8 +124,7 @@ func _refresh() -> void:
 		child.queue_free()
 
 	for inst in instances:
-		var data: IslandData = IslandManager.get_island_data(inst.data_id)
-		var name_str: String = data.display_name if data != null else inst.instance_id
+		var name_str: String = IslandManager.get_display_name_for_instance(inst)
 		var symbol: String = _get_status_symbol(inst)
 		var tag: String = "[ĐẢO CHÍNH]" if inst.instance_id == IslandManager.HOME_INSTANCE_ID else inst.get_state_tag()
 
@@ -167,19 +180,25 @@ func _refresh_detail_panel() -> void:
 		return
 
 	var data: IslandData = IslandManager.get_island_data(inst.data_id)
-	var name_str: String = data.display_name if data != null else inst.instance_id
-	var arch_str: String = data.get_archetype_label() if data != null else ""
-	var anchor_str: String = "Có thể Neo trời" if (data != null and data.can_anchor) else "Đảo thường"
-	if inst.state == IslandInstance.IslandState.ANCHORED:
-		anchor_str = "Đã neo vĩnh viễn" if inst.instance_id != IslandManager.HOME_INSTANCE_ID else "Căn cứ chính"
+	if not inst.is_revealed():
+		_detail_name.text = "Đảo Bí Ẩn"
+		_detail_meta.text = "??? • Xuất hiện Ngày %d" % inst.spawn_day
+		_detail_desc.text = "???"
+		_detail_resources.text = "Tài nguyên: ???"
+	else:
+		var name_str: String = data.display_name if data != null else inst.instance_id
+		var arch_str: String = data.get_archetype_label() if data != null else ""
+		var anchor_str: String = "Có thể Neo trời" if (data != null and data.can_anchor) else "Đảo thường"
+		if inst.state == IslandInstance.IslandState.ANCHORED:
+			anchor_str = "Đã neo vĩnh viễn" if inst.instance_id != IslandManager.HOME_INSTANCE_ID else "Căn cứ chính"
 
-	_detail_name.text = name_str
-	var spawn_info: String = "" if inst.instance_id == IslandManager.HOME_INSTANCE_ID else " • Xuất hiện Ngày %d" % inst.spawn_day
-	_detail_meta.text = "%s • %s%s" % [arch_str, anchor_str, spawn_info]
-	_detail_desc.text = data.description if data != null else ""
+		_detail_name.text = name_str
+		var spawn_info: String = "" if inst.instance_id == IslandManager.HOME_INSTANCE_ID else " • Xuất hiện Ngày %d" % inst.spawn_day
+		_detail_meta.text = "%s • %s%s" % [arch_str, anchor_str, spawn_info]
+		_detail_desc.text = data.description if data != null else ""
 
-	var res_list: Array[String] = data.preview_resources if data != null else []
-	_detail_resources.text = "Tài nguyên: %s" % (", ".join(res_list) if not res_list.is_empty() else "Chưa rõ")
+		var res_list: Array[String] = data.preview_resources if data != null else []
+		_detail_resources.text = "Tài nguyên: %s" % (", ".join(res_list) if not res_list.is_empty() else "Chưa rõ")
 
 	if inst.state == IslandInstance.IslandState.ANCHORED:
 		_detail_timer.text = "Thời hạn: Vĩnh viễn"

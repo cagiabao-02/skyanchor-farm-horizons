@@ -1,14 +1,17 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/core/main.gd" id="1_main_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar_ui.tscn" id="2_hotbar_scene"]
-[ext_resource type="PackedScene" path="res://scenes/ui/inventory_ui.tscn" id="3_inv_scene"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_menu_ui.tscn" id="3_menu_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/world_map_ui.tscn" id="4_map_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/storage_ui.tscn" id="5_storage_scene"]
 [ext_resource type="Texture2D" path="res://assets/sprites/balloon/hot_air_balloon.png" id="6_balloon_tex"]
 [ext_resource type="PackedScene" path="res://scenes/ui/shop_ui.tscn" id="7_shop_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/crafting_ui.tscn" id="8_crafting_scene"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_coin.png" id="9_coin_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_gear.tres" id="10_gear_icon"]
+[ext_resource type="Script" path="res://src/ui/weather_overlay.gd" id="11_weather_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_weather_sunny.png" id="12_weather_sunny"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_balloon_frame"]
 atlas = ExtResource("6_balloon_tex")
@@ -25,7 +28,12 @@ script = ExtResource("1_main_script")
 
 [node name="BalloonContainer" type="Node2D" parent="WorldRoot"]
 
+[node name="WeatherOverlay" type="Node2D" parent="WorldRoot"]
+z_index = 50
+script = ExtResource("11_weather_script")
+
 [node name="UI" type="CanvasLayer" parent="."]
+layer = 10
 
 [node name="HUD" type="Control" parent="UI"]
 layout_mode = 3
@@ -36,31 +44,55 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="StatusPanel" type="PanelContainer" parent="UI/HUD"]
+[node name="TopLeftBar" type="HBoxContainer" parent="UI/HUD"]
 layout_mode = 0
 offset_left = 6.0
 offset_top = 6.0
-offset_right = 166.0
-offset_bottom = 26.0
+offset_right = 196.0
+offset_bottom = 30.0
 mouse_filter = 2
+theme_override_constants/separation = 3
 
-[node name="StatusRow" type="HBoxContainer" parent="UI/HUD/StatusPanel"]
+[node name="MenuButton" type="Button" parent="UI/HUD/TopLeftBar"]
+custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
-theme_override_constants/separation = 8
+focus_mode = 0
+theme_override_colors/icon_normal_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_colors/icon_focus_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_colors/icon_pressed_color = Color(0.25, 0.15, 0.12, 1)
+theme_override_colors/icon_hover_color = Color(0.22, 0.12, 0.1, 1)
+icon = ExtResource("10_gear_icon")
+icon_alignment = 1
+
+[node name="StatusPanel" type="PanelContainer" parent="UI/HUD/TopLeftBar"]
+layout_mode = 2
 mouse_filter = 2
 
-[node name="ClockLabel" type="Label" parent="UI/HUD/StatusPanel/StatusRow"]
+[node name="StatusRow" type="HBoxContainer" parent="UI/HUD/TopLeftBar/StatusPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+mouse_filter = 2
+
+[node name="WeatherIcon" type="TextureRect" parent="UI/HUD/TopLeftBar/StatusPanel/StatusRow"]
+custom_minimum_size = Vector2(13, 13)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("12_weather_sunny")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ClockLabel" type="Label" parent="UI/HUD/TopLeftBar/StatusPanel/StatusRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
 theme_override_font_sizes/font_size = 11
 text = "Ngày 1 • 06:00"
 
-[node name="CoinRow" type="HBoxContainer" parent="UI/HUD/StatusPanel/StatusRow"]
+[node name="CoinRow" type="HBoxContainer" parent="UI/HUD/TopLeftBar/StatusPanel/StatusRow"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="CoinIcon" type="TextureRect" parent="UI/HUD/StatusPanel/StatusRow/CoinRow"]
+[node name="CoinIcon" type="TextureRect" parent="UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow"]
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
 mouse_filter = 2
@@ -68,11 +100,35 @@ texture = ExtResource("9_coin_icon")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CoinsLabel" type="Label" parent="UI/HUD/StatusPanel/StatusRow/CoinRow"]
+[node name="CoinsLabel" type="Label" parent="UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.38, 0.1, 1)
 theme_override_font_sizes/font_size = 11
 text = "100"
+
+[node name="EnergyPanel" type="PanelContainer" parent="UI/HUD/TopLeftBar"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="EnergyRow" type="HBoxContainer" parent="UI/HUD/TopLeftBar/EnergyPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="EnergyBar" type="ProgressBar" parent="UI/HUD/TopLeftBar/EnergyPanel/EnergyRow"]
+custom_minimum_size = Vector2(46, 9)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="EnergyLabel" type="Label" parent="UI/HUD/TopLeftBar/EnergyPanel/EnergyRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.42, 0.2, 1)
+theme_override_font_sizes/font_size = 10
+text = "100/100"
 
 [node name="ToastRow" type="HBoxContainer" parent="UI/HUD"]
 visible = false
@@ -128,8 +184,6 @@ theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
 
 [node name="HotbarUI" parent="UI/HUD" instance=ExtResource("2_hotbar_scene")]
-
-[node name="InventoryUI" parent="UI" instance=ExtResource("3_inv_scene")]
 
 [node name="StorageUI" parent="UI" instance=ExtResource("5_storage_scene")]
 
@@ -194,16 +248,18 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Hủy"
 
-[node name="PauseOverlay" type="ColorRect" parent="UI"]
+[node name="GameMenuUI" parent="UI" instance=ExtResource("3_menu_scene")]
+
+[node name="PauseConfirmOverlay" type="ColorRect" parent="UI"]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.06, 0.06, 0.1, 0.52)
+color = Color(0.05, 0.05, 0.09, 0.58)
 
-[node name="PauseCenter" type="CenterContainer" parent="UI/PauseOverlay"]
+[node name="PauseConfirmCenter" type="CenterContainer" parent="UI/PauseConfirmOverlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -211,45 +267,99 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="PausePanel" type="PanelContainer" parent="UI/PauseOverlay/PauseCenter"]
-custom_minimum_size = Vector2(210, 146)
+[node name="PauseConfirmPanel" type="PanelContainer" parent="UI/PauseConfirmOverlay/PauseConfirmCenter"]
+custom_minimum_size = Vector2(238, 0)
 layout_mode = 2
 
-[node name="PauseVBox" type="VBoxContainer" parent="UI/PauseOverlay/PauseCenter/PausePanel"]
+[node name="PauseConfirmVBox" type="VBoxContainer" parent="UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel"]
 layout_mode = 2
 theme_override_constants/separation = 6
+
+[node name="PauseConfirmTitle" type="Label" parent="UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_font_sizes/font_size = 13
+text = "Xác nhận"
+horizontal_alignment = 1
+
+[node name="PauseConfirmBody" type="Label" parent="UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.25, 0.2, 1)
+theme_override_font_sizes/font_size = 11
+text = "Bạn có chắc chắn muốn thực hiện?"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PauseConfirmButtons" type="HBoxContainer" parent="UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="PauseConfirmOkButton" type="Button" parent="UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox/PauseConfirmButtons"]
+custom_minimum_size = Vector2(86, 20)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "Xác nhận"
+
+[node name="PauseConfirmCancelButton" type="Button" parent="UI/PauseConfirmOverlay/PauseConfirmCenter/PauseConfirmPanel/PauseConfirmVBox/PauseConfirmButtons"]
+custom_minimum_size = Vector2(72, 20)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "Hủy"
+
+[node name="WelcomeOverlay" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.06, 0.1, 0.56)
+
+[node name="WelcomeCenter" type="CenterContainer" parent="UI/WelcomeOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="WelcomePanel" type="PanelContainer" parent="UI/WelcomeOverlay/WelcomeCenter"]
+custom_minimum_size = Vector2(364, 196)
+layout_mode = 2
+
+[node name="WelcomeVBox" type="VBoxContainer" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
 alignment = 1
 
-[node name="PauseTitle" type="Label" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+[node name="WelcomeTitle" type="Label" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
 theme_override_font_sizes/font_size = 13
-text = "Tạm dừng"
+text = "Thư Chào Mừng — Skyanchor Farm: Horizons!"
 horizontal_alignment = 1
 
-[node name="ResumeButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
-custom_minimum_size = Vector2(0, 22)
+[node name="WelcomeBody" type="Label" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "Tiếp tục chơi"
+theme_override_colors/font_color = Color(0.36, 0.24, 0.2, 1)
+theme_override_font_sizes/font_size = 10
+text = "• WASD / Mũi tên: Di chuyển 8 hướng trên đảo nổi.
+• Chuột trái / Space / F: Dùng công cụ, gieo hạt, đặt công trình/trang trí.
+• Chuột phải / E: Tương tác (Ngủ, Cửa hàng, Kho, Xưởng, Sửa cầu, Thu hoạch).
+• Tab / I: Mở Túi đồ (kéo thả để sắp xếp 9 ô Hotbar) • M: Mở Bản đồ đảo.
+• Mỗi ngày 07:00 có 1 đảo phụ mới — nâng Khinh khí cầu Cấp 2 & chế Neo Trời để giữ Đảo Lõi Tinh Thể vĩnh viễn!
+• Esc: Tạm dừng, chỉnh âm lượng và Lưu/Tải game."
+autowrap_mode = 3
 
-[node name="SaveButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
-custom_minimum_size = Vector2(0, 22)
+[node name="WelcomeStartButton" type="Button" parent="UI/WelcomeOverlay/WelcomeCenter/WelcomePanel/WelcomeVBox"]
+custom_minimum_size = Vector2(140, 22)
 layout_mode = 2
+size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 11
-text = "Lưu game ngay"
-
-[node name="LoadButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
-custom_minimum_size = Vector2(0, 22)
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "Tải lại bản lưu"
-
-[node name="NewGameButton" type="Button" parent="UI/PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
-custom_minimum_size = Vector2(0, 22)
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "Chơi mới từ Ngày 1"
+text = "Bắt đầu hành trình!"
 
 [node name="BalloonFlightOverlay" type="ColorRect" parent="UI"]
 visible = false
@@ -260,6 +370,30 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0.568627, 0.819608, 0.92549, 1)
+
+[node name="FlightCloud1" type="ColorRect" parent="UI/BalloonFlightOverlay"]
+offset_left = 36.0
+offset_top = 48.0
+offset_right = 112.0
+offset_bottom = 66.0
+mouse_filter = 2
+color = Color(0.98, 0.99, 1, 0.82)
+
+[node name="FlightCloud2" type="ColorRect" parent="UI/BalloonFlightOverlay"]
+offset_left = 320.0
+offset_top = 74.0
+offset_right = 414.0
+offset_bottom = 94.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0.88)
+
+[node name="FlightCloud3" type="ColorRect" parent="UI/BalloonFlightOverlay"]
+offset_left = 120.0
+offset_top = 158.0
+offset_right = 216.0
+offset_bottom = 178.0
+mouse_filter = 2
+color = Color(0.96, 0.98, 1, 0.78)
 
 [node name="FlightBalloon" type="TextureRect" parent="UI/BalloonFlightOverlay"]
 offset_left = 216.0
@@ -292,3 +426,68 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0.05, 0.06, 0.12, 0)
+
+[node name="PassOutOverlay" type="ColorRect" parent="UI"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.1, 0.45)
+
+[node name="PassOutCenter" type="CenterContainer" parent="UI/PassOutOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PassOutPanel" type="PanelContainer" parent="UI/PassOutOverlay/PassOutCenter"]
+custom_minimum_size = Vector2(246, 0)
+layout_mode = 2
+
+[node name="PassOutVBox" type="VBoxContainer" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PassOutTitle" type="Label" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.2, 0.17, 1)
+theme_override_font_sizes/font_size = 13
+text = "Bạn đã ngủ gật bên ngoài!"
+horizontal_alignment = 1
+
+[node name="PassOutBody" type="Label" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.24, 0.19, 1)
+theme_override_font_sizes/font_size = 11
+text = "Đồng hồ đã điểm 01:00 khuya khi bạn vẫn còn ở bên ngoài.
+Bạn đã được đưa về Đảo Nhà an toàn và không bị mất vật phẩm."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PassOutPenaltyRow" type="HBoxContainer" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 4
+
+[node name="PassOutCoinIcon" type="TextureRect" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox/PassOutPenaltyRow"]
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+texture = ExtResource("9_coin_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PassOutPenaltyLabel" type="Label" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox/PassOutPenaltyRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.22, 0.18, 1)
+theme_override_font_sizes/font_size = 11
+text = "Bạn bị rơi mất 10% xu (-10 xu)."
+
+[node name="PassOutConfirmButton" type="Button" parent="UI/PassOutOverlay/PassOutCenter/PassOutPanel/PassOutVBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "Bắt đầu ngày mới"

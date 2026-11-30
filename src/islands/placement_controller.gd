@@ -30,9 +30,9 @@ const PLACEABLE_SPECS: Dictionary = {
 	&"placeable_chest": {
 		"tex": "res://assets/sprites/resources/chests/chest_oak.png",
 		"region": Rect2(0, 0, 32, 32),
-		"offset": Vector2(0, -4),
+		"offset": Vector2(0, -10),
 		"solid": true,
-		"col_size": Vector2(14, 10),
+		"col_size": Vector2(14, 12),
 		"z_index": 0,
 		"is_chest": true,
 	},
@@ -63,6 +63,36 @@ const PLACEABLE_SPECS: Dictionary = {
 		"col_size": Vector2(12, 10),
 		"z_index": 0,
 		"is_chest": false,
+	},
+	&"station_workbench": {
+		"tex": "res://assets/sprites/buildings/station_workbench.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -4),
+		"solid": true,
+		"col_size": Vector2(16, 12),
+		"z_index": 0,
+		"is_chest": false,
+		"station_type": RecipeData.StationType.WORKBENCH,
+	},
+	&"station_furnace": {
+		"tex": "res://assets/sprites/buildings/station_furnace.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -4),
+		"solid": true,
+		"col_size": Vector2(16, 12),
+		"z_index": 0,
+		"is_chest": false,
+		"station_type": RecipeData.StationType.FURNACE,
+	},
+	&"station_upgrade_bench": {
+		"tex": "res://assets/sprites/buildings/station_upgrade_bench.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -4),
+		"solid": true,
+		"col_size": Vector2(16, 12),
+		"z_index": 0,
+		"is_chest": false,
+		"station_type": RecipeData.StationType.UPGRADE_BENCH,
 	},
 }
 
@@ -115,6 +145,16 @@ func is_placed_chest_at(cell: Vector2i) -> bool:
 	if item_id == &"" or not PLACEABLE_SPECS.has(item_id):
 		return false
 	return bool(PLACEABLE_SPECS[item_id].get("is_chest", false))
+
+
+func get_placed_station_type(cell: Vector2i) -> int:
+	var item_id: StringName = get_placed_item_id(cell)
+	if item_id == &"" or not PLACEABLE_SPECS.has(item_id):
+		return -1
+	var spec: Dictionary = PLACEABLE_SPECS[item_id]
+	if spec.has("station_type"):
+		return int(spec["station_type"])
+	return -1
 
 
 func add_buildable_rect(rect: Rect2i) -> void:
@@ -185,7 +225,7 @@ func get_cell_prompt(cell: Vector2i) -> String:
 	var item_id: StringName = _placed_ids[cell] as StringName
 	var data: ItemData = InventoryManager.get_item_data(item_id)
 	var label: String = data.display_name if data != null else String(item_id)
-	if is_placed_chest_at(cell):
+	if is_placed_chest_at(cell) or get_placed_station_type(cell) >= 0:
 		return "[Chuột phải] Mở %s • [Rìu/Cuốc chim] Thu hồi" % label
 	return "[Chuột phải] Thu hồi %s" % label
 

@@ -20,12 +20,17 @@ var accessible_hour: int = 8
 var depart_day: int = 3
 var depart_hour: int = 18
 var state: IslandState = IslandState.APPROACHING
+var discovered: bool = false
 var warned_one_day: bool = false
 var warned_two_hours: bool = false
 
 var node_states: Dictionary = {}
 var farm_plots: Dictionary = {}
 var buildings: Array[Dictionary] = []
+
+
+func is_revealed() -> bool:
+	return discovered or instance_id == "home" or instance_id.begins_with("home_")
 
 
 func get_remaining_hours(current_day: int, current_hour: int) -> int:
@@ -64,6 +69,7 @@ func to_dict() -> Dictionary:
 		"depart_day": depart_day,
 		"depart_hour": depart_hour,
 		"state": int(state),
+		"discovered": discovered,
 		"warned_one_day": warned_one_day,
 		"warned_two_hours": warned_two_hours,
 		"node_states": node_states.duplicate(true),
@@ -84,6 +90,8 @@ static func from_dict(d: Dictionary) -> IslandInstance:
 	inst.depart_day = int(d.get("depart_day", 3))
 	inst.depart_hour = int(d.get("depart_hour", 18))
 	inst.state = int(d.get("state", IslandState.APPROACHING)) as IslandState
+	var default_disc: bool = (inst.instance_id == "home" or inst.instance_id.begins_with("home_"))
+	inst.discovered = bool(d.get("discovered", default_disc))
 	inst.warned_one_day = bool(d.get("warned_one_day", false))
 	inst.warned_two_hours = bool(d.get("warned_two_hours", false))
 	inst.node_states = Dictionary(d.get("node_states", {})).duplicate(true)

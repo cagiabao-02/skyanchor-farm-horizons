@@ -6,6 +6,8 @@ const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_nor
 const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 const SLOT_SIZE: Vector2 = Vector2(26, 26)
 
+@onready var _dimmer: ColorRect = $Dimmer
+@onready var _panel: PanelContainer = $Center/Panel
 @onready var _bag_grid: GridContainer = $Center/Panel/VBox/Columns/BagCol/BagGrid
 @onready var _storage_grid: GridContainer = $Center/Panel/VBox/Columns/StorageCol/StorageGrid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
@@ -19,11 +21,47 @@ var _sb_normal: StyleBoxTexture = null
 var _sb_hover: StyleBoxTexture = null
 
 
+class StorageSlotPanel extends PanelContainer:
+	var slot_index: int = -1
+	var is_bag: bool = true
+	var on_drop_callback: Callable
+
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		var arr: Array[Dictionary] = InventoryManager.bag_slots if is_bag else InventoryManager.storage_slots
+		if slot_index < 0 or slot_index >= arr.size():
+			return null
+		var slot: Dictionary = arr[slot_index]
+		if slot.is_empty():
+			return null
+		var item_id: StringName = StringName(slot.get("item_id", ""))
+		var data: ItemData = InventoryManager.get_item_data(item_id) if item_id != &"" else null
+		if data != null and data.icon != null:
+			var preview: TextureRect = TextureRect.new()
+			preview.texture = data.icon
+			preview.custom_minimum_size = Vector2(18, 18)
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			set_drag_preview(preview)
+		return { "from_index": slot_index, "from_is_bag": is_bag }
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		return data is Dictionary and (data as Dictionary).has("from_index") and (data as Dictionary).has("from_is_bag")
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		if data is Dictionary and (data as Dictionary).has("from_index"):
+			var d: Dictionary = data as Dictionary
+			if on_drop_callback.is_valid():
+				on_drop_callback.call(bool(d["from_is_bag"]), int(d["from_index"]), is_bag, slot_index)
+
+
 func _ready() -> void:
 	visible = false
 	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
 	_sb_hover = _make_slot_style(SLOT_TEX_HOVER)
 	_close_btn.pressed.connect(func() -> void: close_storage())
+	gui_input.connect(_on_backdrop_gui_input)
+	_dimmer.gui_input.connect(_on_backdrop_gui_input)
 	_build_grid(_bag_grid, InventoryManager.BAG_SLOT_COUNT, _bag_icons, _bag_counts, true)
 	_build_grid(_storage_grid, InventoryManager.STORAGE_SLOT_COUNT, _storage_icons, _storage_counts, false)
 	InventoryManager.inventory_changed.connect(_refresh_if_open)
@@ -42,6 +80,16 @@ func _make_slot_style(tex: Texture2D) -> StyleBoxTexture:
 	sb.content_margin_right = 3.0
 	sb.content_margin_bottom = 3.0
 	return sb
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _panel.get_global_rect().has_point(mb.global_position):
+			close_storage()
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -82,7 +130,10 @@ func _build_grid(
 	counts_out.clear()
 
 	for i in range(count):
-		var panel: PanelContainer = PanelContainer.new()
+		var panel: StorageSlotPanel = StorageSlotPanel.new()
+		panel.slot_index = i
+		panel.is_bag = is_bag
+		panel.on_drop_callback = _on_slot_dropped
 		panel.custom_minimum_size = SLOT_SIZE
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.add_theme_stylebox_override("panel", _sb_normal)
@@ -121,15 +172,26 @@ func _build_grid(
 		counts_out.append(cnt_lbl)
 
 
+func _on_slot_dropped(from_is_bag: bool, from_index: int, to_is_bag: bool, to_index: int) -> void:
+	if InventoryManager.swap_or_merge_container_slots(from_is_bag, from_index, to_is_bag, to_index):
+		AudioManager.play_sfx(&"ui_click")
+		_refresh()
+
+
 func _on_slot_clicked(event: InputEvent, index: int, is_bag: bool) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		var is_quick_click: bool = (not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT) or (mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT)
+		if is_quick_click:
 			if is_bag:
-				if not InventoryManager.transfer_bag_to_storage(index):
+				if InventoryManager.transfer_bag_to_storage(index):
+					AudioManager.play_sfx(&"ui_click")
+				else:
 					_info_label.text = "Kho đã đầy hoặc ô trống!"
 			else:
-				if not InventoryManager.transfer_storage_to_bag(index):
+				if InventoryManager.transfer_storage_to_bag(index):
+					AudioManager.play_sfx(&"ui_click")
+				else:
 					_info_label.text = "Túi đồ đã đầy hoặc ô trống!"
 
 

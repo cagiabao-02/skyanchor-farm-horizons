@@ -8,15 +8,47 @@ enum SessionState {
 	PAUSED,
 }
 
+const DEFAULT_MAX_ENERGY: int = 100
+
 signal travel_started(from_id: String, to_id: String)
 signal travel_completed(island_id: String)
 signal control_lock_changed(locked: bool)
+signal energy_changed(current: int, max_val: int)
+signal energy_depleted()
 
 var session_state: SessionState = SessionState.PLAYING
 var current_island_id: String = "home"
 var saved_player_pos: Vector2 = Vector2.ZERO
 var has_saved_player_pos: bool = false
+var energy: int = DEFAULT_MAX_ENERGY
+var max_energy: int = DEFAULT_MAX_ENERGY
 var _control_lock_count: int = 0
+
+
+func consume_energy(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if energy < amount:
+		energy_depleted.emit()
+		return false
+	energy = maxi(0, energy - amount)
+	energy_changed.emit(energy, max_energy)
+	return true
+
+
+func set_energy(val: int) -> void:
+	energy = clampi(val, 0, max_energy)
+	energy_changed.emit(energy, max_energy)
+
+
+func add_energy(amount: int) -> void:
+	if amount == 0:
+		return
+	set_energy(energy + amount)
+
+
+func restore_energy_full() -> void:
+	set_energy(max_energy)
 
 
 func is_control_locked() -> bool:

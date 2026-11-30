@@ -1,0 +1,211 @@
+class_name WeatherOverlay
+extends Node2D
+## World-space pixel-art weather renderer for Rain, Strong Wind, and Snow.
+## Particles drift in world coordinates (never sliding with the camera) and rain
+## splashes spawn strictly inside the active island's solid ground rectangle.
+
+const RAIN_COUNT: int = 96
+const SPLASH_COUNT: int = 18
+const WIND_LEAF_COUNT: int = 38
+const WIND_GUST_COUNT: int = 14
+const SNOW_COUNT: int = 88
+const SKY_MARGIN: float = 110.0
+
+var _weather: int = 0
+var _island_rect: Rect2 = Rect2(0.0, 0.0, 448.0, 288.0)
+var _sky_rect: Rect2 = Rect2(-110.0, -90.0, 668.0, 468.0)
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _particles: Array[Dictionary] = []
+var _splashes: Array[Dictionary] = []
+var _gusts: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	z_index = 50
+	_rng.randomize()
+	set_weather(TimeManager.current_weather)
+	TimeManager.weather_changed.connect(set_weather)
+
+
+func set_island_bounds(rect: Rect2) -> void:
+	_island_rect = rect
+	_sky_rect = Rect2(
+		rect.position.x - SKY_MARGIN,
+		rect.position.y - SKY_MARGIN,
+		rect.size.x + SKY_MARGIN * 2.0,
+		rect.size.y + SKY_MARGIN * 2.0
+	)
+	if visible:
+		set_weather(_weather)
+
+
+func set_weather(w: int) -> void:
+	_weather = w
+	_particles.clear()
+	_splashes.clear()
+	_gusts.clear()
+	visible = (_weather != TimeManager.WeatherType.SUNNY)
+	set_process(visible)
+	if not visible:
+		queue_redraw()
+		return
+
+	var sx0: float = _sky_rect.position.x
+	var sy0: float = _sky_rect.position.y
+	var sx1: float = _sky_rect.end.x
+	var sy1: float = _sky_rect.end.y
+	var gx0: float = _island_rect.position.x + 8.0
+	var gy0: float = _island_rect.position.y + 8.0
+	var gx1: float = maxf(gx0 + 16.0, _island_rect.end.x - 8.0)
+	var gy1: float = maxf(gy0 + 16.0, _island_rect.end.y - 10.0)
+
+	match _weather:
+		TimeManager.WeatherType.RAIN:
+			for _i in range(RAIN_COUNT):
+				_particles.append({
+					"x": _rng.randf_range(sx0, sx1),
+					"y": _rng.randf_range(sy0, sy1),
+					"speed": _rng.randf_range(220.0, 310.0),
+					"len": _rng.randf_range(6.0, 11.0),
+					"alpha": _rng.randf_range(0.35, 0.72),
+				})
+			for _i in range(SPLASH_COUNT):
+				_splashes.append({
+					"x": _rng.randf_range(gx0, gx1),
+					"y": _rng.randf_range(gy0, gy1),
+					"life": _rng.randf_range(0.0, 0.45),
+					"max_life": 0.45,
+				})
+		TimeManager.WeatherType.WINDY:
+			var leaf_colors: Array[Color] = [
+				Color(0.56, 0.80, 0.44, 0.90),
+				Color(0.72, 0.88, 0.52, 0.88),
+				Color(0.98, 0.84, 0.86, 0.85),
+				Color(0.96, 0.92, 0.68, 0.85),
+			]
+			for _i in range(WIND_LEAF_COUNT):
+				_particles.append({
+					"x": _rng.randf_range(sx0, sx1),
+					"y": _rng.randf_range(sy0, sy1),
+					"vx": _rng.randf_range(135.0, 215.0),
+					"vy": _rng.randf_range(12.0, 32.0),
+					"phase": _rng.randf_range(0.0, TAU),
+					"size": _rng.randi_range(2, 3),
+					"color": leaf_colors[_rng.randi_range(0, leaf_colors.size() - 1)],
+				})
+			for _i in range(WIND_GUST_COUNT):
+				_gusts.append({
+					"x": _rng.randf_range(sx0, sx1),
+					"y": _rng.randf_range(sy0, sy1),
+					"vx": _rng.randf_range(210.0, 310.0),
+					"len": _rng.randf_range(28.0, 56.0),
+					"alpha": _rng.randf_range(0.14, 0.28),
+				})
+		TimeManager.WeatherType.SNOW:
+			for _i in range(SNOW_COUNT):
+				_particles.append({
+					"x": _rng.randf_range(sx0, sx1),
+					"y": _rng.randf_range(sy0, sy1),
+					"vy": _rng.randf_range(20.0, 44.0),
+					"drift": _rng.randf_range(10.0, 24.0),
+					"phase": _rng.randf_range(0.0, TAU),
+					"size": _rng.randi_range(1, 3),
+					"alpha": _rng.randf_range(0.55, 0.95),
+				})
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	var sx0: float = _sky_rect.position.x
+	var sy0: float = _sky_rect.position.y
+	var sx1: float = _sky_rect.end.x
+	var sy1: float = _sky_rect.end.y
+	var gx0: float = _island_rect.position.x + 8.0
+	var gy0: float = _island_rect.position.y + 8.0
+	var gx1: float = maxf(gx0 + 16.0, _island_rect.end.x - 8.0)
+	var gy1: float = maxf(gy0 + 16.0, _island_rect.end.y - 10.0)
+
+	match _weather:
+		TimeManager.WeatherType.RAIN:
+			for p in _particles:
+				var spd: float = float(p["speed"])
+				p["x"] = float(p["x"]) - spd * 0.22 * delta
+				p["y"] = float(p["y"]) + spd * delta
+				if float(p["y"]) > sy1 or float(p["x"]) < sx0 - 16.0:
+					p["x"] = _rng.randf_range(sx0, sx1 + 80.0)
+					p["y"] = _rng.randf_range(sy0 - 24.0, sy0)
+			for s in _splashes:
+				s["life"] = float(s["life"]) + delta
+				if float(s["life"]) >= float(s["max_life"]):
+					s["life"] = 0.0
+					s["x"] = _rng.randf_range(gx0, gx1)
+					s["y"] = _rng.randf_range(gy0, gy1)
+		TimeManager.WeatherType.WINDY:
+			for p in _particles:
+				var ph: float = float(p["phase"]) + delta * 4.5
+				p["phase"] = ph
+				p["x"] = float(p["x"]) + float(p["vx"]) * delta
+				p["y"] = float(p["y"]) + (float(p["vy"]) + sin(ph) * 28.0) * delta
+				if float(p["x"]) > sx1 or float(p["y"]) > sy1:
+					p["x"] = _rng.randf_range(sx0 - 24.0, sx0)
+					p["y"] = _rng.randf_range(sy0, sy1 - 20.0)
+			for g in _gusts:
+				g["x"] = float(g["x"]) + float(g["vx"]) * delta
+				if float(g["x"]) > sx1 + 40.0:
+					g["x"] = sx0 - float(g["len"]) - _rng.randf_range(10.0, 90.0)
+					g["y"] = _rng.randf_range(sy0, sy1)
+		TimeManager.WeatherType.SNOW:
+			for p in _particles:
+				var ph: float = float(p["phase"]) + delta * 1.8
+				p["phase"] = ph
+				p["x"] = float(p["x"]) + sin(ph) * float(p["drift"]) * delta
+				p["y"] = float(p["y"]) + float(p["vy"]) * delta
+				if float(p["y"]) > sy1:
+					p["y"] = sy0
+					p["x"] = _rng.randf_range(sx0, sx1)
+				elif float(p["x"]) < sx0:
+					p["x"] = sx1
+				elif float(p["x"]) > sx1:
+					p["x"] = sx0
+
+	queue_redraw()
+
+
+func _draw() -> void:
+	match _weather:
+		TimeManager.WeatherType.RAIN:
+			for p in _particles:
+				var x: float = float(p["x"])
+				var y: float = float(p["y"])
+				var l: float = float(p["len"])
+				var col: Color = Color(0.74, 0.88, 1.0, float(p["alpha"]))
+				draw_line(Vector2(x, y), Vector2(x - l * 0.22, y + l), col, 1.0)
+			for s in _splashes:
+				var t: float = float(s["life"]) / float(s["max_life"])
+				var r: float = 1.0 + t * 3.5
+				var col: Color = Color(0.82, 0.92, 1.0, (1.0 - t) * 0.50)
+				draw_rect(Rect2(float(s["x"]) - r, float(s["y"]) - r * 0.4, r * 2.0, maxf(1.0, r * 0.8)), col, false, 1.0)
+		TimeManager.WeatherType.WINDY:
+			for g in _gusts:
+				var gx: float = float(g["x"])
+				var gy: float = float(g["y"])
+				var gl: float = float(g["len"])
+				var col: Color = Color(0.96, 0.99, 1.0, float(g["alpha"]))
+				draw_line(Vector2(gx, gy), Vector2(gx + gl, gy + 2.0), col, 1.0)
+			for p in _particles:
+				var px: float = floor(float(p["x"]))
+				var py: float = floor(float(p["y"]))
+				var sz: float = float(p["size"])
+				var col: Color = p["color"] as Color
+				draw_rect(Rect2(px, py, sz, maxf(1.0, sz - 1.0)), col, true)
+		TimeManager.WeatherType.SNOW:
+			for p in _particles:
+				var px: float = floor(float(p["x"]))
+				var py: float = floor(float(p["y"]))
+				var sz: int = int(p["size"])
+				var col: Color = Color(0.95, 0.98, 1.0, float(p["alpha"]))
+				if sz >= 3:
+					draw_rect(Rect2(px, py - 1.0, 1.0, 3.0), col, true)
+					draw_rect(Rect2(px - 1.0, py, 3.0, 1.0), col, true)
+				else:
+					draw_rect(Rect2(px, py, float(sz), float(sz)), col, true)

@@ -10,6 +10,9 @@ const BTN_TEX_SELECTED: Texture2D = preload("res://assets/ui/panels/button_wood_
 const PANEL_TEX_INNER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 const COIN_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_coin.png")
 
+@onready var _dimmer: ColorRect = $Dimmer
+@onready var _panel: PanelContainer = $Center/Panel
+@onready var _confirm_panel: PanelContainer = $ConfirmOverlay/ConfirmCenter/ConfirmPanel
 @onready var _header_label: Label = $Center/Panel/VBox/TopBar/Header
 @onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
 @onready var _recipe_list: VBoxContainer = $Center/Panel/VBox/Body/LeftScroll/RecipeList
@@ -41,6 +44,9 @@ func _ready() -> void:
 	_right_panel.add_theme_stylebox_override("panel", _make_tex_box(PANEL_TEX_INNER, 5.0, 5.0))
 
 	_close_btn.pressed.connect(close_station)
+	gui_input.connect(_on_backdrop_gui_input)
+	_dimmer.gui_input.connect(_on_backdrop_gui_input)
+	_confirm_overlay.gui_input.connect(_on_confirm_backdrop_gui_input)
 	_craft_btn.pressed.connect(_on_craft_button_pressed)
 	_confirm_ok_btn.pressed.connect(_on_confirm_craft_pressed)
 	_confirm_cancel_btn.pressed.connect(_close_confirm)
@@ -61,6 +67,26 @@ func _make_tex_box(tex: Texture2D, margin_h: float, margin_v: float) -> StyleBox
 	sb.content_margin_right = 6.0
 	sb.content_margin_bottom = 4.0
 	return sb
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if not visible or _confirm_overlay.visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _panel.get_global_rect().has_point(mb.global_position):
+			close_station()
+			get_viewport().set_input_as_handled()
+
+
+func _on_confirm_backdrop_gui_input(event: InputEvent) -> void:
+	if not _confirm_overlay.visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _confirm_panel.get_global_rect().has_point(mb.global_position):
+			_close_confirm()
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -269,6 +295,12 @@ func _on_confirm_craft_pressed() -> void:
 	var res: Dictionary = InventoryManager.craft_recipe(r_id, IslandManager.balloon_tier)
 	var msg: String = String(res.get("message", ""))
 	if bool(res.get("ok", false)):
+		var craft_sfx: StringName = &"craft_wood"
+		if _current_station == RecipeData.StationType.FURNACE:
+			craft_sfx = &"smelt_furnace"
+		elif _current_station == RecipeData.StationType.UPGRADE_BENCH:
+			craft_sfx = &"upgrade_anvil"
+		AudioManager.play_sfx(craft_sfx)
 		var new_balloon: int = int(res.get("upgrade_balloon_tier", 0))
 		if new_balloon > IslandManager.balloon_tier:
 			IslandManager.balloon_tier = new_balloon
@@ -278,6 +310,7 @@ func _on_confirm_craft_pressed() -> void:
 			items.append(out_id)
 		feedback_emitted.emit(msg, items)
 	else:
+		AudioManager.play_sfx(&"error")
 		var no_items: Array[StringName] = []
 		feedback_emitted.emit(msg, no_items)
 	_refresh()

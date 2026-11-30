@@ -242,6 +242,50 @@ func swap_or_merge_bag_slots(from_index: int, to_index: int) -> bool:
 	return true
 
 
+func swap_or_merge_container_slots(from_is_bag: bool, from_index: int, to_is_bag: bool, to_index: int) -> bool:
+	_init_empty_storage()
+	var src_arr: Array[Dictionary] = bag_slots if from_is_bag else storage_slots
+	var dst_arr: Array[Dictionary] = bag_slots if to_is_bag else storage_slots
+	if from_index < 0 or from_index >= src_arr.size():
+		return false
+	if to_index < 0 or to_index >= dst_arr.size():
+		return false
+	if from_is_bag == to_is_bag and from_index == to_index:
+		return false
+	var src: Dictionary = src_arr[from_index]
+	if src.is_empty():
+		return false
+
+	var dst: Dictionary = dst_arr[to_index]
+	var src_id: String = String(src.get("item_id", ""))
+	var dst_id: String = String(dst.get("item_id", ""))
+	if not dst.is_empty() and src_id == dst_id and not src_id.is_empty():
+		var max_stack: int = get_max_stack_for(StringName(src_id))
+		var dst_cnt: int = int(dst.get("count", 0))
+		var src_cnt: int = int(src.get("count", 0))
+		var space: int = maxi(0, max_stack - dst_cnt)
+		if space > 0:
+			var move_qty: int = mini(space, src_cnt)
+			dst["count"] = dst_cnt + move_qty
+			if src_cnt - move_qty <= 0:
+				src_arr[from_index] = {}
+			else:
+				src["count"] = src_cnt - move_qty
+			if from_is_bag or to_is_bag:
+				inventory_changed.emit()
+			if not from_is_bag or not to_is_bag:
+				storage_changed.emit()
+			return true
+
+	dst_arr[to_index] = src
+	src_arr[from_index] = dst
+	if from_is_bag or to_is_bag:
+		inventory_changed.emit()
+	if not from_is_bag or not to_is_bag:
+		storage_changed.emit()
+	return true
+
+
 func reset_bag() -> void:
 	bag_slots.clear()
 	_init_empty_bag()

@@ -18,12 +18,14 @@ var _soil_layer: TileMapLayer = null
 var _entities_parent: Node2D = null
 var _crop_sprites: Dictionary = {} # Vector2i -> Sprite2D
 var _bob_time: float = 0.0
+var _blocked_checker: Callable = Callable()
 
 
-func setup(soil_layer: TileMapLayer, entities_parent: Node2D, area: Rect2i) -> void:
+func setup(soil_layer: TileMapLayer, entities_parent: Node2D, area: Rect2i, is_blocked_fn: Callable = Callable()) -> void:
 	_soil_layer = soil_layer
 	_entities_parent = entities_parent
 	farmable_rect = area
+	_blocked_checker = is_blocked_fn
 	_configure_soil_tileset()
 	if not TimeManager.day_started.is_connected(_on_day_started):
 		TimeManager.day_started.connect(_on_day_started)
@@ -123,6 +125,8 @@ func has_mature_crop(cell: Vector2i) -> bool:
 func try_till(cell: Vector2i) -> Dictionary:
 	if not is_cell_farmable(cell):
 		return { "ok": false, "message": "Ô này không thuộc khu đất trồng." }
+	if _blocked_checker.is_valid() and bool(_blocked_checker.call(cell)):
+		return { "ok": false, "message": "Ô này đang có vật phẩm hoặc vật cản phía trên." }
 	var plot: FarmPlotData = get_plot(cell)
 	if plot != null and plot.tilled:
 		return { "ok": false, "message": "Ô đất này đã được xới rồi." }
@@ -130,8 +134,21 @@ func try_till(cell: Vector2i) -> Dictionary:
 		plot = FarmPlotData.new()
 		plots[cell] = plot
 	plot.tilled = true
+	if TimeManager.current_weather == TimeManager.WeatherType.RAIN:
+		plot.watered = true
 	_refresh_cell_visual(cell)
 	return { "ok": true, "message": "Đã xới đất!" }
+
+
+func try_untill(cell: Vector2i) -> Dictionary:
+	var plot: FarmPlotData = get_plot(cell)
+	if plot == null or not plot.tilled:
+		return { "ok": false, "had_crop": false, "message": "" }
+	var had_crop: bool = plot.has_crop()
+	plots.erase(cell)
+	_refresh_cell_visual(cell)
+	var msg: String = "Đã phá cây trồng và trả về mặt cỏ." if had_crop else "Đã san phẳng ô đất về mặt cỏ."
+	return { "ok": true, "had_crop": had_crop, "message": msg }
 
 
 func try_water(cell: Vector2i) -> Dictionary:
@@ -211,12 +228,15 @@ func get_cell_prompt(cell: Vector2i) -> String:
 
 
 func _on_day_started(_new_day: int) -> void:
+	var is_raining: bool = TimeManager.current_weather == TimeManager.WeatherType.RAIN
 	for cell in plots.keys():
 		var plot: FarmPlotData = plots[cell] as FarmPlotData
 		if plot == null:
 			continue
 		var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id) if plot.has_crop() else null
 		plot.advance_day(crop_data)
+		if is_raining and plot.tilled:
+			plot.watered = true
 		_refresh_cell_visual(cell)
 
 

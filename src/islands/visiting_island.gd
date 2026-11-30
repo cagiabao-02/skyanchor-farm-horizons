@@ -7,6 +7,7 @@ signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal dock_map_requested()
 signal storage_requested()
+signal crafting_requested(station: RecipeData.StationType)
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
@@ -35,8 +36,8 @@ const CHEST_LOOT_TABLE: Array[Dictionary] = [
 	{ "item_id": &"material_wood", "min": 4, "max": 8, "coins_min": 20, "coins_max": 45 },
 ]
 
-@export var island_width: int = 18
-@export var island_height: int = 12
+@export var island_width: int = 26
+@export var island_height: int = 18
 @export var ground_tint: Color = Color.WHITE
 @export var archetype_override: IslandData.IslandArchetype = IslandData.IslandArchetype.FOREST
 
@@ -189,18 +190,28 @@ func _build_perimeter_walls() -> void:
 
 	var w: float = float(island_width * GridConstants.TILE_SIZE)
 	var h: float = float(island_height * GridConstants.TILE_SIZE)
+	var cam: Camera2D = _player.get_node_or_null("Camera2D") as Camera2D
+	if cam != null:
+		cam.limit_left = -84
+		cam.limit_top = -56
+		cam.limit_right = int(w) + 84
+		cam.limit_bottom = int(h) + 64
 	var thickness: float = 16.0
 
 	_add_wall_rect(walls, Vector2(w * 0.5, -thickness * 0.5 + 4.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 12.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, h * 0.5), Vector2(thickness, h + 32.0))
 	# West side leaves a walkway onto the return Balloon Dock pier (around y = 96)
-	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, 42.0), Vector2(thickness, 84.0))
-	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, 150.0), Vector2(thickness, 84.0))
+	var pier_y: float = 96.0
+	var top_wall_h: float = pier_y - 12.0
+	var bot_wall_start: float = pier_y + 12.0
+	var bot_wall_h: float = maxf(16.0, h - bot_wall_start + 16.0)
+	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, top_wall_h * 0.5), Vector2(thickness, top_wall_h))
+	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, bot_wall_start + bot_wall_h * 0.5), Vector2(thickness, bot_wall_h))
 	# West pier end-cap and side railings
-	_add_wall_rect(walls, Vector2(-48.0, 96.0), Vector2(thickness, 36.0))
-	_add_wall_rect(walls, Vector2(-22.0, 82.0), Vector2(48.0, 10.0))
-	_add_wall_rect(walls, Vector2(-22.0, 110.0), Vector2(48.0, 10.0))
+	_add_wall_rect(walls, Vector2(-48.0, pier_y), Vector2(thickness, 36.0))
+	_add_wall_rect(walls, Vector2(-22.0, pier_y - 14.0), Vector2(48.0, 10.0))
+	_add_wall_rect(walls, Vector2(-22.0, pier_y + 14.0), Vector2(48.0, 10.0))
 
 
 func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
@@ -330,6 +341,53 @@ func _populate_from_instance() -> void:
 		_entities.add_child(node)
 		_nodes_by_cell[node.get_cell()] = node
 
+	# Even stratified scatter across the expanded island (no clumped trees, no big bare patches)
+	var scatter_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	scatter_rng.seed = island_instance.seed ^ 0x5A3C19
+	var arrival_cell: Vector2i = GridConstants.world_to_cell(_arrival_point.global_position)
+	var pedestal_cell: Vector2i = GridConstants.world_to_cell(_anchor_pedestal.global_position) if _anchor_pedestal != null else Vector2i(-99, -99)
+	var extra_placed: int = 0
+	var step_x: int = 3
+	var step_y: int = 2
+	for gy in range(1, island_height - 1, step_y):
+		for gx in range(1, island_width - 1, step_x):
+			var cx: int = clampi(gx + scatter_rng.randi_range(0, step_x - 1), 1, island_width - 2)
+			var cy: int = clampi(gy + scatter_rng.randi_range(0, step_y - 1), 1, island_height - 2)
+			var cell: Vector2i = Vector2i(cx, cy)
+			if cell.distance_to(arrival_cell) < 2.2 or cell.distance_to(pedestal_cell) < 2.2:
+				continue
+			if cx <= 1 and abs(cy - 6) <= 1:
+				continue
+			var kind: ResourceNode.NodeKind = _roll_kind_for_archetype(scatter_rng, archetype_override)
+			var min_dist: float = 2.1 if kind == ResourceNode.NodeKind.TREE else 1.4
+			var too_close: bool = false
+			for existing_cell in _nodes_by_cell.keys():
+				var ec: Vector2i = existing_cell as Vector2i
+				var existing_node: ResourceNode = _nodes_by_cell[ec] as ResourceNode
+				var req_d: float = min_dist
+				if existing_node != null and existing_node.node_kind == ResourceNode.NodeKind.TREE and kind == ResourceNode.NodeKind.TREE:
+					req_d = 2.3
+				if ec.distance_to(cell) < req_d:
+					too_close = true
+					break
+			if too_close:
+				continue
+			extra_placed += 1
+			var m_id: String = "extra_%02d" % extra_placed
+			var saved: Variant = island_instance.node_states.get(m_id, null)
+			if saved is Dictionary and bool(saved.get("depleted", false)):
+				continue
+			var node: ResourceNode = _create_resource_node(m_id, kind, GridConstants.cell_to_world_center(cell))
+			if saved is Dictionary:
+				if bool(saved.get("stump", false)):
+					node.convert_to_stump(int(saved.get("hp", 2)))
+				elif saved.has("hp"):
+					node.hp = clampi(int(saved["hp"]), 1, node.max_hp)
+			node.state_changed.connect(_on_resource_node_state_changed)
+			node.feedback_requested.connect(_on_resource_feedback)
+			_entities.add_child(node)
+			_nodes_by_cell[cell] = node
+
 	if _placement_controller != null:
 		var area: Rect2i = Rect2i(1, 1, island_width - 2, island_height - 2)
 		_placement_controller.setup(_entities, self, area, island_instance, _is_cell_blocked_for_placement)
@@ -393,18 +451,30 @@ static func _roll_kind_for_archetype(rng: RandomNumberGenerator, arch: IslandDat
 				return ResourceNode.NodeKind.LARGE_COAL_ORE
 			return ResourceNode.NodeKind.CHEST
 		IslandData.IslandArchetype.WILD:
-			if r <= 40:
+			if r <= 24:
 				return ResourceNode.NodeKind.CHEST
-			if r <= 78:
+			if r <= 56:
 				return ResourceNode.NodeKind.TREE
-			return ResourceNode.NodeKind.STONE
+			if r <= 78:
+				return ResourceNode.NodeKind.MUSHROOM
+			if r <= 92:
+				return ResourceNode.NodeKind.STONE
+			return ResourceNode.NodeKind.COAL_ORE
 		IslandData.IslandArchetype.SPECIAL_ANCHORABLE:
-			if r <= 32:
+			if r <= 14:
 				return ResourceNode.NodeKind.CRYSTAL
-			if r <= 58:
+			if r <= 22:
 				return ResourceNode.NodeKind.LARGE_CRYSTAL
-			if r <= 82:
+			if r <= 44:
+				return ResourceNode.NodeKind.TREE
+			if r <= 62:
+				return ResourceNode.NodeKind.STONE
+			if r <= 76:
 				return ResourceNode.NodeKind.IRON_ORE
+			if r <= 88:
+				return ResourceNode.NodeKind.COAL_ORE
+			if r <= 94:
+				return ResourceNode.NodeKind.MUSHROOM
 			return ResourceNode.NodeKind.CHEST
 		_:
 			return ResourceNode.NodeKind.TREE
@@ -534,7 +604,7 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.drop_max = int(entry["max"])
 			node.loot_coins = c_rng.randi_range(int(entry["coins_min"]), int(entry["coins_max"]))
 			node.hit_color = Color(1.0, 0.88, 0.44)
-			node.setup_visual(CHEST_TEXTURE, Rect2(0, 0, 32, 32), Vector2(0, -4), Vector2(14, 10))
+			node.setup_visual(CHEST_TEXTURE, Rect2(0, 0, 32, 32), Vector2(0, -10), Vector2(14, 12))
 
 	return node
 
@@ -597,6 +667,7 @@ func _try_activate_sky_anchor() -> void:
 		return
 
 	InventoryManager.remove_item(&"sky_anchor", 1)
+	AudioManager.play_sfx(&"anchor")
 	_refresh_pedestal_prompt()
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
 	fx.accent_color = Color(0.84, 0.64, 1.0)
@@ -610,6 +681,7 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 	if (tool_id == &"tool_pickaxe" or tool_id == &"tool_axe") and _placement_controller != null and _placement_controller.has_placed_at(target_cell):
 		var rem: Dictionary = _placement_controller.try_remove(target_cell)
 		if bool(rem.get("ok", false)):
+			AudioManager.play_sfx(&"pickup")
 			var fx_rem: ToolFeedbackEffect = ToolFeedbackEffect.new()
 			fx_rem.accent_color = Color(0.92, 0.82, 0.62)
 			fx_rem.global_position = GridConstants.cell_to_world_center(target_cell)
@@ -663,6 +735,10 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 		return
 	if _placement_controller.is_placed_chest_at(target_cell):
 		storage_requested.emit()
+		return
+	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
+	if st_type >= 0:
+		crafting_requested.emit(st_type as RecipeData.StationType)
 		return
 	var rem: Dictionary = _placement_controller.try_remove(target_cell)
 	if bool(rem.get("ok", false)):

@@ -13,9 +13,9 @@ signal crafting_requested(station: RecipeData.StationType)
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
-const ISLAND_WIDTH: int = 20
-const ISLAND_HEIGHT: int = 12
-const FARMABLE_AREA: Rect2i = Rect2i(6, 5, 8, 6)
+const ISLAND_WIDTH: int = 28
+const ISLAND_HEIGHT: int = 18
+const FARMABLE_AREA: Rect2i = Rect2i(1, 1, ISLAND_WIDTH - 2, ISLAND_HEIGHT - 2)
 
 const FLAG_WORKSHOP_BRIDGE: StringName = &"home_workshop_bridge"
 const FLAG_GARDEN_BRIDGE: StringName = &"home_garden_bridge"
@@ -28,7 +28,7 @@ const BRIDGE_SPECS: Dictionary = {
 		"target_instance_id": "home_west_workshop",
 		"ingredients": { &"material_wood": 20, &"material_stone": 15 },
 		"coins": 100,
-		"world_pos": Vector2(-18.0, 96.0),
+		"world_pos": Vector2(-18.0, 144.0),
 	},
 	&"south_garden": {
 		"flag": FLAG_GARDEN_BRIDGE,
@@ -37,7 +37,7 @@ const BRIDGE_SPECS: Dictionary = {
 		"target_instance_id": "home_south_garden",
 		"ingredients": { &"material_wood": 25, &"material_stone": 15 },
 		"coins": 150,
-		"world_pos": Vector2(160.0, 192.0),
+		"world_pos": Vector2(224.0, 288.0),
 	},
 }
 
@@ -110,6 +110,22 @@ func move_player_to_arrival() -> void:
 	_player.global_position = _arrival_point.global_position
 
 
+func move_player_to_entry(entry_id: StringName) -> void:
+	if _player == null:
+		return
+	var w: float = float(ISLAND_WIDTH * GridConstants.TILE_SIZE)
+	var h: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE)
+	match entry_id:
+		&"balloon_dock":
+			_player.global_position = Vector2(w - 12.0, h * 0.5)
+		&"west_bridge":
+			_player.global_position = Vector2(20.0, h * 0.5)
+		&"south_bridge":
+			_player.global_position = Vector2(w * 0.5, h - 24.0)
+		_:
+			move_player_to_arrival()
+
+
 func _process(delta: float) -> void:
 	_balloon_time += delta
 	if _balloon_sprite != null:
@@ -171,7 +187,7 @@ func _build_island_tiles() -> void:
 	ground_ts.add_source(hills_src, 0)
 	_ground_layer.tile_set = ground_ts
 
-	_paint_island_rect(Rect2i(0, 0, ISLAND_WIDTH, ISLAND_HEIGHT), FARMABLE_AREA)
+	_paint_island_rect(Rect2i(0, 0, ISLAND_WIDTH, ISLAND_HEIGHT), Rect2i())
 	# Decorative neighboring expansion island edges so both ends of each bridge anchor symmetrically on the grass rim
 	var west_preview: TileMapLayer = TileMapLayer.new()
 	west_preview.name = "WestPreviewLayer"
@@ -179,7 +195,7 @@ func _build_island_tiles() -> void:
 	west_preview.position = Vector2(-5.0, 0.0)
 	add_child(west_preview)
 	move_child(west_preview, _ground_layer.get_index() + 1)
-	_paint_island_rect_on(west_preview, Rect2i(-8, 2, 6, 8), Rect2i())
+	_paint_island_rect_on(west_preview, Rect2i(-8, 0, 6, ISLAND_HEIGHT), Rect2i())
 
 	var south_preview: TileMapLayer = TileMapLayer.new()
 	south_preview.name = "SouthPreviewLayer"
@@ -187,7 +203,7 @@ func _build_island_tiles() -> void:
 	south_preview.position = Vector2(0.0, 8.0)
 	add_child(south_preview)
 	move_child(south_preview, _ground_layer.get_index() + 1)
-	_paint_island_rect_on(south_preview, Rect2i(5, 13, 10, 4), Rect2i())
+	_paint_island_rect_on(south_preview, Rect2i(0, ISLAND_HEIGHT + 1, ISLAND_WIDTH, 6), Rect2i())
 
 
 func _paint_island_rect(rect: Rect2i, skip_decor_rect: Rect2i) -> void:
@@ -231,15 +247,11 @@ func _build_farm_controller() -> void:
 	_farm_controller = FarmLayerController.new()
 	_farm_controller.name = "FarmLayerController"
 	add_child(_farm_controller)
-	_farm_controller.setup(_soil_layer, _entities, FARMABLE_AREA)
+	_farm_controller.setup(_soil_layer, _entities, FARMABLE_AREA, _is_cell_blocked_for_tilling)
 
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	if home_inst != null and not home_inst.farm_plots.is_empty():
 		_farm_controller.import_plots_dict(home_inst.farm_plots)
-	else:
-		# Pre-till a starter 4-plot row on first load
-		for fx in range(8, 12):
-			_farm_controller.try_till(Vector2i(fx, 7))
 
 
 func sync_farm_to_instance() -> void:
@@ -255,8 +267,32 @@ func _build_placement_controller() -> void:
 	_placement_controller.name = "PlacementController"
 	add_child(_placement_controller)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+	if home_inst != null and not IslandManager.unlock_flags.has(&"starter_stations_seeded"):
+		var starter_stations: Array[Dictionary] = [
+			{ "item_id": "station_workbench", "x": 6, "y": 4 },
+			{ "item_id": "station_furnace", "x": 7, "y": 4 },
+			{ "item_id": "station_upgrade_bench", "x": 8, "y": 4 },
+		]
+		for st in starter_stations:
+			home_inst.buildings.append(st)
+		IslandManager.unlock_flags.append(&"starter_stations_seeded")
 	var area: Rect2i = Rect2i(1, 1, ISLAND_WIDTH - 2, ISLAND_HEIGHT - 2)
 	_placement_controller.setup(_entities, self, area, home_inst, _is_cell_blocked_for_placement)
+
+
+func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
+	if _nodes_by_cell.has(cell):
+		return true
+	if _placement_controller != null and _placement_controller.has_placed_at(cell):
+		return true
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var prop: InteractableProp = node as InteractableProp
+		if prop != null and prop.covers_cell(cell):
+			# Bridges & balloon dock are edge triggers, not solid obstacles on grass
+			if prop.prop_id in [&"broken_bridge_west", &"broken_bridge_south", &"balloon_dock"]:
+				continue
+			return true
+	return false
 
 
 func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
@@ -280,19 +316,29 @@ func _build_perimeter_walls() -> void:
 
 	var w: float = float(ISLAND_WIDTH * GridConstants.TILE_SIZE)
 	var h: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE)
+	var cam: Camera2D = _player.get_node_or_null("Camera2D") as Camera2D
+	if cam != null:
+		cam.limit_left = -76
+		cam.limit_top = -56
+		cam.limit_right = int(w) + 128
+		cam.limit_bottom = int(h) + 72
 	var thickness: float = 16.0
 
 	# Main island perimeter walls (west & south stay solid; bridges are interacted with to travel)
 	_add_wall_rect(walls, Vector2(w * 0.5, -thickness * 0.5 + 4.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(w * 0.5, h + thickness * 0.5 - 12.0), Vector2(w + 32.0, thickness))
 	_add_wall_rect(walls, Vector2(-thickness * 0.5 + 4.0, h * 0.5), Vector2(thickness, h + 32.0))
-	# Main island east wall (gap at y = 84..108 for East Balloon Pier)
-	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 42.0), Vector2(thickness, 84.0))
-	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, 150.0), Vector2(thickness, 84.0))
+	# Main island east wall (gap centered on East Balloon Pier at pier_y)
+	var pier_y: float = h * 0.5
+	var top_wall_h: float = pier_y - 12.0
+	var bot_wall_start: float = pier_y + 12.0
+	var bot_wall_h: float = maxf(16.0, h - bot_wall_start + 16.0)
+	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, top_wall_h * 0.5), Vector2(thickness, top_wall_h))
+	_add_wall_rect(walls, Vector2(w + thickness * 0.5 - 4.0, bot_wall_start + bot_wall_h * 0.5), Vector2(thickness, bot_wall_h))
 	# East Balloon Pier railings & end-cap
-	_add_wall_rect(walls, Vector2(w + 48.0, 96.0), Vector2(thickness, 36.0))
-	_add_wall_rect(walls, Vector2(w + 22.0, 82.0), Vector2(48.0, 10.0))
-	_add_wall_rect(walls, Vector2(w + 22.0, 110.0), Vector2(48.0, 10.0))
+	_add_wall_rect(walls, Vector2(w + 48.0, pier_y), Vector2(thickness, 36.0))
+	_add_wall_rect(walls, Vector2(w + 22.0, pier_y - 14.0), Vector2(48.0, 10.0))
+	_add_wall_rect(walls, Vector2(w + 22.0, pier_y + 14.0), Vector2(48.0, 10.0))
 
 
 func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
@@ -330,34 +376,13 @@ func _build_props_and_interactables() -> void:
 	house.interacted.connect(_on_prop_interacted)
 	_entities.add_child(house)
 
-	# 1b. Home Storage Chest right beside the Farmhouse
-	var chest: InteractableProp = InteractableProp.new()
-	chest.name = "StorageChest"
-	chest.prop_id = &"storage_chest"
-	chest.prompt_text = "[Chuột phải] Mở Rương Kho Đảo Nhà"
-	chest.footprint_size = Vector2i(1, 1)
-	chest.position = GridConstants.cell_to_world_center(Vector2i(7, 3))
-	var chest_spr: Sprite2D = Sprite2D.new()
-	chest_spr.texture = CHEST_TEXTURE
-	chest_spr.region_enabled = true
-	chest_spr.region_rect = Rect2(0, 0, 32, 32)
-	chest_spr.offset = Vector2(0, -4)
-	chest.add_child(chest_spr)
-	var chest_col: CollisionShape2D = CollisionShape2D.new()
-	var chest_shp: RectangleShape2D = RectangleShape2D.new()
-	chest_shp.size = Vector2(14, 10)
-	chest_col.shape = chest_shp
-	chest.add_child(chest_col)
-	chest.interacted.connect(_on_prop_interacted)
-	_entities.add_child(chest)
-
-	# 1c. Cozy Wooden Seed & Trade Shop Hut above the farm meadow
+	# 1b. Cozy Wooden Seed & Trade Shop Hut above the farm meadow
 	var shop_hut: InteractableProp = InteractableProp.new()
 	shop_hut.name = "SeedShop"
 	shop_hut.prop_id = &"seed_shop"
 	shop_hut.prompt_text = "[Chuột phải] Mở Cửa hàng (Mua hạt giống & Bán đồ)"
 	shop_hut.footprint_size = Vector2i(3, 2)
-	shop_hut.position = GridConstants.cell_to_world_center(Vector2i(12, 3))
+	shop_hut.position = GridConstants.cell_to_world_center(Vector2i(13, 3))
 	var shop_spr: Sprite2D = Sprite2D.new()
 	shop_spr.texture = SHOP_HUT_TEXTURE
 	shop_spr.region_enabled = true
@@ -373,56 +398,14 @@ func _build_props_and_interactables() -> void:
 	shop_hut.interacted.connect(_on_prop_interacted)
 	_entities.add_child(shop_hut)
 
-	# 1d. Workshop Stations (Workbench, Furnace, Upgrade Bench) in west courtyard
-	var stations: Array[Dictionary] = [
-		{
-			"name": "Workbench",
-			"prop_id": &"workbench",
-			"prompt": "[Chuột phải] Bàn chế tạo (Rương, Trang trí, Neo Trời)",
-			"cell": Vector2i(2, 6),
-			"tex": WORKBENCH_TEXTURE,
-		},
-		{
-			"name": "Furnace",
-			"prop_id": &"furnace",
-			"prompt": "[Chuột phải] Lò nung (Nung quặng thành Thỏi sắt)",
-			"cell": Vector2i(4, 6),
-			"tex": FURNACE_TEXTURE,
-		},
-		{
-			"name": "UpgradeBench",
-			"prop_id": &"upgrade_bench",
-			"prompt": "[Chuột phải] Bàn nâng cấp (Công cụ & Khinh khí cầu)",
-			"cell": Vector2i(4, 8),
-			"tex": UPGRADE_BENCH_TEXTURE,
-		},
-	]
-	for st in stations:
-		var prop: InteractableProp = InteractableProp.new()
-		prop.name = String(st["name"])
-		prop.prop_id = st["prop_id"]
-		prop.prompt_text = String(st["prompt"])
-		prop.footprint_size = Vector2i(1, 1)
-		prop.position = GridConstants.cell_to_world_center(st["cell"] as Vector2i)
-		var st_spr: Sprite2D = Sprite2D.new()
-		st_spr.texture = st["tex"] as Texture2D
-		st_spr.offset = Vector2(0, -4)
-		prop.add_child(st_spr)
-		var st_col: CollisionShape2D = CollisionShape2D.new()
-		var st_shp: RectangleShape2D = RectangleShape2D.new()
-		st_shp.size = Vector2(16, 12)
-		st_col.shape = st_shp
-		prop.add_child(st_col)
-		prop.interacted.connect(_on_prop_interacted)
-		_entities.add_child(prop)
-
 	# 2. East Balloon Dock Pier
+	var pier_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
 	var pier_sprite: Sprite2D = Sprite2D.new()
 	pier_sprite.name = "BalloonPier"
 	pier_sprite.texture = BRIDGE_TEXTURE
 	pier_sprite.region_enabled = true
 	pier_sprite.region_rect = Rect2(32, 0, 48, 16)
-	pier_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 20.0, 96.0)
+	pier_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 20.0, pier_y)
 	pier_sprite.z_index = -1
 	add_child(pier_sprite)
 
@@ -432,7 +415,7 @@ func _build_props_and_interactables() -> void:
 	dock.prompt_text = "[Chuột phải] Bến khinh khí cầu — Mở Bản đồ đảo"
 	dock.feedback_message = ""
 	dock.footprint_size = Vector2i(3, 2)
-	dock.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 28.0, 96.0)
+	dock.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 28.0, pier_y)
 	dock.interacted.connect(_on_prop_interacted)
 	_entities.add_child(dock)
 
@@ -441,7 +424,7 @@ func _build_props_and_interactables() -> void:
 	balloon_interact.prop_id = &"balloon_dock"
 	balloon_interact.prompt_text = "[Chuột phải] Lên Khinh khí cầu — Mở Bản đồ đảo"
 	balloon_interact.footprint_size = Vector2i(3, 4)
-	balloon_interact.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 60.0, 88.0)
+	balloon_interact.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 60.0, pier_y - 8.0)
 	balloon_interact.interacted.connect(_on_prop_interacted)
 	_entities.add_child(balloon_interact)
 
@@ -450,40 +433,33 @@ func _build_props_and_interactables() -> void:
 	_balloon_sprite.name = "MooredBalloon"
 	_balloon_sprite.texture = BALLOON_TEXTURE
 	_balloon_sprite.hframes = 2
-	_balloon_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 64.0, 74.0)
+	_balloon_sprite.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 64.0, pier_y - 22.0)
 	_balloon_base_y = _balloon_sprite.position.y
 	_entities.add_child(_balloon_sprite)
 
-	# 3. Welcome Signpost
-	var sign_prop: InteractableProp = InteractableProp.new()
-	sign_prop.name = "WelcomeSign"
-	sign_prop.prop_id = &"welcome_sign"
-	sign_prop.prompt_text = "[Chuột phải] Đọc biển chỉ dẫn"
-	sign_prop.feedback_message = "Cuốc(1) -> Gieo(5-8) -> Tưới(2) -> Ngủ ở nhà • Tab mở túi • M xem bản đồ đảo."
-	sign_prop.footprint_size = Vector2i(1, 1)
-	sign_prop.position = GridConstants.cell_to_world_center(Vector2i(14, 5))
-
-	var sign_sprite: Sprite2D = Sprite2D.new()
-	sign_sprite.texture = SIGN_TEXTURE
-	sign_sprite.offset = Vector2(0, -4)
-	sign_prop.add_child(sign_sprite)
-
-	var sign_col: CollisionShape2D = CollisionShape2D.new()
-	var sign_shape: RectangleShape2D = RectangleShape2D.new()
-	sign_shape.size = Vector2(10, 8)
-	sign_col.shape = sign_shape
-	sign_prop.add_child(sign_col)
-	sign_prop.interacted.connect(_on_prop_interacted)
-	_entities.add_child(sign_prop)
-
-	# 4. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
+	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
-		Vector2i(2, 8),
-		Vector2i(3, 10),
-		Vector2i(16, 2),
-		Vector2i(18, 3),
-		Vector2i(16, 10),
+		Vector2i(2, 6),
+		Vector2i(5, 8),
+		Vector2i(9, 6),
+		Vector2i(13, 8),
+		Vector2i(16, 6),
+		Vector2i(2, 11),
+		Vector2i(4, 14),
+		Vector2i(7, 15),
+		Vector2i(11, 15),
+		Vector2i(15, 15),
+		Vector2i(19, 15),
+		Vector2i(17, 2),
+		Vector2i(20, 2),
+		Vector2i(22, 3),
+		Vector2i(25, 2),
+		Vector2i(25, 5),
+		Vector2i(23, 7),
+		Vector2i(25, 11),
+		Vector2i(23, 13),
+		Vector2i(25, 15),
 	]
 	for idx in range(tree_cells.size()):
 		var cell: Vector2i = tree_cells[idx]
@@ -515,14 +491,30 @@ func _build_props_and_interactables() -> void:
 		_entities.add_child(tree)
 		_nodes_by_cell[cell] = tree
 
-	# 5. Starter Rocks, Iron Ore, and Coal Ore on Home Island (persisted in home IslandInstance)
+	# 4. Starter Rocks, Iron Ore, and Coal Ore on Home Island (persisted in home IslandInstance)
 	var mineral_specs: Array[Dictionary] = [
-		{ "id": "home_stone_01", "cell": Vector2i(1, 4), "kind": ResourceNode.NodeKind.STONE },
-		{ "id": "home_stone_02", "cell": Vector2i(15, 3), "kind": ResourceNode.NodeKind.STONE },
-		{ "id": "home_lstone_01", "cell": Vector2i(17, 5), "kind": ResourceNode.NodeKind.LARGE_STONE },
-		{ "id": "home_iron_01", "cell": Vector2i(15, 9), "kind": ResourceNode.NodeKind.IRON_ORE },
-		{ "id": "home_iron_02", "cell": Vector2i(18, 8), "kind": ResourceNode.NodeKind.IRON_ORE },
-		{ "id": "home_coal_01", "cell": Vector2i(17, 10), "kind": ResourceNode.NodeKind.COAL_ORE },
+		{ "id": "home_stone_01", "cell": Vector2i(3, 7), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_02", "cell": Vector2i(7, 7), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_03", "cell": Vector2i(11, 9), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_04", "cell": Vector2i(18, 4), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_05", "cell": Vector2i(21, 6), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_06", "cell": Vector2i(9, 15), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_07", "cell": Vector2i(5, 12), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_08", "cell": Vector2i(17, 13), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_lstone_01", "cell": Vector2i(24, 9), "kind": ResourceNode.NodeKind.LARGE_STONE },
+		{ "id": "home_lstone_02", "cell": Vector2i(21, 14), "kind": ResourceNode.NodeKind.LARGE_STONE },
+		{ "id": "home_lstone_03", "cell": Vector2i(13, 14), "kind": ResourceNode.NodeKind.LARGE_STONE },
+		{ "id": "home_lstone_04", "cell": Vector2i(19, 10), "kind": ResourceNode.NodeKind.LARGE_STONE },
+		{ "id": "home_lstone_05", "cell": Vector2i(8, 11), "kind": ResourceNode.NodeKind.LARGE_STONE },
+		{ "id": "home_iron_01", "cell": Vector2i(15, 10), "kind": ResourceNode.NodeKind.IRON_ORE },
+		{ "id": "home_iron_02", "cell": Vector2i(21, 8), "kind": ResourceNode.NodeKind.IRON_ORE },
+		{ "id": "home_iron_03", "cell": Vector2i(25, 13), "kind": ResourceNode.NodeKind.IRON_ORE },
+		{ "id": "home_iron_04", "cell": Vector2i(23, 4), "kind": ResourceNode.NodeKind.IRON_ORE },
+		{ "id": "home_iron_05", "cell": Vector2i(16, 15), "kind": ResourceNode.NodeKind.IRON_ORE },
+		{ "id": "home_coal_01", "cell": Vector2i(10, 12), "kind": ResourceNode.NodeKind.COAL_ORE },
+		{ "id": "home_coal_02", "cell": Vector2i(22, 11), "kind": ResourceNode.NodeKind.COAL_ORE },
+		{ "id": "home_coal_03", "cell": Vector2i(24, 14), "kind": ResourceNode.NodeKind.COAL_ORE },
+		{ "id": "home_coal_04", "cell": Vector2i(19, 7), "kind": ResourceNode.NodeKind.COAL_ORE },
 	]
 	for spec in mineral_specs:
 		var m_id: String = String(spec["id"])
@@ -583,6 +575,135 @@ func _build_props_and_interactables() -> void:
 		_entities.add_child(rock)
 		_nodes_by_cell[cell] = rock
 
+	# 5. Dense deterministic wild scatter across Home Island (~3x total resources)
+	_spawn_home_wild_scatter(home_inst)
+
+
+func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = IslandManager.world_seed ^ 0x484F4D45
+	var arrival_cell: Vector2i = GridConstants.world_to_cell(_arrival_point.global_position)
+	var building_cells: Dictionary = {}
+	if home_inst != null:
+		for b in home_inst.buildings:
+			if b is Dictionary:
+				building_cells[Vector2i(int((b as Dictionary).get("x", -99)), int((b as Dictionary).get("y", -99)))] = true
+
+	var placed: int = 0
+	var step_x: int = 3
+	var step_y: int = 2
+	for gy in range(1, ISLAND_HEIGHT - 1, step_y):
+		for gx in range(1, ISLAND_WIDTH - 1, step_x):
+			var cx: int = clampi(gx + rng.randi_range(0, step_x - 1), 1, ISLAND_WIDTH - 2)
+			var cy: int = clampi(gy + rng.randi_range(0, step_y - 1), 1, ISLAND_HEIGHT - 2)
+			var cell: Vector2i = Vector2i(cx, cy)
+			if _nodes_by_cell.has(cell) or building_cells.has(cell):
+				continue
+			# Keep Farmhouse (2..6, 1..5), SeedShop (11..15, 1..5), starter stations (6..8, 4), and Arrival clear
+			if cx >= 2 and cx <= 8 and cy >= 1 and cy <= 5:
+				continue
+			if cx >= 11 and cx <= 15 and cy >= 1 and cy <= 5:
+				continue
+			if cell.distance_to(arrival_cell) < 2.2:
+				continue
+			# Keep East pier & West/South bridge walkways clear
+			if cx >= ISLAND_WIDTH - 2 and abs(cy - int(ISLAND_HEIGHT / 2)) <= 1:
+				continue
+			if cx <= 1 and abs(cy - int(ISLAND_HEIGHT / 2)) <= 1:
+				continue
+			if cy >= ISLAND_HEIGHT - 2 and abs(cx - int(ISLAND_WIDTH / 2)) <= 1:
+				continue
+			if home_inst != null and home_inst.farm_plots.has("%d,%d" % [cx, cy]):
+				continue
+
+			var roll: int = rng.randi_range(1, 100)
+			var is_tree_roll: bool = (roll <= 42)
+			var too_close: bool = false
+			for existing_cell in _nodes_by_cell.keys():
+				var ec: Vector2i = existing_cell as Vector2i
+				var en: ResourceNode = _nodes_by_cell[ec] as ResourceNode
+				var req_d: float = 2.3 if (is_tree_roll and en != null and en.node_kind == ResourceNode.NodeKind.TREE) else 1.4
+				if ec.distance_to(cell) < req_d:
+					too_close = true
+					break
+			if too_close:
+				continue
+
+			placed += 1
+			var m_id: String = "home_wild_%03d" % placed
+			var saved: Variant = home_inst.node_states.get(m_id, null) if home_inst != null else null
+			if saved is Dictionary and bool(saved.get("depleted", false)):
+				continue
+
+			var node: ResourceNode = ResourceNode.new()
+			node.marker_id = m_id
+			node.position = GridConstants.cell_to_world_center(cell)
+			if is_tree_roll:
+				node.node_kind = ResourceNode.NodeKind.TREE
+				node.display_name = "Cây sồi"
+				node.max_hp = 3
+				node.hp = 3
+				node.required_tool_id = &"tool_axe"
+				node.drop_item_id = &"material_wood"
+				node.drop_min = 2
+				node.drop_max = 4
+				node.hit_color = Color(0.84, 0.66, 0.42)
+				node.setup_visual(PROPS_TEXTURE, Rect2(16, 0, 32, 32), Vector2(0, -12), Vector2(12, 8))
+			elif roll <= 68:
+				node.node_kind = ResourceNode.NodeKind.STONE
+				node.display_name = "Đá tảng"
+				node.max_hp = 3
+				node.hp = 3
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"material_stone"
+				node.drop_min = 2
+				node.drop_max = 3
+				node.hit_color = Color(0.80, 0.82, 0.85)
+				node.setup_visual(ROCK_STONE_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+			elif roll <= 80:
+				node.node_kind = ResourceNode.NodeKind.LARGE_STONE
+				node.display_name = "Tảng đá lớn"
+				node.max_hp = 5
+				node.hp = 5
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"material_stone"
+				node.drop_min = 3
+				node.drop_max = 5
+				node.hit_color = Color(0.82, 0.84, 0.86)
+				node.setup_visual(LARGE_STONE_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))
+			elif roll <= 91:
+				node.node_kind = ResourceNode.NodeKind.IRON_ORE
+				node.display_name = "Mạch quặng sắt"
+				node.max_hp = 4
+				node.hp = 4
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"ore_iron"
+				node.drop_min = 1
+				node.drop_max = 3
+				node.hit_color = Color(0.84, 0.72, 0.60)
+				node.setup_visual(ORE_IRON_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+			else:
+				node.node_kind = ResourceNode.NodeKind.COAL_ORE
+				node.display_name = "Mỏ than"
+				node.max_hp = 3
+				node.hp = 3
+				node.required_tool_id = &"tool_pickaxe"
+				node.drop_item_id = &"ore_coal"
+				node.drop_min = 1
+				node.drop_max = 3
+				node.hit_color = Color(0.50, 0.52, 0.58)
+				node.setup_visual(ORE_COAL_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
+
+			if saved is Dictionary:
+				if bool(saved.get("stump", false)):
+					node.convert_to_stump(int(saved.get("hp", 2)))
+				elif saved.has("hp"):
+					node.hp = clampi(int(saved["hp"]), 1, node.max_hp)
+			node.state_changed.connect(_on_home_tree_state_changed)
+			node.feedback_requested.connect(_on_home_tree_feedback)
+			_entities.add_child(node)
+			_nodes_by_cell[cell] = node
+
 
 func _spawn_fx(cell: Vector2i, color: Color) -> void:
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
@@ -628,23 +749,26 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 
 
 func _build_expansion_bridges() -> void:
-	# West bridge posts firmly anchored onto the grass edge at x = +4
+	var mid_x: float = float(ISLAND_WIDTH * GridConstants.TILE_SIZE) * 0.5
+	var mid_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
+	var bottom_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE)
+	# West bridge trigger sits tightly on the bridge head (does not extend into inner grass tiles)
 	_setup_single_bridge(
 		&"west_workshop",
 		&"broken_bridge_west",
-		Vector2(-18.0, 96.0),
+		Vector2(-18.0, mid_y),
 		Rect2(32, 0, 48, 16),
-		Vector2(4.0, 96.0),
-		Vector2i(2, 2)
+		Vector2(-6.0, mid_y),
+		Vector2i(1, 2)
 	)
-	# South bridge shifted down half a tile (y = 200.0) so it meets both shores naturally
+	# South bridge trigger sits tightly on the bridge head/planks at the cliff rim
 	_setup_single_bridge(
 		&"south_garden",
 		&"broken_bridge_south",
-		Vector2(160.0, 200.0),
+		Vector2(mid_x, bottom_y + 8.0),
 		Rect2(0, 0, 16, 48),
-		Vector2(160.0, 180.0),
-		Vector2i(2, 2)
+		Vector2(mid_x, bottom_y + 2.0),
+		Vector2i(2, 1)
 	)
 
 
@@ -817,28 +941,49 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 		_emit_feedback(String(res.get("message", "")))
 		return
 
+	if _placement_controller != null and _placement_controller.has_placed_at(target_cell) and (tool_id == &"tool_pickaxe" or tool_id == &"tool_axe"):
+		var rem: Dictionary = _placement_controller.try_remove(target_cell)
+		if bool(rem.get("ok", false)):
+			_spawn_fx(target_cell, Color(0.92, 0.82, 0.62))
+			AudioManager.play_sfx(&"pickup")
+			var rem_id: StringName = StringName(rem.get("item_id", &""))
+			var items: Array[StringName] = []
+			if rem_id != &"":
+				items.append(rem_id)
+			_emit_feedback(String(rem["message"]), items)
+		else:
+			_emit_feedback(String(rem.get("message", "")))
+		return
+
 	var fx_color: Color = TOOL_COLORS.get(tool_id, Color.WHITE)
 	if tool_id == &"tool_hoe":
 		var res: Dictionary = _farm_controller.try_till(target_cell)
 		if res["ok"]:
 			_spawn_fx(target_cell, fx_color)
+			AudioManager.play_sfx(&"till")
 		_emit_feedback(String(res["message"]))
 	elif tool_id == &"tool_watering_can":
 		var res: Dictionary = _farm_controller.try_water(target_cell)
 		if res["ok"]:
 			_spawn_fx(target_cell, fx_color)
 		_emit_feedback(String(res["message"]))
+	elif tool_id == &"tool_pickaxe" or tool_id == &"tool_axe":
+		var unt_res: Dictionary = _farm_controller.try_untill(target_cell)
+		if bool(unt_res.get("ok", false)):
+			_spawn_fx(target_cell, Color(0.76, 0.56, 0.36))
+			AudioManager.play_sfx(&"till")
+			_emit_feedback(String(unt_res.get("message", "")))
+		else:
+			_spawn_fx(target_cell, fx_color)
 	else:
 		_spawn_fx(target_cell, fx_color)
-		var item_data: ItemData = InventoryManager.get_item_data(tool_id)
-		var tool_name: String = item_data.display_name if item_data != null else String(tool_id)
-		_emit_feedback("%s tại ô (%d, %d)" % [tool_name, target_cell.x, target_cell.y])
 
 
 func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(0.62, 0.90, 0.48))
+		AudioManager.play_sfx(&"plant")
 	_emit_feedback(String(res["message"]))
 
 
@@ -846,6 +991,7 @@ func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_harvest(target_cell)
 	if res["ok"]:
 		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
+		AudioManager.play_sfx(&"pickup")
 	var items: Array[StringName] = []
 	var harvested_id: StringName = StringName(res.get("item_id", &""))
 	if harvested_id != &"":
@@ -870,6 +1016,10 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 		return
 	if _placement_controller.is_placed_chest_at(target_cell):
 		storage_requested.emit()
+		return
+	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
+	if st_type >= 0:
+		crafting_requested.emit(st_type as RecipeData.StationType)
 		return
 	var rem: Dictionary = _placement_controller.try_remove(target_cell)
 	if bool(rem.get("ok", false)):

@@ -18,6 +18,13 @@ const TOOL_ROW_OFFSET: Dictionary = {
 	&"tool_pickaxe": 12,
 }
 
+const TOOL_ENERGY_COST: Dictionary = {
+	&"tool_hoe": 2,
+	&"tool_watering_can": 2,
+	&"tool_axe": 3,
+	&"tool_pickaxe": 3,
+}
+
 const WALK_SEQUENCE: Array[int] = [2, 0, 3, 1]
 const IDLE_FPS: float = 2.4
 const WALK_FPS: float = 8.0
@@ -35,6 +42,7 @@ var _action_timer: float = 0.0
 var _action_phase: int = 0
 var _active_tool_id: StringName = &""
 var _pending_target_cell: Vector2i = Vector2i.ZERO
+var _is_passing_out: bool = false
 
 @onready var _walk_sprite: Sprite2D = $WalkSprite
 @onready var _action_sprite: Sprite2D = $ActionSprite
@@ -47,6 +55,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _is_passing_out:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+
 	if GameManager.is_control_locked():
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -84,6 +97,13 @@ func play_tool_action(tool_id: StringName, target_cell: Vector2i) -> bool:
 	if not TOOL_ROW_OFFSET.has(tool_id):
 		return false
 
+	var cost: int = int(TOOL_ENERGY_COST.get(tool_id, 2))
+	if not GameManager.consume_energy(cost):
+		var audio_err: Node = get_node_or_null("/root/AudioManager")
+		if audio_err != null:
+			audio_err.call("play_sfx", &"error")
+		return false
+
 	var target_world: Vector2 = GridConstants.cell_to_world_center(target_cell)
 	var delta_vec: Vector2 = target_world - global_position
 	if delta_vec.length_squared() > 1.0:
@@ -108,6 +128,12 @@ func _update_tool_action(delta: float) -> void:
 		_action_phase = 1
 		_apply_action_frame(1)
 		_action_sprite.scale = Vector2(1.10, 0.90)
+		var audio_node: Node = get_node_or_null("/root/AudioManager")
+		if audio_node != null:
+			if _active_tool_id == &"tool_watering_can":
+				audio_node.call("play_sfx", &"water")
+			else:
+				audio_node.call("play_sfx", &"swing")
 		tool_action_triggered.emit(_active_tool_id, _pending_target_cell)
 	elif _action_phase == 1:
 		_action_sprite.scale = _action_sprite.scale.lerp(Vector2.ONE, clampf(delta * 16.0, 0.0, 1.0))
@@ -152,3 +178,69 @@ func _update_idle_animation(delta: float) -> void:
 
 func _update_walk_frame() -> void:
 	_walk_sprite.frame_coords = Vector2i(_idle_frame, int(facing))
+
+
+## Stardew-style 01:00 nodding-off & slumping animation with floating "Zzz...".
+func play_pass_out_animation() -> void:
+	_is_passing_out = true
+	_is_performing_action = false
+	velocity = Vector2.ZERO
+	facing = Facing.DOWN
+	_action_sprite.visible = false
+	_walk_sprite.visible = true
+	_walk_sprite.frame_coords = Vector2i(0, int(Facing.DOWN))
+	_walk_sprite.rotation = 0.0
+	_walk_sprite.scale = Vector2.ONE
+	# Pivot around the character's right foot so falling clockwise keeps the right foot planted
+	_walk_sprite.position = Vector2(3.0, 0.0)
+	_walk_sprite.offset = Vector2(-3.0, -8.0)
+
+	# Brief pause so the player notices 01:00 has hit and movement stopped
+	await get_tree().create_timer(0.55).timeout
+
+	# Spawn floating "Zzz..." pixel label above player's head
+	var zzz: Label = Label.new()
+	zzz.text = "Zzz..."
+	zzz.position = Vector2(-12.0, -28.0)
+	zzz.z_index = 30
+	zzz.add_theme_font_size_override("font_size", 10)
+	zzz.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0, 1.0))
+	zzz.add_theme_color_override("font_shadow_color", Color(0.14, 0.14, 0.24, 0.9))
+	zzz.add_theme_constant_override("shadow_offset_x", 1)
+	zzz.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(zzz)
+
+	var z_tween: Tween = create_tween()
+	z_tween.set_parallel(true)
+	z_tween.tween_property(zzz, "position:y", -48.0, 2.8).set_trans(Tween.TRANS_SINE)
+	z_tween.tween_property(zzz, "modulate:a", 0.0, 0.65).set_delay(2.15)
+
+	# Slow sleepy nodding off twice, then tipping clockwise onto the grass around the right foot
+	var nod: Tween = create_tween()
+	nod.tween_property(_walk_sprite, "rotation_degrees", 12.0, 0.45).set_trans(Tween.TRANS_SINE)
+	nod.tween_interval(0.15)
+	nod.tween_property(_walk_sprite, "rotation_degrees", -4.0, 0.22).set_trans(Tween.TRANS_SINE)
+	nod.tween_interval(0.12)
+	nod.tween_property(_walk_sprite, "rotation_degrees", 18.0, 0.55).set_trans(Tween.TRANS_SINE)
+	nod.tween_interval(0.18)
+	nod.tween_property(_walk_sprite, "rotation_degrees", 5.0, 0.20).set_trans(Tween.TRANS_SINE)
+	nod.tween_property(_walk_sprite, "rotation_degrees", 86.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	nod.parallel().tween_property(_walk_sprite, "scale", Vector2(1.04, 0.94), 0.55)
+	nod.tween_interval(0.65)
+	await nod.finished
+
+	if is_instance_valid(zzz):
+		zzz.queue_free()
+
+
+func reset_posture() -> void:
+	_is_passing_out = false
+	_is_performing_action = false
+	_walk_sprite.rotation = 0.0
+	_walk_sprite.scale = Vector2.ONE
+	_walk_sprite.position = Vector2.ZERO
+	_walk_sprite.offset = Vector2(0.0, -8.0)
+	_walk_sprite.visible = true
+	_action_sprite.visible = false
+	facing = Facing.DOWN
+	_update_walk_frame()

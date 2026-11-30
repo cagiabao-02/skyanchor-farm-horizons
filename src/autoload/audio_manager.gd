@@ -1,6 +1,311 @@
 extends Node
-## Manages background music, ambience, and sound effects across audio buses.
+## Manages cozy Day/Night acoustic BGM tracks, custom cozy SFX pool,
+## separate Music/SFX volume sliders, and accessibility preferences (reduce_screen_shake).
+
+const SETTINGS_PATH: String = "user://settings.cfg"
+const SFX_POOL_SIZE: int = 6
 
 signal music_changed(track_id: StringName)
+signal settings_changed()
 
-var current_track_id: StringName = &""
+const BGM_TRACKS: Dictionary = {
+	&"day": "res://assets/audio/bgm/bgm_main_theme.ogg",
+	&"night": "res://assets/audio/bgm/bgm_main_theme.ogg",
+}
+
+const WEATHER_AMBIENCE: Dictionary = {
+	&"rain": "res://assets/audio/sfx/amb_rain.wav",
+	&"wind": "res://assets/audio/sfx/amb_wind.wav",
+}
+
+const SFX_BANK: Dictionary = {
+	&"swing": [
+		"res://assets/audio/sfx/sfx_swing.wav",
+	],
+	&"chop_wood": [
+		"res://assets/audio/sfx/sfx_chop_wood_1.wav",
+		"res://assets/audio/sfx/sfx_chop_wood_2.wav",
+	],
+	&"mine_stone": [
+		"res://assets/audio/sfx/sfx_mine_stone_1.wav",
+		"res://assets/audio/sfx/sfx_mine_stone_2.wav",
+	],
+	&"tool_hit": [
+		"res://assets/audio/sfx/sfx_chop_wood_1.wav",
+		"res://assets/audio/sfx/sfx_chop_wood_2.wav",
+	],
+	&"till": [
+		"res://assets/audio/sfx/sfx_till_soil_1.wav",
+		"res://assets/audio/sfx/sfx_till_soil_2.wav",
+	],
+	&"water": [
+		"res://assets/audio/sfx/sfx_water_splash_1.wav",
+		"res://assets/audio/sfx/sfx_water_splash_2.wav",
+	],
+	&"plant": [
+		"res://assets/audio/sfx/sfx_plant_seed.wav",
+	],
+	&"pickup": [
+		"res://assets/audio/sfx/sfx_pickup_pop.wav",
+	],
+	&"coin": [
+		"res://assets/audio/sfx/sfx_coin_chime.wav",
+	],
+	&"craft": [
+		"res://assets/audio/sfx/sfx_craft_wood.wav",
+	],
+	&"craft_wood": [
+		"res://assets/audio/sfx/sfx_craft_wood.wav",
+	],
+	&"smelt_furnace": [
+		"res://assets/audio/sfx/sfx_smelt_furnace.wav",
+	],
+	&"upgrade_anvil": [
+		"res://assets/audio/sfx/sfx_upgrade_anvil.wav",
+	],
+	&"anchor": [
+		"res://assets/audio/sfx/sfx_anchor_chime.wav",
+	],
+	&"ui_click": [
+		"res://assets/audio/sfx/sfx_ui_click.wav",
+	],
+	&"error": [
+		"res://assets/audio/sfx/sfx_ui_error.wav",
+	],
+}
+
+var current_track_id: StringName = &"day"
+var music_volume: float = 0.55
+var sfx_volume: float = 0.80
+var weather_volume: float = 0.70
+var reduce_screen_shake: bool = false
+
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_cursor: int = 0
+var _sfx_cache: Dictionary = {}
+var _bgm_cache: Dictionary = {}
+var _amb_cache: Dictionary = {}
+var _bgm_player: AudioStreamPlayer = null
+var _amb_player: AudioStreamPlayer = null
+var _amb_gain: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	load_settings()
+
+	for i in range(SFX_POOL_SIZE):
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.name = "SfxPlayer_%d" % i
+		add_child(p)
+		_sfx_players.append(p)
+
+	# Preload SFX streams safely
+	for key in SFX_BANK.keys():
+		var loaded_list: Array[AudioStream] = []
+		for path in SFX_BANK[key]:
+			if ResourceLoader.exists(String(path)):
+				var s: AudioStream = load(String(path)) as AudioStream
+				if s != null:
+					loaded_list.append(s)
+		_sfx_cache[key] = loaded_list
+
+	# Preload looping BGM track(s)
+	for key in BGM_TRACKS.keys():
+		var path: String = String(BGM_TRACKS[key])
+		if ResourceLoader.exists(path):
+			var stream: AudioStream = load(path) as AudioStream
+			if stream is AudioStreamOggVorbis:
+				var ogg: AudioStreamOggVorbis = (stream as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+				ogg.loop = true
+				_bgm_cache[key] = ogg
+			elif stream is AudioStreamWAV:
+				var wav: AudioStreamWAV = (stream as AudioStreamWAV).duplicate() as AudioStreamWAV
+				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				wav.loop_begin = 0
+				wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
+				_bgm_cache[key] = wav
+			elif stream != null:
+				_bgm_cache[key] = stream
+
+	# Preload looping weather ambience tracks
+	for key in WEATHER_AMBIENCE.keys():
+		var path: String = String(WEATHER_AMBIENCE[key])
+		if ResourceLoader.exists(path):
+			var stream: AudioStream = load(path) as AudioStream
+			if stream is AudioStreamWAV:
+				var wav: AudioStreamWAV = (stream as AudioStreamWAV).duplicate() as AudioStreamWAV
+				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				wav.loop_begin = 0
+				wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
+				_amb_cache[key] = wav
+			elif stream != null:
+				_amb_cache[key] = stream
+
+	_setup_cozy_bgm()
+	_setup_weather_ambience()
+
+	var tm: Node = get_node_or_null("/root/TimeManager")
+	if tm != null:
+		if tm.has_signal("hour_changed"):
+			tm.hour_changed.connect(_on_hour_changed)
+		if tm.has_signal("weather_changed"):
+			tm.weather_changed.connect(_on_weather_changed)
+		if tm.get("current_weather") != null:
+			_on_weather_changed(int(tm.get("current_weather")))
+
+
+func _setup_cozy_bgm() -> void:
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.name = "CozyBgmPlayer"
+	add_child(_bgm_player)
+	_bgm_player.finished.connect(_on_bgm_finished)
+	_play_track(current_track_id)
+
+
+func _setup_weather_ambience() -> void:
+	_amb_player = AudioStreamPlayer.new()
+	_amb_player.name = "WeatherAmbPlayer"
+	add_child(_amb_player)
+	_amb_player.finished.connect(func() -> void:
+		if _amb_player != null and _amb_player.stream != null and _amb_gain > 0.0:
+			_amb_player.play()
+	)
+
+
+func _on_weather_changed(weather: int) -> void:
+	if _amb_player == null:
+		return
+	match weather:
+		1: # RAIN
+			var rain_s: AudioStream = _amb_cache.get(&"rain", null) as AudioStream
+			if rain_s != null:
+				_amb_gain = 0.42
+				_amb_player.pitch_scale = 1.0
+				if _amb_player.stream != rain_s or not _amb_player.playing:
+					_amb_player.stream = rain_s
+					_amb_player.play()
+				_apply_volumes()
+		2: # WINDY
+			var wind_s: AudioStream = _amb_cache.get(&"wind", null) as AudioStream
+			if wind_s != null:
+				_amb_gain = 0.40
+				_amb_player.pitch_scale = 1.05
+				if _amb_player.stream != wind_s or not _amb_player.playing:
+					_amb_player.stream = wind_s
+					_amb_player.play()
+				_apply_volumes()
+		3: # SNOW
+			var snow_s: AudioStream = _amb_cache.get(&"wind", null) as AudioStream
+			if snow_s != null:
+				_amb_gain = 0.20
+				_amb_player.pitch_scale = 0.80
+				if _amb_player.stream != snow_s or not _amb_player.playing:
+					_amb_player.stream = snow_s
+					_amb_player.play()
+				_apply_volumes()
+		_: # SUNNY
+			_amb_gain = 0.0
+			_amb_player.stop()
+
+
+func _play_track(track_id: StringName) -> void:
+	if _bgm_player == null:
+		return
+	var stream: AudioStream = _bgm_cache.get(track_id, null) as AudioStream
+	if stream == null:
+		return
+	_bgm_player.stream = stream
+	_apply_volumes()
+	_bgm_player.play()
+
+
+func _on_bgm_finished() -> void:
+	if _bgm_player != null and _bgm_player.stream != null:
+		_bgm_player.play()
+
+
+func _on_hour_changed(_day: int, hour: int) -> void:
+	var target: StringName = &"night" if (hour >= 19 or hour < 6) else &"day"
+	if target != current_track_id:
+		var prev_path: String = String(BGM_TRACKS.get(current_track_id, ""))
+		var next_path: String = String(BGM_TRACKS.get(target, ""))
+		current_track_id = target
+		if prev_path != next_path:
+			_play_track(current_track_id)
+		music_changed.emit(current_track_id)
+
+
+func play_sfx(sfx_id: StringName, pitch_jitter: float = 0.05) -> void:
+	if sfx_volume <= 0.01 or _sfx_players.is_empty():
+		return
+	var list: Variant = _sfx_cache.get(sfx_id, null)
+	if not (list is Array) or (list as Array).is_empty():
+		return
+	var arr: Array = list as Array
+	var stream: AudioStream = arr[_rng.randi_range(0, arr.size() - 1)] as AudioStream
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = _sfx_players[_sfx_cursor]
+	_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
+	player.stream = stream
+	player.volume_db = linear_to_db(clampf(sfx_volume, 0.001, 1.0))
+	player.pitch_scale = _rng.randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+	player.play()
+
+
+func set_music_volume(val: float) -> void:
+	music_volume = clampf(val, 0.0, 1.0)
+	_apply_volumes()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_sfx_volume(val: float) -> void:
+	sfx_volume = clampf(val, 0.0, 1.0)
+	_apply_volumes()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_weather_volume(val: float) -> void:
+	weather_volume = clampf(val, 0.0, 1.0)
+	_apply_volumes()
+	save_settings()
+	settings_changed.emit()
+
+
+func set_reduce_screen_shake(enabled: bool) -> void:
+	reduce_screen_shake = enabled
+	save_settings()
+	settings_changed.emit()
+
+
+func _apply_volumes() -> void:
+	if _bgm_player != null:
+		_bgm_player.volume_db = -80.0 if music_volume <= 0.01 else linear_to_db(music_volume * 0.52)
+	if _amb_player != null:
+		if weather_volume <= 0.01 or _amb_gain <= 0.0:
+			_amb_player.volume_db = -80.0
+		else:
+			_amb_player.volume_db = linear_to_db(weather_volume * _amb_gain)
+
+
+func save_settings() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.set_value("audio", "music_volume", music_volume)
+	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "weather_volume", weather_volume)
+	cfg.set_value("accessibility", "reduce_screen_shake", reduce_screen_shake)
+	cfg.save(SETTINGS_PATH)
+
+
+func load_settings() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	music_volume = clampf(float(cfg.get_value("audio", "music_volume", 0.55)), 0.0, 1.0)
+	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.80)), 0.0, 1.0)
+	weather_volume = clampf(float(cfg.get_value("audio", "weather_volume", 0.70)), 0.0, 1.0)
+	reduce_screen_shake = bool(cfg.get_value("accessibility", "reduce_screen_shake", false))

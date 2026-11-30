@@ -125,7 +125,9 @@ func convert_to_stump(saved_hp: int = 2) -> void:
 func _process(delta: float) -> void:
 	if _shake_timer > 0.0 and _sprite != null:
 		_shake_timer -= delta
-		if _shake_timer <= 0.0:
+		var audio: Node = get_node_or_null("/root/AudioManager")
+		var reduced: bool = audio != null and bool(audio.get("reduce_screen_shake"))
+		if _shake_timer <= 0.0 or reduced:
 			_sprite.position = _base_sprite_pos
 		else:
 			_sprite.position = _base_sprite_pos + Vector2(randf_range(-1.5, 1.5), 0.0)
@@ -159,6 +161,10 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		return { "ok": false, "message": "Công cụ cần Cấp %d trở lên để khai thác %s." % [required_tool_tier, display_name] }
 
 	_shake_timer = 0.16
+	var audio_hit: Node = get_node_or_null("/root/AudioManager")
+	if audio_hit != null:
+		var hit_sfx: StringName = &"chop_wood" if required_tool_id == &"tool_axe" else &"mine_stone"
+		audio_hit.call("play_sfx", hit_sfx)
 	var dmg: int = maxi(1, tool_tier)
 	if hp > dmg:
 		hp -= dmg
@@ -174,6 +180,9 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ hoặc về đảo chính." }
 
 	InventoryManager.add_item(drop_item_id, qty)
+	var audio_drop: Node = get_node_or_null("/root/AudioManager")
+	if audio_drop != null:
+		audio_drop.call("play_sfx", &"pickup")
 	var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
 	var gained_items: Array[StringName] = [drop_item_id]
@@ -212,6 +221,9 @@ func open_chest() -> Dictionary:
 	var gained_items: Array[StringName] = []
 	if drop_item_id != &"" and qty > 0:
 		InventoryManager.add_item(drop_item_id, qty)
+	var audio_drop: Node = get_node_or_null("/root/AudioManager")
+	if audio_drop != null:
+		audio_drop.call("play_sfx", &"pickup")
 		gained_items.append(drop_item_id)
 		var item_data: ItemData = InventoryManager.get_item_data(drop_item_id)
 		parts.append("+%d %s" % [qty, item_data.display_name if item_data != null else String(drop_item_id)])
@@ -226,6 +238,9 @@ func open_chest() -> Dictionary:
 
 	hp = 0
 	state_changed.emit(marker_id, 0, true, false)
+	var audio_chest: Node = get_node_or_null("/root/AudioManager")
+	if audio_chest != null:
+		audio_chest.call("play_sfx", &"pickup")
 	var prefix: String = "Mở rương" if node_kind == NodeKind.CHEST else "Hái được"
 	var msg: String = "%s: %s!" % [prefix, ", ".join(parts)]
 	feedback_requested.emit(msg, global_position, hit_color, gained_items)

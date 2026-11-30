@@ -7,6 +7,8 @@ const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_nor
 const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
+@onready var _dimmer: ColorRect = $Dimmer
+@onready var _panel: PanelContainer = $Center/Panel
 @onready var _grid: GridContainer = $Center/Panel/VBox/Grid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
 @onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
@@ -55,6 +57,8 @@ func _ready() -> void:
 	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
 	_sb_hover = _make_slot_style(SLOT_TEX_HOVER)
 	_close_btn.pressed.connect(func() -> void: set_open(false))
+	gui_input.connect(_on_dimmer_gui_input)
+	_dimmer.gui_input.connect(_on_dimmer_gui_input)
 	_build_grid()
 	InventoryManager.inventory_changed.connect(_refresh)
 	_refresh()
@@ -74,6 +78,16 @@ func _make_slot_style(tex: Texture2D) -> StyleBoxTexture:
 	return sb
 
 
+func _on_dimmer_gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _panel.get_global_rect().has_point(mb.global_position):
+			set_open(false)
+			get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_inventory"):
 		toggle_open()
@@ -89,6 +103,8 @@ func toggle_open() -> void:
 
 func set_open(open: bool) -> void:
 	if visible == open:
+		return
+	if open and GameManager.is_control_locked():
 		return
 	visible = open
 	if visible:

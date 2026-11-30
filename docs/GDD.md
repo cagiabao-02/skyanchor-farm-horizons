@@ -488,5 +488,8 @@ Các số liệu dưới đây là giả định để dựng prototype, không 
 | Đảo tạm và đảo đặc biệt có thể neo vĩnh viễn. | |
 | Đảo tạm không biến mất khi còn người chơi; phải cảnh báo/có cơ hội về. | |
 | Mở rộng đảo chính bằng sửa cầu gỗ mở khóa khu đất phụ (Hướng A) + đặt/tháo công trình & trang trí cơ bản trong MVP. | Chi phí gỗ/đá/xu cho từng cầu mở rộng và danh sách món trang trí. |
+| Thời tiết ngày (Nắng/Mưa/Gió/Tuyết; trời mưa tự tưới luống cây), Năng lượng (`100/100`, hồi `+2/giờ`), ngủ gật `01:00` mất `10%` xu (giữ nguyên vật phẩm). | Hệ thống nấu ăn/ăn nông sản hồi năng lượng (lên kế hoạch ở P6). |
+| Cơ chế **Đảo Bí Ẩn** (`discovered = false` cho đảo mới đến; ẩn tên/thông tin `???` và chỉ mở khóa khi bay sang lần đầu). | Bách khoa toàn thư / Bộ sưu tập khám phá (lên kế hoạch ở P6). |
+| 3 trạm chế tạo (Bàn chế tạo, Lò nung, Đe nâng cấp) là vật phẩm nhặt/đặt tự do trên đảo chính, đảo mở rộng và đảo đã Neo. | Thêm biến thể bản đồ đảo phụ & Đảo Vàng / Đảo Đất màu mỡ (P6). |
 
 > **Kết luận thiết kế:** Skyanchor Farm: Horizons! đặt sự ổn định của đảo nhà cạnh sự thay đổi của bầu trời. Nếu MVP khiến việc xem bản đồ, chọn chuyến đi, trực tiếp khám phá rồi mang thành quả về phát triển nông trại trở nên dễ hiểu và đáng mong chờ, dự án đã chứng minh bản sắc cốt lõi.

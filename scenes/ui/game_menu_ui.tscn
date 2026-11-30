@@ -363,79 +363,120 @@ theme_override_font_sizes/font_size = 10
 text = "Thư"
 alignment = 0
 
+[node name="TitleScreenButton" type="Button" parent="Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid"]
+custom_minimum_size = Vector2(140, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 10
+text = "Về màn hình chính"
+alignment = 0
+
 [node name="AudioPage" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages"]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 8
-alignment = 1
+theme_override_constants/separation = 4
 
-[node name="AudioTitle" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage"]
+[node name="AudioScroll" type="ScrollContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="AudioContent" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="AudioTitle" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.3, 0.18, 0.14, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "Âm thanh & Cài đặt hiển thị"
 horizontal_alignment = 1
 
-[node name="MusicRow" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage"]
-custom_minimum_size = Vector2(250, 0)
+[node name="MusicRow" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 8
 
-[node name="MusicLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/MusicRow"]
+[node name="MusicLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/MusicRow"]
 custom_minimum_size = Vector2(78, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Nhạc nền"
 
-[node name="MusicSlider" type="HSlider" parent="Center/MenuShell/MainPanel/Pages/AudioPage/MusicRow"]
+[node name="MusicSlider" type="HSlider" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/MusicRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 0.55
 
-[node name="SfxRow" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage"]
-custom_minimum_size = Vector2(250, 0)
+[node name="SfxRow" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 8
 
-[node name="SfxLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/SfxRow"]
+[node name="SfxLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/SfxRow"]
 custom_minimum_size = Vector2(78, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Hiệu ứng"
 
-[node name="SfxSlider" type="HSlider" parent="Center/MenuShell/MainPanel/Pages/AudioPage/SfxRow"]
+[node name="SfxSlider" type="HSlider" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/SfxRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 0.8
 
-[node name="WeatherRow" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage"]
-custom_minimum_size = Vector2(250, 0)
+[node name="WeatherRow" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 8
 
-[node name="WeatherLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/WeatherRow"]
+[node name="WeatherLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/WeatherRow"]
 custom_minimum_size = Vector2(78, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Thời tiết"
 
-[node name="WeatherSlider" type="HSlider" parent="Center/MenuShell/MainPanel/Pages/AudioPage/WeatherRow"]
+[node name="WeatherSlider" type="HSlider" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/WeatherRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
 value = 0.7
 
-[node name="ReduceShakeCheck" type="CheckButton" parent="Center/MenuShell/MainPanel/Pages/AudioPage"]
-custom_minimum_size = Vector2(250, 0)
+[node name="ReduceShakeCheck" type="CheckButton" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Hiệu ứng rung"
+
+[node name="KeybindTitle" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.18, 0.14, 1)
+theme_override_font_sizes/font_size = 11
+text = "Phím điều khiển (nhấn để đổi)"
+horizontal_alignment = 1
+
+[node name="KeybindGrid" type="GridContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+custom_minimum_size = Vector2(268, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="ResetKeysButton" type="Button" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+custom_minimum_size = Vector2(146, 20)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+theme_override_font_sizes/font_size = 9
+text = "Đặt lại phím mặc định"

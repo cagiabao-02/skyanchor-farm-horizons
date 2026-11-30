@@ -17,6 +17,7 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _island_container: Node2D = $WorldRoot/IslandContainer
 @onready var _daylight_modulate: CanvasModulate = $WorldRoot/DaylightModulate
 @onready var _weather_overlay: WeatherOverlay = $WorldRoot/WeatherOverlay
+@onready var _hud: Control = $UI/HUD
 @onready var _menu_btn: Button = $UI/HUD/TopLeftBar/MenuButton
 @onready var _weather_icon: TextureRect = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/WeatherIcon
 @onready var _clock_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/ClockLabel
@@ -27,6 +28,7 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _toast_row: HBoxContainer = $UI/HUD/ToastRow
 @onready var _toast_icons: HBoxContainer = $UI/HUD/ToastRow/ToastIcons
 @onready var _toast_label: Label = $UI/HUD/ToastRow/ToastLabel
+@onready var _title_screen: TitleScreen = $UI/TitleScreen
 @onready var _game_menu_ui: GameMenuUI = $UI/GameMenuUI
 @onready var _world_map_ui: WorldMapUI = $UI/WorldMapUI
 @onready var _storage_ui: StorageUI = $UI/StorageUI
@@ -67,6 +69,7 @@ const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arro
 
 var _toast_timer: float = 0.0
 var _welcome_from_menu: bool = false
+var _is_on_title_screen: bool = false
 var _is_sleeping: bool = false
 var _is_traveling: bool = false
 var _pending_bridge_key: StringName = &""
@@ -104,7 +107,12 @@ func _ready() -> void:
 	_game_menu_ui.load_requested.connect(_on_manual_load_pressed)
 	_game_menu_ui.new_game_requested.connect(_on_new_game_pressed)
 	_game_menu_ui.guide_requested.connect(_on_open_guide_from_pause)
+	_game_menu_ui.title_screen_requested.connect(_on_return_to_title_pressed)
 	_game_menu_ui.open_world_map_requested.connect(func() -> void: _world_map_ui.open_map(false))
+	_title_screen.continue_requested.connect(_on_title_continue_requested)
+	_title_screen.new_game_requested.connect(_on_title_new_game_requested)
+	_title_screen.settings_requested.connect(_on_title_settings_requested)
+	_title_screen.quit_requested.connect(_on_title_quit_requested)
 	_setup_energy_bar_style()
 	_welcome_overlay.visible = false
 	_welcome_back_btn.icon = BACK_ARROW_ICON
@@ -120,25 +128,10 @@ func _ready() -> void:
 	_bind_backdrop_close(_bridge_confirm_overlay, _bridge_confirm_panel, _close_bridge_confirm)
 	_bind_backdrop_close(_welcome_overlay, _welcome_panel, _close_welcome_overlay)
 
-	var startup_island: String = IslandManager.HOME_INSTANCE_ID
-	var loaded_existing: bool = false
-	if SaveManager.has_save():
-		var load_res: Dictionary = SaveManager.load_game()
-		if bool(load_res.get("ok", false)):
-			loaded_existing = true
-			startup_island = GameManager.current_island_id
-			if bool(load_res.get("recovered_from_backup", false)):
-				_on_feedback_emitted(String(load_res.get("message", "Đã khôi phục từ bản sao lưu (.bak)!")))
-			else:
-				_on_feedback_emitted("Đã tải tiến độ Ngày %d • %s!" % [TimeManager.day, TimeManager.format_time()])
-		else:
-			_on_feedback_emitted("Cảnh báo: %s" % String(load_res.get("error", "Không thể đọc file lưu.")))
-
-	_load_island_instance(startup_island, true)
+	_load_island_instance(IslandManager.HOME_INSTANCE_ID, false, true)
 	_refresh_status_hud()
 	_update_daylight()
-	if (not loaded_existing or TimeManager.day == 1) and not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
-		_open_welcome_overlay()
+	_open_title_screen()
 
 
 func _notification(_what: int) -> void:
@@ -480,7 +473,11 @@ func _on_travel_requested(target_instance_id: String) -> void:
 
 
 func _on_prompt_changed(prompt_text: String) -> void:
-	_prompt_label.text = prompt_text
+	if prompt_text.contains("[Chuột phải]"):
+		var interact_key: String = AudioManager.get_action_key_label(&"interact")
+		_prompt_label.text = prompt_text.replace("[Chuột phải]", "[Chuột phải / %s]" % interact_key)
+	else:
+		_prompt_label.text = prompt_text
 
 
 func _clear_toast() -> void:
@@ -559,6 +556,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_game_menu_ui.close_menu()
 		get_viewport().set_input_as_handled()
 		return
+	if _is_on_title_screen:
+		get_viewport().set_input_as_handled()
+		return
 	if not GameManager.is_control_locked() and not _is_sleeping and not _is_traveling:
 		_open_pause_menu()
 		get_viewport().set_input_as_handled()
@@ -633,7 +633,11 @@ func _on_manual_save_pressed() -> void:
 	var res: Dictionary = SaveManager.save_game()
 	_close_pause_menu()
 	if bool(res.get("ok", false)):
-		_on_feedback_emitted("Đã lưu game thành công (Ngày %d • %s)!" % [TimeManager.day, TimeManager.format_time()])
+		_on_feedback_emitted("Đã lưu %s thành công (Ngày %d • %s)!" % [
+			SaveManager.get_slot_display_name(SaveManager.active_slot),
+			TimeManager.day,
+			TimeManager.format_time(),
+		])
 	else:
 		_on_feedback_emitted("Lỗi lưu game: %s" % String(res.get("error", "")))
 
@@ -676,6 +680,73 @@ func _on_pause_confirm_ok() -> void:
 		_execute_manual_load()
 	elif action == &"new_game":
 		_execute_new_game()
+	elif action == &"return_title":
+		_close_pause_menu()
+		_open_title_screen()
+
+
+func _open_title_screen() -> void:
+	if _is_on_title_screen:
+		_title_screen.refresh_slots()
+		return
+	_is_on_title_screen = true
+	_hud.visible = false
+	TimeManager.is_paused = true
+	GameManager.push_control_lock()
+	_title_screen.open_title_screen()
+
+
+func _close_title_screen() -> void:
+	if not _is_on_title_screen:
+		return
+	_is_on_title_screen = false
+	_title_screen.close_title_screen()
+	_hud.visible = true
+	TimeManager.is_paused = false
+	GameManager.pop_control_lock()
+
+
+func _on_title_continue_requested(slot: String) -> void:
+	var load_res: Dictionary = SaveManager.load_game(slot)
+	if not bool(load_res.get("ok", false)):
+		_on_feedback_emitted("Cảnh báo: %s" % String(load_res.get("error", "Không thể đọc file lưu.")))
+		return
+	_close_title_screen()
+	_load_island_instance(GameManager.current_island_id, true, true)
+	_refresh_status_hud()
+	_update_daylight()
+	if bool(load_res.get("recovered_from_backup", false)):
+		_on_feedback_emitted(String(load_res.get("message", "Đã khôi phục từ bản sao lưu (.bak)!")))
+	else:
+		_on_feedback_emitted("Đã tải %s — Ngày %d • %s!" % [
+			SaveManager.get_slot_display_name(slot),
+			TimeManager.day,
+			TimeManager.format_time(),
+		])
+
+
+func _on_title_new_game_requested(slot: String, farm_name: String) -> void:
+	SaveManager.active_slot = slot
+	GameManager.farm_name = farm_name
+	_close_title_screen()
+	_execute_new_game()
+
+
+func _on_title_settings_requested() -> void:
+	_game_menu_ui.open_menu(4, true)
+
+
+func _on_title_quit_requested() -> void:
+	get_tree().quit()
+
+
+func _on_return_to_title_pressed() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	_open_pause_confirm(
+		&"return_title",
+		"Về màn hình chính?",
+		"Tiến độ chưa lưu hiện tại sẽ không tự động lưu. Bạn có chắc chắn muốn về màn hình chính?"
+	)
 
 
 func _execute_manual_load() -> void:

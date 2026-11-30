@@ -9,6 +9,7 @@ enum SessionState {
 }
 
 const DEFAULT_MAX_ENERGY: int = 100
+const DEFAULT_FARM_NAME: String = "Nông Trại Skyanchor"
 
 signal travel_started(from_id: String, to_id: String)
 signal travel_completed(island_id: String)
@@ -17,6 +18,7 @@ signal energy_changed(current: int, max_val: int)
 signal energy_depleted()
 
 var session_state: SessionState = SessionState.PLAYING
+var farm_name: String = DEFAULT_FARM_NAME
 var current_island_id: String = "home"
 var saved_player_pos: Vector2 = Vector2.ZERO
 var has_saved_player_pos: bool = false

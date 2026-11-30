@@ -5,6 +5,26 @@ extends Node
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SFX_POOL_SIZE: int = 6
 
+const REBINDABLE_ACTIONS: Array[Dictionary] = [
+	{ "action": &"move_up", "label": "Đi lên", "default_key": KEY_W },
+	{ "action": &"move_down", "label": "Đi xuống", "default_key": KEY_S },
+	{ "action": &"move_left", "label": "Sang trái", "default_key": KEY_A },
+	{ "action": &"move_right", "label": "Sang phải", "default_key": KEY_D },
+	{ "action": &"use_tool", "label": "Dùng công cụ", "default_key": KEY_SPACE },
+	{ "action": &"interact", "label": "Tương tác", "default_key": KEY_E },
+	{ "action": &"toggle_inventory", "label": "Túi đồ", "default_key": KEY_TAB },
+	{ "action": &"toggle_map", "label": "Bản đồ", "default_key": KEY_M },
+	{ "action": &"hotbar_1", "label": "Hotbar 1", "default_key": KEY_1 },
+	{ "action": &"hotbar_2", "label": "Hotbar 2", "default_key": KEY_2 },
+	{ "action": &"hotbar_3", "label": "Hotbar 3", "default_key": KEY_3 },
+	{ "action": &"hotbar_4", "label": "Hotbar 4", "default_key": KEY_4 },
+	{ "action": &"hotbar_5", "label": "Hotbar 5", "default_key": KEY_5 },
+	{ "action": &"hotbar_6", "label": "Hotbar 6", "default_key": KEY_6 },
+	{ "action": &"hotbar_7", "label": "Hotbar 7", "default_key": KEY_7 },
+	{ "action": &"hotbar_8", "label": "Hotbar 8", "default_key": KEY_8 },
+	{ "action": &"hotbar_9", "label": "Hotbar 9", "default_key": KEY_9 },
+]
+
 signal music_changed(track_id: StringName)
 signal settings_changed()
 
@@ -85,6 +105,7 @@ var music_volume: float = 0.55
 var sfx_volume: float = 0.80
 var weather_volume: float = 0.70
 var reduce_screen_shake: bool = false
+var keybindings: Dictionary = {}
 
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
@@ -99,7 +120,9 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	_init_default_keybindings()
 	load_settings()
+	apply_keybindings()
 
 	for i in range(SFX_POOL_SIZE):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -298,12 +321,87 @@ func _apply_volumes() -> void:
 			_amb_player.volume_db = linear_to_db(weather_volume * _amb_gain)
 
 
+func _init_default_keybindings() -> void:
+	for entry in REBINDABLE_ACTIONS:
+		var act: StringName = StringName(entry["action"])
+		keybindings[act] = int(entry["default_key"])
+
+
+func get_action_key_code(action: StringName) -> int:
+	if keybindings.has(action):
+		return int(keybindings[action])
+	for entry in REBINDABLE_ACTIONS:
+		if StringName(entry["action"]) == action:
+			return int(entry["default_key"])
+	return KEY_NONE
+
+
+func get_action_key_label(action: StringName) -> String:
+	var code: int = get_action_key_code(action)
+	if code == KEY_NONE:
+		return "---"
+	var text: String = OS.get_keycode_string(code as Key)
+	return text if not text.is_empty() else str(code)
+
+
+func apply_keybindings() -> void:
+	for entry in REBINDABLE_ACTIONS:
+		var act: StringName = StringName(entry["action"])
+		if not InputMap.has_action(act):
+			continue
+		var primary_code: int = get_action_key_code(act)
+		var kept_non_keys: Array[InputEvent] = []
+		for ev in InputMap.action_get_events(act):
+			if not (ev is InputEventKey):
+				kept_non_keys.append(ev)
+		InputMap.action_erase_events(act)
+		if primary_code != KEY_NONE:
+			var primary_ev: InputEventKey = InputEventKey.new()
+			primary_ev.physical_keycode = primary_code as Key
+			InputMap.action_add_event(act, primary_ev)
+		for non_key in kept_non_keys:
+			InputMap.action_add_event(act, non_key)
+
+
+func rebind_action_key(action: StringName, physical_keycode: int) -> bool:
+	if physical_keycode == KEY_NONE or physical_keycode == KEY_ESCAPE:
+		return false
+	var valid: bool = false
+	for entry in REBINDABLE_ACTIONS:
+		if StringName(entry["action"]) == action:
+			valid = true
+			break
+	if not valid:
+		return false
+	var old_code: int = get_action_key_code(action)
+	# Swap if another rebindable action already uses this key so no two actions collide
+	for entry in REBINDABLE_ACTIONS:
+		var other_act: StringName = StringName(entry["action"])
+		if other_act != action and get_action_key_code(other_act) == physical_keycode:
+			keybindings[other_act] = old_code
+	keybindings[action] = physical_keycode
+	apply_keybindings()
+	save_settings()
+	settings_changed.emit()
+	return true
+
+
+func reset_default_keybindings() -> void:
+	_init_default_keybindings()
+	apply_keybindings()
+	save_settings()
+	settings_changed.emit()
+
+
 func save_settings() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "weather_volume", weather_volume)
 	cfg.set_value("accessibility", "reduce_screen_shake", reduce_screen_shake)
+	for entry in REBINDABLE_ACTIONS:
+		var act: StringName = StringName(entry["action"])
+		cfg.set_value("keybindings", String(act), get_action_key_code(act))
 	cfg.save(SETTINGS_PATH)
 
 
@@ -315,3 +413,8 @@ func load_settings() -> void:
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.80)), 0.0, 1.0)
 	weather_volume = clampf(float(cfg.get_value("audio", "weather_volume", 0.70)), 0.0, 1.0)
 	reduce_screen_shake = bool(cfg.get_value("accessibility", "reduce_screen_shake", false))
+	for entry in REBINDABLE_ACTIONS:
+		var act: StringName = StringName(entry["action"])
+		var def_key: int = int(entry["default_key"])
+		var loaded_key: int = int(cfg.get_value("keybindings", String(act), def_key))
+		keybindings[act] = loaded_key if loaded_key != KEY_NONE else def_key

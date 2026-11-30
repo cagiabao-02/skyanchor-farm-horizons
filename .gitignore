@@ -8,3 +8,6 @@ asset_raw/
 # Temporary and backup files
 *.tmp
 *.bak
+
+# Local exported builds
+builds/

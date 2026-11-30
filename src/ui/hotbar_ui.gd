@@ -14,6 +14,7 @@ const SELECTOR_SIZE: Vector2 = Vector2(28, 28)
 var _slot_panels: Array[PanelContainer] = []
 var _slot_icons: Array[TextureRect] = []
 var _slot_counts: Array[Label] = []
+var _slot_key_labels: Array[Label] = []
 var _sb_normal: StyleBoxTexture = null
 var _sb_active: StyleBoxTexture = null
 var _selector_frame: TextureRect = null
@@ -26,14 +27,20 @@ func _ready() -> void:
 	_sb_active = _make_slot_style(SLOT_TEX_ACTIVE, Color(1.04, 1.02, 0.94, 1.0))
 	_build_slot_widgets()
 	_build_selector_frame()
+	_slots_row.sort_children.connect(func() -> void:
+		if is_visible_in_tree():
+			call_deferred("_snap_selector_to_active", false)
+	)
 	InventoryManager.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	InventoryManager.inventory_changed.connect(_refresh_all_slots)
+	AudioManager.settings_changed.connect(_refresh_key_labels)
 	_refresh_all_slots()
+	_refresh_key_labels()
 	call_deferred("_snap_selector_to_active", false)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and _selector_initialized:
+	if (what == NOTIFICATION_RESIZED or what == NOTIFICATION_VISIBILITY_CHANGED) and is_visible_in_tree():
 		call_deferred("_snap_selector_to_active", false)
 
 
@@ -61,7 +68,7 @@ func _get_selector_target_pos(idx: int) -> Vector2:
 
 
 func _snap_selector_to_active(animate: bool) -> void:
-	if _selector_frame == null or _slot_panels.is_empty():
+	if _selector_frame == null or _slot_panels.is_empty() or not is_visible_in_tree():
 		return
 	var idx: int = clampi(InventoryManager.selected_hotbar_index, 0, _slot_panels.size() - 1)
 	var target_pos: Vector2 = _get_selector_target_pos(idx)
@@ -128,6 +135,7 @@ func _build_slot_widgets() -> void:
 	_slot_panels.clear()
 	_slot_icons.clear()
 	_slot_counts.clear()
+	_slot_key_labels.clear()
 
 	for i in range(InventoryManager.HOTBAR_SLOT_COUNT):
 		var panel: PanelContainer = PanelContainer.new()
@@ -173,6 +181,12 @@ func _build_slot_widgets() -> void:
 		_slot_panels.append(panel)
 		_slot_icons.append(icon)
 		_slot_counts.append(count_lbl)
+		_slot_key_labels.append(num_lbl)
+
+
+func _refresh_key_labels() -> void:
+	for i in range(_slot_key_labels.size()):
+		_slot_key_labels[i].text = AudioManager.get_action_key_label(StringName("hotbar_%d" % (i + 1)))
 
 
 func _on_slot_gui_input(event: InputEvent, index: int) -> void:

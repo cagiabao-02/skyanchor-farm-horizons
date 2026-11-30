@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://src/core/main.gd" id="1_main_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar_ui.tscn" id="2_hotbar_scene"]
@@ -12,6 +12,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_gear.tres" id="10_gear_icon"]
 [ext_resource type="Script" path="res://src/ui/weather_overlay.gd" id="11_weather_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_weather_sunny.png" id="12_weather_sunny"]
+[ext_resource type="PackedScene" path="res://scenes/ui/title_screen.tscn" id="13_title_scene"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_balloon_frame"]
 atlas = ExtResource("6_balloon_tex")
@@ -247,6 +248,8 @@ custom_minimum_size = Vector2(64, 22)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Hủy"
+
+[node name="TitleScreen" parent="UI" instance=ExtResource("13_title_scene")]
 
 [node name="GameMenuUI" parent="UI" instance=ExtResource("3_menu_scene")]
 

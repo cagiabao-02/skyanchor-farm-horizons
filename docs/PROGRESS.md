@@ -16,7 +16,7 @@
 | **P5** | Alpha Polish, Art/Audio & Cân bằng | 🟢 Done | 4/4 | Đã merge vào `main` |
 | **CI** | GitHub Actions CI & Full Test Suite (10/10) | 🟢 Done | 1/1 | `.github/workflows/ci.yml` + `test_runner.tscn` (151/151 pass) |
 | **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection, Decor) | 🟢 Done | 4/4 | Hoàn thành toàn bộ P6 (P6.1 → P6.4) |
-| **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | ⬜ Pending | 0/3 | Xem lộ trình chi tiết trong `docs/PLAN.md` |
+| **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | 🟢 Done | 3/3 | Hoàn thành TitleScreen, 3 Save Slots, Keybinding, `export_presets.cfg` & `release.yml` |
 
 ---
 
@@ -70,9 +70,9 @@
 - [x] **P6.2** Thêm Đảo Vàng (`gold_island`), Đảo Đất Màu Mỡ (`fertile_island`), hạt Khế Sao hiếm, tiến trình Cấp 3 & biến thể layout thứ 2 (`forest_02`, `stone_iron_02`)
 - [x] **P6.3** Tab Bách khoa / Bộ sưu tập (Collection Tab) trong `GameMenuUI` (Nông sản, Khoáng sản, 6 Đảo bay, Công thức + lưu Save JSON v1 & `test_p6_3_collection.gd`)
 - [x] **P6.4** Mở rộng trang trí & tiện ích Đảo Neo (Đèn lồng gỗ & Lửa trại phát sáng ban đêm, Ghế gỗ, Chậu hoa đất nung, Cọc biển báo gỗ, Bụi hoa trang trí & `test_p6_4_decor_glow.gd`)
-- [ ] **P7.1** Màn hình Tiêu đề (`TitleScreen`) & Save Slots 1–3
-- [ ] **P7.2** Tùy chỉnh phím (Keybinding) trong Tab Cài đặt
-- [ ] **P7.3** Cấu hình `export_presets.cfg` + CD `release.yml` (Windows / Web)
+- [x] **P7.1** Màn hình Tiêu đề (`TitleScreen`) & Save Slots 1–3 (đặt tên Nông trại, nút Tiếp tục, Xóa slot, nút Về màn hình chính)
+- [x] **P7.2** Tùy chỉnh phím (Keybinding) trong Tab Cài đặt (`AudioManager` lưu `user://settings.cfg` + Đặt lại mặc định)
+- [x] **P7.3** Cấu hình `export_presets.cfg` (Windows / Linux / Web) + CD `.github/workflows/release.yml` & `test_p7_beta_release.gd`
 
 ---
 

@@ -1,0 +1,103 @@
+name: Godot Release CD (Windows, Linux & Web)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2-stable"
+  GODOT_TEMPLATE_DIR: "${{ runner.temp }}/godot-templates-4.7.2.stable"
+  GODOT_DIR: "${{ runner.temp }}/godot-4.7.2-stable"
+
+jobs:
+  build-and-release:
+    name: Test, Export & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }} Linux binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GODOT_DIR }}
+          key: godot-linux-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${GODOT_DIR}"
+          ZIP_NAME="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${ZIP_NAME}"
+          curl -fsSL "${URL}" -o "${GODOT_DIR}/${ZIP_NAME}"
+          unzip -q "${GODOT_DIR}/${ZIP_NAME}" -d "${GODOT_DIR}"
+          rm -f "${GODOT_DIR}/${ZIP_NAME}"
+          chmod +x "${GODOT_DIR}/Godot_v${GODOT_VERSION}_linux.x86_64"
+
+      - name: Expose Godot CLI in PATH
+        run: |
+          ln -sf "${GODOT_DIR}/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Import assets & run full headless unit tests
+        run: |
+          godot --headless --path . --import
+          godot --headless --path . res://tests/test_runner.tscn
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }} export templates
+        id: cache-templates
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GODOT_TEMPLATE_DIR }}
+          key: godot-templates-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot ${{ env.GODOT_VERSION }} export templates
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${GODOT_TEMPLATE_DIR}"
+          TPZ_NAME="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${TPZ_NAME}"
+          curl -fsSL "${URL}" -o "${GODOT_TEMPLATE_DIR}/${TPZ_NAME}"
+          unzip -q "${GODOT_TEMPLATE_DIR}/${TPZ_NAME}" -d "${GODOT_TEMPLATE_DIR}"
+          rm -f "${GODOT_TEMPLATE_DIR}/${TPZ_NAME}"
+
+      - name: Install export templates into Godot user data directory
+        run: |
+          DEST="${HOME}/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "${DEST}"
+          cp -r "${GODOT_TEMPLATE_DIR}/templates/." "${DEST}/"
+
+      - name: Export Windows Desktop, Linux & Web builds
+        run: |
+          mkdir -p builds/windows builds/linux builds/web dist
+          godot --headless --path . --export-release "Windows Desktop" "builds/windows/SkyanchorFarmHorizons.exe"
+          godot --headless --path . --export-release "Linux" "builds/linux/SkyanchorFarmHorizons.x86_64"
+          godot --headless --path . --export-release "Web" "builds/web/index.html"
+
+          (cd builds/windows && zip -r ../../dist/SkyanchorFarmHorizons-windows.zip .)
+          (cd builds/linux && tar -czf ../../dist/SkyanchorFarmHorizons-linux.tar.gz .)
+          (cd builds/web && zip -r ../../dist/SkyanchorFarmHorizons-web.zip .)
+          ls -lh dist/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyanchor-farm-builds
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/SkyanchorFarmHorizons-windows.zip
+            dist/SkyanchorFarmHorizons-linux.tar.gz
+            dist/SkyanchorFarmHorizons-web.zip

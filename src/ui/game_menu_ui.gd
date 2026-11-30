@@ -10,6 +10,7 @@ signal save_requested()
 signal load_requested()
 signal new_game_requested()
 signal guide_requested()
+signal title_screen_requested()
 signal open_world_map_requested()
 
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
@@ -21,6 +22,7 @@ const ICON_MENU_SAVE: Texture2D = preload("res://assets/ui/icons/icon_tab_save.p
 const ICON_MENU_LOAD: Texture2D = preload("res://assets/ui/icons/icon_menu_load.png")
 const ICON_MENU_RESTART: Texture2D = preload("res://assets/ui/icons/icon_menu_restart.png")
 const ICON_MENU_LETTER: Texture2D = preload("res://assets/ui/icons/icon_menu_letter.png")
+const ICON_BACK_ARROW: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
 const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _dimmer: ColorRect = $Dimmer
@@ -61,15 +63,20 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _load_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/LoadButton
 @onready var _new_game_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/NewGameButton
 @onready var _guide_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/GuideButton
+@onready var _title_screen_btn: Button = $Center/MenuShell/MainPanel/Pages/SavePage/SaveActionsScroll/SaveActionsGrid/TitleScreenButton
 
 @onready var _audio_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/AudioPage
-@onready var _music_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/MusicRow/MusicSlider
-@onready var _sfx_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/SfxRow/SfxSlider
-@onready var _weather_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/WeatherRow/WeatherSlider
-@onready var _reduce_shake_check: CheckButton = $Center/MenuShell/MainPanel/Pages/AudioPage/ReduceShakeCheck
+@onready var _music_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/MusicRow/MusicSlider
+@onready var _sfx_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/SfxRow/SfxSlider
+@onready var _weather_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/WeatherRow/WeatherSlider
+@onready var _reduce_shake_check: CheckButton = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/ReduceShakeCheck
+@onready var _keybind_grid: GridContainer = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/KeybindGrid
+@onready var _reset_keys_btn: Button = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/ResetKeysButton
 
 var _current_tab: int = 0
 var _current_collection_cat: int = 0
+var _capturing_action: StringName = &""
+var _keybind_buttons: Dictionary = {}
 var _tab_buttons: Array[Button] = []
 var _collection_cat_buttons: Array[Button] = []
 var _pages: Array[Control] = []
@@ -141,7 +148,8 @@ func _ready() -> void:
 	_load_btn.icon = ICON_MENU_LOAD
 	_new_game_btn.icon = ICON_MENU_RESTART
 	_guide_btn.icon = ICON_MENU_LETTER
-	for action_btn in [_save_btn, _load_btn, _new_game_btn, _guide_btn]:
+	_title_screen_btn.icon = ICON_BACK_ARROW
+	for action_btn in [_save_btn, _load_btn, _new_game_btn, _guide_btn, _title_screen_btn]:
 		action_btn.add_theme_constant_override("h_separation", 8)
 
 	_close_btn.pressed.connect(close_menu)
@@ -160,12 +168,13 @@ func _ready() -> void:
 	_load_btn.pressed.connect(func() -> void: load_requested.emit())
 	_new_game_btn.pressed.connect(func() -> void: new_game_requested.emit())
 	_guide_btn.pressed.connect(func() -> void: guide_requested.emit())
+	_title_screen_btn.pressed.connect(func() -> void: title_screen_requested.emit())
 	_open_full_map_btn.pressed.connect(func() -> void:
 		close_menu()
 		open_world_map_requested.emit()
 	)
 
-	# Audio tab sliders & toggle
+	# Audio tab sliders, toggle & keybindings
 	_music_slider.value = AudioManager.music_volume
 	_sfx_slider.value = AudioManager.sfx_volume
 	_weather_slider.value = AudioManager.weather_volume
@@ -174,6 +183,8 @@ func _ready() -> void:
 	_sfx_slider.value_changed.connect(func(v: float) -> void: AudioManager.set_sfx_volume(v))
 	_weather_slider.value_changed.connect(func(v: float) -> void: AudioManager.set_weather_volume(v))
 	_reduce_shake_check.toggled.connect(func(on: bool) -> void: AudioManager.set_reduce_screen_shake(not on))
+	_reset_keys_btn.pressed.connect(_on_reset_keys_pressed)
+	_build_keybind_grid()
 
 	_build_bag_grid()
 	InventoryManager.inventory_changed.connect(_refresh_if_open)
@@ -198,14 +209,15 @@ func _make_box(tex: Texture2D, mh: float, mt: float, mb: float, cm: float) -> St
 	return sb
 
 
-func open_menu(tab_index: int = -1) -> void:
+func open_menu(tab_index: int = -1, allow_when_locked: bool = false) -> void:
 	if tab_index >= 0:
 		_current_tab = clampi(tab_index, 0, _pages.size() - 1)
 	if not visible:
-		if GameManager.is_control_locked():
+		if not allow_when_locked and GameManager.is_control_locked():
 			return
 		visible = true
 		GameManager.push_control_lock()
+	_capturing_action = &""
 	select_tab(_current_tab)
 	_refresh()
 
@@ -213,8 +225,29 @@ func open_menu(tab_index: int = -1) -> void:
 func close_menu() -> void:
 	if not visible:
 		return
+	_capturing_action = &""
 	visible = false
 	GameManager.pop_control_lock()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _capturing_action == &"":
+		return
+	if event is InputEventKey:
+		var key_ev: InputEventKey = event as InputEventKey
+		if not key_ev.pressed or key_ev.echo:
+			return
+		var code: int = int(key_ev.physical_keycode) if key_ev.physical_keycode != KEY_NONE else int(key_ev.keycode)
+		if code == KEY_ESCAPE:
+			_capturing_action = &""
+			_refresh_keybind_labels()
+			get_viewport().set_input_as_handled()
+			return
+		if AudioManager.rebind_action_key(_capturing_action, code):
+			AudioManager.play_sfx(&"ui_click")
+			_capturing_action = &""
+			_refresh_keybind_labels()
+		get_viewport().set_input_as_handled()
 
 
 func select_tab(tab_index: int) -> void:
@@ -272,16 +305,72 @@ func _refresh_if_open() -> void:
 
 func _refresh() -> void:
 	_load_btn.disabled = not SaveManager.has_save()
-	_save_status_label.text = "Phiên hiện tại: Ngày %d • %s (%s)" % [
+	_save_status_label.text = "%s • %s • Ngày %d • %s" % [
+		SaveManager.get_slot_display_name(SaveManager.active_slot),
+		GameManager.farm_name,
 		TimeManager.day,
 		TimeManager.format_time(),
-		TimeManager.get_weather_name(),
 	]
 	_refresh_bag_and_profile()
 	if _current_tab == 1:
 		_refresh_islands_list()
 	elif _current_tab == 2:
 		_refresh_collection_page()
+	elif _current_tab == 4:
+		_refresh_keybind_labels()
+
+
+func _build_keybind_grid() -> void:
+	for child in _keybind_grid.get_children():
+		child.queue_free()
+	_keybind_buttons.clear()
+
+	for entry in AudioManager.REBINDABLE_ACTIONS:
+		var act: StringName = StringName(entry["action"])
+		var row: HBoxContainer = HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 4)
+
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 9)
+		lbl.add_theme_color_override("font_color", Color(0.32, 0.20, 0.16, 1.0))
+		lbl.text = String(entry["label"])
+		row.add_child(lbl)
+
+		var btn: Button = Button.new()
+		btn.custom_minimum_size = Vector2(54, 18)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 9)
+		btn.text = AudioManager.get_action_key_label(act)
+		btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx(&"ui_click")
+			_capturing_action = act
+			_refresh_keybind_labels()
+		)
+		row.add_child(btn)
+
+		_keybind_grid.add_child(row)
+		_keybind_buttons[act] = btn
+
+
+func _refresh_keybind_labels() -> void:
+	for entry in AudioManager.REBINDABLE_ACTIONS:
+		var act: StringName = StringName(entry["action"])
+		var btn: Button = _keybind_buttons.get(act, null) as Button
+		if btn == null:
+			continue
+		if _capturing_action == act:
+			btn.text = "..."
+		else:
+			btn.text = AudioManager.get_action_key_label(act)
+
+
+func _on_reset_keys_pressed() -> void:
+	AudioManager.play_sfx(&"ui_click")
+	_capturing_action = &""
+	AudioManager.reset_default_keybindings()
+	_refresh_keybind_labels()
 
 
 func _build_bag_grid() -> void:
@@ -384,7 +473,7 @@ func _refresh_bag_and_profile() -> void:
 			if inst.state == IslandInstance.IslandState.ANCHORED:
 				anchored_count += 1
 
-	_farm_title_label.text = "Nông Trại Skyanchor"
+	_farm_title_label.text = GameManager.farm_name
 	_day_weather_label.text = "Ngày %d • %s • Thời tiết: %s" % [
 		TimeManager.day,
 		TimeManager.format_time(),

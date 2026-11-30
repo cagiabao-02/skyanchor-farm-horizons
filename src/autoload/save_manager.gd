@@ -5,11 +5,15 @@ extends Node
 const SCHEMA_VERSION: int = 1
 const SAVE_DIR: String = "user://saves"
 const DEFAULT_SLOT: String = "slot_1"
+const SAVE_SLOTS: Array[String] = ["slot_1", "slot_2", "slot_3"]
 
 signal save_completed(slot: String)
 signal save_failed(slot: String, error_msg: String)
 signal load_completed(slot: String, recovered_from_backup: bool)
 signal load_failed(slot: String, error_msg: String)
+signal slot_deleted(slot: String)
+
+var active_slot: String = DEFAULT_SLOT
 
 
 static func validate_payload(data: Variant) -> bool:
@@ -42,8 +46,107 @@ static func has_save_in_dir(save_dir: String, slot: String = DEFAULT_SLOT) -> bo
 	return FileAccess.file_exists(String(paths["main"])) or FileAccess.file_exists(String(paths["bak"]))
 
 
-func has_save(slot: String = DEFAULT_SLOT) -> bool:
-	return has_save_in_dir(SAVE_DIR, slot)
+func has_save(slot: String = "") -> bool:
+	var target: String = active_slot if slot.is_empty() else slot
+	return has_save_in_dir(SAVE_DIR, target)
+
+
+static func get_slot_display_name(slot: String) -> String:
+	var idx: int = SAVE_SLOTS.find(slot)
+	if idx >= 0:
+		return "Ô lưu %d" % (idx + 1)
+	return slot
+
+
+static func has_any_save_in_dir(save_dir: String) -> bool:
+	for s in SAVE_SLOTS:
+		if has_save_in_dir(save_dir, s):
+			return true
+	return false
+
+
+func has_any_save() -> bool:
+	return has_any_save_in_dir(SAVE_DIR)
+
+
+static func get_slot_summary_in_dir(save_dir: String, slot: String) -> Dictionary:
+	if not has_save_in_dir(save_dir, slot):
+		return {
+			"slot": slot,
+			"exists": false,
+			"farm_name": "",
+			"day": 0,
+			"minutes_in_day": 0,
+			"coins": 0,
+			"saved_at_unix": 0,
+		}
+	var res: Dictionary = read_safe_json(save_dir, slot)
+	if not bool(res.get("ok", false)):
+		return {
+			"slot": slot,
+			"exists": true,
+			"corrupted": true,
+			"farm_name": "Dữ liệu lỗi",
+			"day": 0,
+			"minutes_in_day": 0,
+			"coins": 0,
+			"saved_at_unix": 0,
+		}
+	var data: Dictionary = res["data"] as Dictionary
+	var world_d: Dictionary = data.get("world", {}) as Dictionary
+	var inv_d: Dictionary = data.get("inventory", {}) as Dictionary
+	var fn: String = String(world_d.get("farm_name", "Nông Trại Skyanchor")).strip_edges()
+	if fn.is_empty():
+		fn = "Nông Trại Skyanchor"
+	return {
+		"slot": slot,
+		"exists": true,
+		"corrupted": false,
+		"farm_name": fn,
+		"day": maxi(1, int(world_d.get("day", 1))),
+		"minutes_in_day": int(world_d.get("minutes_in_day", 360)),
+		"coins": maxi(0, int(inv_d.get("coins", 0))),
+		"saved_at_unix": int(data.get("saved_at_unix", 0)),
+	}
+
+
+func get_slot_summary(slot: String) -> Dictionary:
+	return get_slot_summary_in_dir(SAVE_DIR, slot)
+
+
+static func get_most_recent_slot_in_dir(save_dir: String) -> String:
+	var best_slot: String = ""
+	var best_ts: int = -1
+	for s in SAVE_SLOTS:
+		var info: Dictionary = get_slot_summary_in_dir(save_dir, s)
+		if bool(info.get("exists", false)) and not bool(info.get("corrupted", false)):
+			var ts: int = int(info.get("saved_at_unix", 0))
+			if best_slot.is_empty() or ts > best_ts:
+				best_ts = ts
+				best_slot = s
+	return best_slot
+
+
+func get_most_recent_slot() -> String:
+	return get_most_recent_slot_in_dir(SAVE_DIR)
+
+
+static func delete_slot_in_dir(save_dir: String, slot: String) -> bool:
+	var paths: Dictionary = get_slot_paths(save_dir, slot)
+	var removed_any: bool = false
+	for key in ["main", "bak", "tmp"]:
+		var p: String = String(paths[key])
+		if FileAccess.file_exists(p):
+			if DirAccess.remove_absolute(p) == OK:
+				removed_any = true
+	return removed_any
+
+
+func delete_slot(slot: String) -> bool:
+	var ok: bool = delete_slot_in_dir(SAVE_DIR, slot)
+	if ok:
+		slot_deleted.emit(slot)
+	return ok
 
 
 static func write_atomic_json(save_dir: String, slot: String, payload: Dictionary) -> Dictionary:
@@ -177,6 +280,7 @@ static func build_snapshot_from_managers(
 		"schema_version": SCHEMA_VERSION,
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
 		"world": {
+			"farm_name": String(game_mgr.get("farm_name")) if (game_mgr != null and game_mgr.get("farm_name") != null and not String(game_mgr.get("farm_name")).strip_edges().is_empty()) else "Nông Trại Skyanchor",
 			"day": int(time_mgr.day),
 			"minutes_in_day": int(time_mgr.minutes_in_day),
 			"weather": int(time_mgr.get("current_weather")) if time_mgr.get("current_weather") != null else 0,
@@ -345,8 +449,11 @@ static func apply_snapshot_to_managers(
 	inv_mgr.coins_changed.emit(inv_mgr.coins)
 	inv_mgr.hotbar_slot_changed.emit(inv_mgr.selected_hotbar_index)
 
-	# 4. Restore GameManager current island & player position
+	# 4. Restore GameManager current island, farm name & player position
 	if game_mgr != null:
+		if game_mgr.get("farm_name") != null:
+			var saved_fn: String = String(world_d.get("farm_name", "Nông Trại Skyanchor")).strip_edges()
+			game_mgr.set("farm_name", saved_fn if not saved_fn.is_empty() else "Nông Trại Skyanchor")
 		var saved_island: String = String(world_d.get("current_island_id", "home"))
 		if island_mgr.get_instance(saved_island) != null:
 			game_mgr.current_island_id = saved_island
@@ -369,7 +476,10 @@ static func apply_snapshot_to_managers(
 	return true
 
 
-func save_game(slot: String = DEFAULT_SLOT) -> Dictionary:
+func save_game(slot: String = "") -> Dictionary:
+	var target_slot: String = active_slot if slot.is_empty() else slot
+	if SAVE_SLOTS.has(target_slot):
+		active_slot = target_slot
 	var time_mgr: Node = get_node_or_null("/root/TimeManager")
 	var inv_mgr: Node = get_node_or_null("/root/InventoryManager")
 	var island_mgr: Node = get_node_or_null("/root/IslandManager")
@@ -378,15 +488,16 @@ func save_game(slot: String = DEFAULT_SLOT) -> Dictionary:
 		return { "ok": false, "error": "Thiếu Autoload quản lý trạng thái." }
 
 	var payload: Dictionary = build_snapshot_from_managers(time_mgr, inv_mgr, island_mgr, game_mgr)
-	var res: Dictionary = write_atomic_json(SAVE_DIR, slot, payload)
+	var res: Dictionary = write_atomic_json(SAVE_DIR, target_slot, payload)
 	if bool(res.get("ok", false)):
-		save_completed.emit(slot)
+		save_completed.emit(target_slot)
 	else:
-		save_failed.emit(slot, String(res.get("error", "Lỗi lưu game.")))
+		save_failed.emit(target_slot, String(res.get("error", "Lỗi lưu game.")))
 	return res
 
 
-func load_game(slot: String = DEFAULT_SLOT) -> Dictionary:
+func load_game(slot: String = "") -> Dictionary:
+	var target_slot: String = active_slot if slot.is_empty() else slot
 	var time_mgr: Node = get_node_or_null("/root/TimeManager")
 	var inv_mgr: Node = get_node_or_null("/root/InventoryManager")
 	var island_mgr: Node = get_node_or_null("/root/IslandManager")
@@ -394,22 +505,25 @@ func load_game(slot: String = DEFAULT_SLOT) -> Dictionary:
 	if time_mgr == null or inv_mgr == null or island_mgr == null:
 		return { "ok": false, "error": "Thiếu Autoload quản lý trạng thái." }
 
-	var read_res: Dictionary = read_safe_json(SAVE_DIR, slot)
+	var read_res: Dictionary = read_safe_json(SAVE_DIR, target_slot)
 	if not bool(read_res.get("ok", false)):
 		var err_msg: String = String(read_res.get("error", "Lỗi tải file lưu."))
-		load_failed.emit(slot, err_msg)
+		load_failed.emit(target_slot, err_msg)
 		return read_res
 
 	var applied: bool = apply_snapshot_to_managers(read_res["data"] as Dictionary, time_mgr, inv_mgr, island_mgr, game_mgr)
 	if not applied:
 		var err2: String = "Không thể áp dụng dữ liệu lưu."
-		load_failed.emit(slot, err2)
+		load_failed.emit(target_slot, err2)
 		return { "ok": false, "error": err2 }
 
+	if SAVE_SLOTS.has(target_slot):
+		active_slot = target_slot
 	var recovered: bool = bool(read_res.get("recovered_from_backup", false))
-	load_completed.emit(slot, recovered)
+	load_completed.emit(target_slot, recovered)
 	return {
 		"ok": true,
+		"slot": target_slot,
 		"recovered_from_backup": recovered,
 		"message": String(read_res.get("message", "")),
 	}

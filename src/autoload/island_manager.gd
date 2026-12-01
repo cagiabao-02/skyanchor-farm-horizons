@@ -38,10 +38,10 @@ const ANIMAL_SPECS: Dictionary = {
 
 const MERCHANT_RARE_SEED_POOL: Array[Dictionary] = [
 	{ "item_id": "seed_starfruit", "price": 120, "stock": 2, "tag": "Hạt hiếm" },
-	{ "item_id": "seed_pumpkin", "price": 55, "stock": 4, "tag": "Hạt đặc sản" },
-	{ "item_id": "seed_sunflower", "price": 45, "stock": 4, "tag": "Hạt đặc sản" },
-	{ "item_id": "seed_cauliflower", "price": 40, "stock": 4, "tag": "Hạt đặc sản" },
-	{ "item_id": "seed_corn", "price": 38, "stock": 5, "tag": "Hạt đa vụ" },
+	{ "item_id": "seed_pumpkin", "price": 50, "stock": 4, "tag": "Hạt đặc sản" },
+	{ "item_id": "seed_potato", "price": 24, "stock": 5, "tag": "Hạt mùa Đông" },
+	{ "item_id": "seed_carrot", "price": 18, "stock": 5, "tag": "Hạt mùa Thu" },
+	{ "item_id": "seed_turnip", "price": 10, "stock": 6, "tag": "Hạt giảm giá" },
 ]
 
 const MERCHANT_GOODS_POOL: Array[Dictionary] = [
@@ -57,8 +57,6 @@ const MERCHANT_ORDER_POOL: Array[Dictionary] = [
 	{ "item_id": "crop_turnip", "min_qty": 3, "max_qty": 5 },
 	{ "item_id": "crop_carrot", "min_qty": 3, "max_qty": 5 },
 	{ "item_id": "crop_potato", "min_qty": 3, "max_qty": 4 },
-	{ "item_id": "crop_tomato", "min_qty": 2, "max_qty": 4 },
-	{ "item_id": "crop_corn", "min_qty": 2, "max_qty": 4 },
 	{ "item_id": "crop_pumpkin", "min_qty": 1, "max_qty": 2 },
 	{ "item_id": "material_wood", "min_qty": 8, "max_qty": 12 },
 	{ "item_id": "material_stone", "min_qty": 8, "max_qty": 12 },

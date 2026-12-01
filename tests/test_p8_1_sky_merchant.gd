@@ -106,6 +106,14 @@ func run() -> Dictionary:
 	var npc_tex: Texture2D = load("res://assets/sprites/npc/sky_merchant.png") as Texture2D
 	_assert(npc_tex != null, "sky_merchant.png texture should load cleanly")
 
+	# 7. Every single item_id in all Merchant pools must exist in InventoryManager with an icon
+	for pool_name in ["MERCHANT_RARE_SEED_POOL", "MERCHANT_GOODS_POOL", "MERCHANT_ORDER_POOL"]:
+		var pool: Array = ism.get(pool_name) as Array
+		for entry in pool:
+			var iid: StringName = StringName(String((entry as Dictionary)["item_id"]))
+			var item_data: ItemData = inv.call("get_item_data", iid) as ItemData
+			_assert(item_data != null and item_data.icon != null, "Merchant pool %s item %s must exist with icon" % [pool_name, String(iid)])
+
 	# Clean reset for subsequent tests
 	ism.call("reset_world")
 	return { "passed": passed, "failed": failed, "errors": errors }

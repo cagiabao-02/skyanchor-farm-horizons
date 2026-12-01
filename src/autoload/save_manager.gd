@@ -297,6 +297,11 @@ static func build_snapshot_from_managers(
 			"recent_spawn_ids": recent_arr,
 			"departed_history": island_mgr.departed_history.duplicate(true),
 			"notification_log": island_mgr.notification_log.duplicate(true),
+			"merchant_state": {
+				"day": int(island_mgr.merchant_day) if island_mgr.get("merchant_day") != null else 0,
+				"offers": (island_mgr.merchant_offers as Array).duplicate(true) if island_mgr.get("merchant_offers") is Array else [],
+				"orders": (island_mgr.merchant_orders as Array).duplicate(true) if island_mgr.get("merchant_orders") is Array else [],
+			},
 		},
 		"inventory": {
 			"coins": int(inv_mgr.coins),
@@ -373,6 +378,27 @@ static func apply_snapshot_to_managers(
 		for entry in raw_log:
 			if entry is Dictionary:
 				island_mgr.notification_log.append(Dictionary(entry).duplicate(true))
+
+	if island_mgr.get("merchant_offers") is Array and island_mgr.get("merchant_orders") is Array:
+		island_mgr.merchant_day = 0
+		island_mgr.merchant_offers.clear()
+		island_mgr.merchant_orders.clear()
+		var raw_merch: Variant = world_d.get("merchant_state", null)
+		if raw_merch is Dictionary:
+			var md: Dictionary = raw_merch as Dictionary
+			island_mgr.merchant_day = int(md.get("day", 0))
+			var raw_offers: Variant = md.get("offers", [])
+			if raw_offers is Array:
+				for o in raw_offers:
+					if o is Dictionary:
+						island_mgr.merchant_offers.append(Dictionary(o).duplicate(true))
+			var raw_orders: Variant = md.get("orders", [])
+			if raw_orders is Array:
+				for ord_v in raw_orders:
+					if ord_v is Dictionary:
+						island_mgr.merchant_orders.append(Dictionary(ord_v).duplicate(true))
+		if island_mgr.has_method("ensure_merchant_stock_for_day"):
+			island_mgr.call("ensure_merchant_stock_for_day", time_mgr.day)
 
 	island_mgr.active_instances.clear()
 	for k in islands_d.keys():

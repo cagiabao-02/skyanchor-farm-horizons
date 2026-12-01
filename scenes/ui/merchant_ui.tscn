@@ -1,0 +1,132 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/ui/merchant_ui.gd" id="1_merchant_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_coin.png" id="2_coin_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_close_x.tres" id="3_close_icon"]
+
+[node name="MerchantUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_merchant_script")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.05, 0.05, 0.09, 0.52)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(346, 214)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Header" type="HBoxContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PortraitFrame" type="PanelContainer" parent="Center/Panel/VBox/Header"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+
+[node name="PortraitTex" type="TextureRect" parent="Center/Panel/VBox/Header/PortraitFrame"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Center/Panel/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
+theme_override_font_sizes/font_size = 11
+text = "Thương Nhân Khinh Khí Cầu Pip"
+
+[node name="CoinsRow" type="HBoxContainer" parent="Center/Panel/VBox/Header"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="CoinIcon" type="TextureRect" parent="Center/Panel/VBox/Header/CoinsRow"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = ExtResource("2_coin_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsLabel" type="Label" parent="Center/Panel/VBox/Header/CoinsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.38, 0.1, 1)
+theme_override_font_sizes/font_size = 10
+text = "100"
+
+[node name="CloseButton" type="Button" parent="Center/Panel/VBox/Header"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+focus_mode = 0
+icon = ExtResource("3_close_icon")
+icon_alignment = 1
+
+[node name="GreetingLabel" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.27, 0.2, 1)
+theme_override_font_sizes/font_size = 8
+text = "\"Chào cháu! Bác vừa chở hàng hiếm từ mây xa về đây!\""
+autowrap_mode = 3
+
+[node name="TabRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TabGoodsBtn" type="Button" parent="Center/Panel/VBox/TabRow"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+text = "Hàng hiếm (4)"
+
+[node name="TabOrdersBtn" type="Button" parent="Center/Panel/VBox/TabRow"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+text = "Đơn hàng (×1.6 Xu)"
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ListBox" type="VBoxContainer" parent="Center/Panel/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="StatusLabel" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.44, 0.22, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 1

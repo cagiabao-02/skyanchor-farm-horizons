@@ -11,12 +11,46 @@ const DEFAULT_DEPART_HOUR: int = 18
 const WARN_ONE_DAY_HOURS: int = 24
 const WARN_TWO_HOURS: int = 2
 const MAX_NOTIFICATION_LOG: int = 30
+const MERCHANT_INTERVAL_DAYS: int = 3
+const MERCHANT_ORDER_MULTIPLIER: float = 1.6
+
+const MERCHANT_RARE_SEED_POOL: Array[Dictionary] = [
+	{ "item_id": "seed_starfruit", "price": 120, "stock": 2, "tag": "Hạt hiếm" },
+	{ "item_id": "seed_pumpkin", "price": 55, "stock": 4, "tag": "Hạt đặc sản" },
+	{ "item_id": "seed_sunflower", "price": 45, "stock": 4, "tag": "Hạt đặc sản" },
+	{ "item_id": "seed_cauliflower", "price": 40, "stock": 4, "tag": "Hạt đặc sản" },
+	{ "item_id": "seed_corn", "price": 38, "stock": 5, "tag": "Hạt đa vụ" },
+]
+
+const MERCHANT_GOODS_POOL: Array[Dictionary] = [
+	{ "item_id": "decor_lantern", "price": 48, "stock": 3, "tag": "Trang trí" },
+	{ "item_id": "decor_bench", "price": 42, "stock": 2, "tag": "Trang trí" },
+	{ "item_id": "decor_flower_pot", "price": 32, "stock": 3, "tag": "Trang trí" },
+	{ "item_id": "decor_flower_bed", "price": 36, "stock": 3, "tag": "Trang trí" },
+	{ "item_id": "food_pumpkin_soup", "price": 50, "stock": 2, "tag": "Món ăn (+60 NL)" },
+	{ "item_id": "food_veggie_skewer", "price": 34, "stock": 3, "tag": "Món ăn (+45 NL)" },
+]
+
+const MERCHANT_ORDER_POOL: Array[Dictionary] = [
+	{ "item_id": "crop_turnip", "min_qty": 3, "max_qty": 5 },
+	{ "item_id": "crop_carrot", "min_qty": 3, "max_qty": 5 },
+	{ "item_id": "crop_potato", "min_qty": 3, "max_qty": 4 },
+	{ "item_id": "crop_tomato", "min_qty": 2, "max_qty": 4 },
+	{ "item_id": "crop_corn", "min_qty": 2, "max_qty": 4 },
+	{ "item_id": "crop_pumpkin", "min_qty": 1, "max_qty": 2 },
+	{ "item_id": "material_wood", "min_qty": 8, "max_qty": 12 },
+	{ "item_id": "material_stone", "min_qty": 8, "max_qty": 12 },
+	{ "item_id": "ore_iron", "min_qty": 3, "max_qty": 5 },
+	{ "item_id": "forage_mushroom", "min_qty": 3, "max_qty": 5 },
+]
 
 signal island_spawned(instance: IslandInstance)
 signal island_state_changed(instance_id: String, old_state: IslandInstance.IslandState, new_state: IslandInstance.IslandState)
 signal island_warning(instance_id: String, reason: String)
 signal island_anchored(instance_id: String)
 signal notification_logged(entry: Dictionary)
+signal merchant_arrived(day: int)
+signal merchant_state_changed()
 
 var world_seed: int = 20261129
 var last_spawned_day: int = 0
@@ -27,6 +61,9 @@ var recent_spawn_ids: Array[StringName] = []
 var active_instances: Dictionary = {} # instance_id -> IslandInstance
 var departed_history: Array[String] = []
 var notification_log: Array[Dictionary] = []
+var merchant_day: int = 0
+var merchant_offers: Array[Dictionary] = []
+var merchant_orders: Array[Dictionary] = []
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 
@@ -34,6 +71,7 @@ var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 func _ready() -> void:
 	load_island_registry()
 	_ensure_home_instance()
+	ensure_merchant_stock_for_day(TimeManager.day)
 	if not TimeManager.hour_changed.is_connected(_on_hour_changed):
 		TimeManager.hour_changed.connect(_on_hour_changed)
 	if not TimeManager.day_started.is_connected(_on_day_started):
@@ -163,7 +201,11 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	active_instances.clear()
 	departed_history.clear()
 	notification_log.clear()
+	merchant_day = 0
+	merchant_offers.clear()
+	merchant_orders.clear()
 	_ensure_home_instance()
+	ensure_merchant_stock_for_day(1)
 
 
 func _ensure_home_instance() -> void:
@@ -182,6 +224,11 @@ func _on_day_started(new_day: int) -> void:
 	_advance_unloaded_island_crops()
 	update_lifecycles(new_day, TimeManager.START_HOUR)
 	try_spawn_daily_island(new_day)
+	if is_merchant_present(new_day):
+		ensure_merchant_stock_for_day(new_day)
+		merchant_arrived.emit(new_day)
+		_log_notification(new_day, TimeManager.START_HOUR, "merchant", "Thương nhân Khinh khí cầu Pip đã ghé bến Đảo Nhà!")
+	merchant_state_changed.emit()
 
 
 func _advance_unloaded_island_crops() -> void:
@@ -470,3 +517,131 @@ func _log_notification(log_day: int, log_hour: int, kind: String, text: String) 
 	if notification_log.size() > MAX_NOTIFICATION_LOG:
 		notification_log.pop_back()
 	notification_logged.emit(entry)
+
+
+func is_merchant_present(day: int) -> bool:
+	return day >= 1 and ((day - 1) % MERCHANT_INTERVAL_DAYS == 0)
+
+
+func get_next_merchant_day(current_day: int) -> int:
+	if current_day < 1:
+		return 1
+	var rem: int = (current_day - 1) % MERCHANT_INTERVAL_DAYS
+	if rem == 0:
+		return current_day + MERCHANT_INTERVAL_DAYS
+	return current_day + (MERCHANT_INTERVAL_DAYS - rem)
+
+
+func ensure_merchant_stock_for_day(day: int) -> void:
+	if not is_merchant_present(day):
+		return
+	if merchant_day == day and not merchant_offers.is_empty():
+		return
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(world_seed) ^ int(day * 92821) ^ 0x51A7
+
+	merchant_offers.clear()
+	merchant_orders.clear()
+
+	# Pick 2 rare/specialty seeds deterministically
+	var seed_indices: Array[int] = []
+	for i in range(MERCHANT_RARE_SEED_POOL.size()):
+		seed_indices.append(i)
+	for _k in range(mini(2, seed_indices.size())):
+		var pick: int = rng.randi_range(0, seed_indices.size() - 1)
+		var spec: Dictionary = MERCHANT_RARE_SEED_POOL[seed_indices[pick]]
+		seed_indices.remove_at(pick)
+		merchant_offers.append({
+			"item_id": String(spec["item_id"]),
+			"price": int(spec["price"]),
+			"stock": int(spec["stock"]),
+			"max_stock": int(spec["stock"]),
+			"tag": String(spec["tag"]),
+		})
+
+	# Pick 2 decor/food specialties deterministically
+	var goods_indices: Array[int] = []
+	for i in range(MERCHANT_GOODS_POOL.size()):
+		goods_indices.append(i)
+	for _k in range(mini(2, goods_indices.size())):
+		var pick: int = rng.randi_range(0, goods_indices.size() - 1)
+		var spec: Dictionary = MERCHANT_GOODS_POOL[goods_indices[pick]]
+		goods_indices.remove_at(pick)
+		merchant_offers.append({
+			"item_id": String(spec["item_id"]),
+			"price": int(spec["price"]),
+			"stock": int(spec["stock"]),
+			"max_stock": int(spec["stock"]),
+			"tag": String(spec["tag"]),
+		})
+
+	# Pick 3 high-value Sky Orders (1.6x base sell price)
+	var inv_mgr: Node = get_node_or_null("/root/InventoryManager") if is_inside_tree() else null
+	var order_indices: Array[int] = []
+	for i in range(MERCHANT_ORDER_POOL.size()):
+		order_indices.append(i)
+	for _k in range(mini(3, order_indices.size())):
+		var pick: int = rng.randi_range(0, order_indices.size() - 1)
+		var spec: Dictionary = MERCHANT_ORDER_POOL[order_indices[pick]]
+		order_indices.remove_at(pick)
+		var item_id_str: String = String(spec["item_id"])
+		var qty: int = rng.randi_range(int(spec["min_qty"]), int(spec["max_qty"]))
+		var base_price: int = 10
+		if inv_mgr != null and inv_mgr.has_method("get_item_data"):
+			var item_data: ItemData = inv_mgr.call("get_item_data", StringName(item_id_str)) as ItemData
+			if item_data != null and item_data.sell_price > 0:
+				base_price = item_data.sell_price
+		var reward: int = maxi(25, int(round(float(base_price * qty) * MERCHANT_ORDER_MULTIPLIER)))
+		merchant_orders.append({
+			"item_id": item_id_str,
+			"quantity": qty,
+			"reward_coins": reward,
+			"completed": false,
+		})
+
+	merchant_day = day
+
+
+func buy_merchant_offer(offer_index: int) -> Dictionary:
+	if offer_index < 0 or offer_index >= merchant_offers.size():
+		return { "ok": false, "message": "Món hàng không tồn tại." }
+	var offer: Dictionary = merchant_offers[offer_index]
+	var stock: int = int(offer.get("stock", 0))
+	if stock <= 0:
+		return { "ok": false, "message": "Món này đã hết hàng trong chuyến này!" }
+	var price: int = int(offer.get("price", 0))
+	var item_id: StringName = StringName(String(offer.get("item_id", "")))
+	if InventoryManager.coins < price:
+		return { "ok": false, "message": "Không đủ Xu (cần %d Xu)." % price }
+	if not InventoryManager.can_add_item(item_id, 1):
+		return { "ok": false, "message": "Túi đồ đã đầy!" }
+	InventoryManager.add_coins(-price)
+	InventoryManager.add_item(item_id, 1)
+	offer["stock"] = stock - 1
+	merchant_offers[offer_index] = offer
+	merchant_state_changed.emit()
+	var data: ItemData = InventoryManager.get_item_data(item_id)
+	var nm: String = data.display_name if data != null else String(item_id)
+	return { "ok": true, "message": "Đã mua %s (-%d Xu)!" % [nm, price] }
+
+
+func fulfill_merchant_order(order_index: int) -> Dictionary:
+	if order_index < 0 or order_index >= merchant_orders.size():
+		return { "ok": false, "message": "Đơn hàng không tồn tại." }
+	var order: Dictionary = merchant_orders[order_index]
+	if bool(order.get("completed", false)):
+		return { "ok": false, "message": "Đơn hàng này đã hoàn thành!" }
+	var item_id: StringName = StringName(String(order.get("item_id", "")))
+	var qty: int = int(order.get("quantity", 1))
+	var reward: int = int(order.get("reward_coins", 0))
+	if InventoryManager.count_item(item_id) < qty:
+		return { "ok": false, "message": "Chưa đủ vật phẩm để giao đơn này." }
+	InventoryManager.remove_item(item_id, qty)
+	InventoryManager.add_coins(reward)
+	order["completed"] = true
+	merchant_orders[order_index] = order
+	merchant_state_changed.emit()
+	var data: ItemData = InventoryManager.get_item_data(item_id)
+	var nm: String = data.display_name if data != null else String(item_id)
+	return { "ok": true, "message": "Đã giao %s x%d (+%d Xu)!" % [nm, qty, reward] }

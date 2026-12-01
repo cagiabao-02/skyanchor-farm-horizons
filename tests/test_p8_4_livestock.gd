@@ -1,8 +1,8 @@
 extends RefCounted
-## Unit tests for P8.4 Cozy Livestock (Chicken, Cow, Pig):
+## Unit tests for P8.4 Cozy Livestock (Chicken, Cow):
 ## - Buying animals, coin deduction, max capacity (6)
 ## - Daily petting -> advance_animals_new_day() -> morning product ready
-## - Collecting Egg / Milk / Truffle (with full-bag protection)
+## - Collecting Egg / Milk (with full-bag protection)
 ## - SaveManager JSON v1 round-trip of home_animals
 
 var passed: int = 0
@@ -33,26 +33,24 @@ func run() -> Dictionary:
 	if ism == null or inv == null or tm == null:
 		return { "passed": passed, "failed": failed, "errors": errors }
 
-	# 1. All 3 animal products registered with icon, sell_price & energy_restore
-	for pid in [&"animal_egg", &"animal_milk", &"animal_truffle"]:
+	# 1. Both animal products registered with icon, sell_price & energy_restore
+	for pid in [&"animal_egg", &"animal_milk"]:
 		var d: ItemData = inv.call("get_item_data", pid) as ItemData
 		_assert(d != null, "Product %s should be registered" % String(pid))
 		if d != null:
 			_assert(d.sell_price > 0 and d.energy_restore > 0 and d.icon != null, "%s should have price, energy & icon" % String(pid))
 
-	# 2. Buy chicken, cow, pig
+	# 2. Buy chicken & cow
 	ism.call("reset_world")
 	inv.call("reset_bag")
 	inv.set("coins", 1000)
 
 	var r_ch: Dictionary = ism.call("buy_animal", "chicken") as Dictionary
 	var r_cw: Dictionary = ism.call("buy_animal", "cow") as Dictionary
-	var r_pg: Dictionary = ism.call("buy_animal", "pig") as Dictionary
 	_assert(bool(r_ch.get("ok", false)), "Buying chicken should succeed")
 	_assert(bool(r_cw.get("ok", false)), "Buying cow should succeed")
-	_assert(bool(r_pg.get("ok", false)), "Buying pig should succeed")
-	_assert((ism.get("home_animals") as Array).size() == 3, "home_animals should have 3 animals")
-	_assert(int(inv.get("coins")) == 1000 - (80 + 180 + 260), "Buying 3 animals should deduct 520 coins")
+	_assert((ism.get("home_animals") as Array).size() == 2, "home_animals should have 2 animals")
+	_assert(int(inv.get("coins")) == 1000 - (80 + 180), "Buying 2 animals should deduct 260 coins")
 
 	# 3. Pet chicken -> new day -> chicken has Egg -> collect Egg
 	var chicken_uid: String = String(((ism.get("home_animals") as Array)[0] as Dictionary)["uid"])
@@ -70,6 +68,7 @@ func run() -> Dictionary:
 	_assert(int(inv.call("count_item", &"animal_egg")) == 1, "Bag should contain 1 animal_egg")
 
 	# 4. Capacity limit (max 6)
+	ism.call("buy_animal", "chicken")
 	ism.call("buy_animal", "chicken")
 	ism.call("buy_animal", "chicken")
 	ism.call("buy_animal", "chicken")

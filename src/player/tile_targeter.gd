@@ -123,7 +123,8 @@ func _process(_delta: float) -> void:
 		prompt = "[Chuột trái] Đặt %s" % pname if _preview_valid else "Không thể đặt %s ở ô này" % pname
 	elif active_id != &"" and InventoryManager.is_edible_item(active_id):
 		var food_data: ItemData = InventoryManager.get_item_data(active_id)
-		prompt = "[Chuột trái / phải] Ăn %s (+%d NL)" % [food_data.display_name, food_data.energy_restore]
+		var eat_key: String = AudioManager.get_action_key_label(&"interact")
+		prompt = "[%s] Ăn %s (+%d NL)" % [eat_key, food_data.display_name, food_data.energy_restore]
 	elif active_id == &"tool_fishing_rod":
 		prompt = "[Chuột trái] Quăng cần câu mây (đứng gần rìa đảo)"
 	elif _farm_controller != null:
@@ -150,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _hovered_interactable != null:
 			_hovered_interactable.interact(_player)
 			get_viewport().set_input_as_handled()
-		else:
+		elif event is InputEventKey:
 			var r_slot_idx: int = InventoryManager.selected_hotbar_index
 			var r_slot: Dictionary = InventoryManager.get_active_slot()
 			var r_item_id: StringName = StringName(r_slot.get("item_id", ""))
@@ -176,9 +177,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif PlacementController.is_placeable_item(item_id):
 			place_item_requested.emit(item_id, slot_idx, current_target_cell)
-			get_viewport().set_input_as_handled()
-		elif item_data != null and item_data.energy_restore > 0:
-			eat_food_requested.emit(item_id, slot_idx)
 			get_viewport().set_input_as_handled()
 		else:
 			if _player.play_tool_action(item_id, current_target_cell):

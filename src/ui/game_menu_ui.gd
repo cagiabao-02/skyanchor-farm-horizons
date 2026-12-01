@@ -32,6 +32,7 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _tab_collection_btn: Button = $Center/MenuShell/TabStrip/TabCollectionButton
 @onready var _tab_save_btn: Button = $Center/MenuShell/TabStrip/TabSaveButton
 @onready var _tab_audio_btn: Button = $Center/MenuShell/TabStrip/TabAudioButton
+@onready var _tab_controls_btn: Button = $Center/MenuShell/TabStrip/TabControlsButton
 @onready var _close_btn: Button = $Center/MenuShell/TabStrip/CloseButton
 
 @onready var _bag_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/BagPage
@@ -70,8 +71,10 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _sfx_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/SfxRow/SfxSlider
 @onready var _weather_slider: HSlider = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/WeatherRow/WeatherSlider
 @onready var _reduce_shake_check: CheckButton = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/ReduceShakeCheck
-@onready var _keybind_grid: GridContainer = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/KeybindGrid
-@onready var _reset_keys_btn: Button = $Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent/ResetKeysButton
+
+@onready var _controls_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/ControlsPage
+@onready var _keybind_grid: GridContainer = $Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent/KeybindGrid
+@onready var _reset_keys_btn: Button = $Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent/ResetKeysButton
 
 var _current_tab: int = 0
 var _current_collection_cat: int = 0
@@ -128,8 +131,8 @@ func _ready() -> void:
 	_sb_tab_active = _make_box(TAB_TEX_ACTIVE, 5.0, 5.0, 4.0, 2.0)
 	_sb_tab_inactive = _make_box(TAB_TEX_INACTIVE, 5.0, 5.0, 5.0, 2.0)
 
-	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_collection_btn, _tab_save_btn, _tab_audio_btn]
-	_pages = [_bag_page, _map_page, _collection_page, _save_page, _audio_page]
+	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_collection_btn, _tab_save_btn, _tab_audio_btn, _tab_controls_btn]
+	_pages = [_bag_page, _map_page, _collection_page, _save_page, _audio_page, _controls_page]
 	_collection_cat_buttons = [_cat_crops_btn, _cat_materials_btn, _cat_islands_btn, _cat_recipes_btn]
 
 	for idx in range(_tab_buttons.size()):
@@ -316,7 +319,7 @@ func _refresh() -> void:
 		_refresh_islands_list()
 	elif _current_tab == 2:
 		_refresh_collection_page()
-	elif _current_tab == 4:
+	elif _current_tab == 5:
 		_refresh_keybind_labels()
 
 

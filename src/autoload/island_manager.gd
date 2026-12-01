@@ -28,12 +28,6 @@ const ANIMAL_SPECS: Dictionary = {
 		"product_id": "animal_milk",
 		"product_name": "Sữa Bò Tươi",
 	},
-	"pig": {
-		"name": "Heo Đất",
-		"price": 260,
-		"product_id": "animal_truffle",
-		"product_name": "Nấm Cục Quý",
-	},
 }
 
 const MERCHANT_RARE_SEED_POOL: Array[Dictionary] = [
@@ -684,8 +678,21 @@ func buy_animal(species: String) -> Dictionary:
 	InventoryManager.add_coins(-price)
 	var idx: int = home_animals.size()
 	var uid: String = "%s_%d_%d" % [species, Time.get_ticks_msec(), idx]
-	var spawn_x: float = 160.0 + float((idx % 3) * 38)
-	var spawn_y: float = 152.0 + float(int(idx / 3) * 30)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	var spawn_pos: Vector2 = Vector2(rng.randf_range(76.0, 348.0), rng.randf_range(118.0, 232.0))
+	for _attempt in range(12):
+		var cand: Vector2 = Vector2(rng.randf_range(76.0, 348.0), rng.randf_range(118.0, 232.0))
+		var too_close: bool = false
+		for existing in home_animals:
+			if existing is Dictionary:
+				var ex_pos: Vector2 = Vector2(float((existing as Dictionary).get("x", 0.0)), float((existing as Dictionary).get("y", 0.0)))
+				if cand.distance_to(ex_pos) < 28.0:
+					too_close = true
+					break
+		if not too_close:
+			spawn_pos = cand
+			break
 	home_animals.append({
 		"uid": uid,
 		"species": species,
@@ -693,11 +700,21 @@ func buy_animal(species: String) -> Dictionary:
 		"petted_today": false,
 		"has_product": false,
 		"hearts": 1,
-		"x": spawn_x,
-		"y": spawn_y,
+		"x": spawn_pos.x,
+		"y": spawn_pos.y,
 	})
 	animals_changed.emit()
 	return { "ok": true, "message": "Đã nhận nuôi %s (-%d Xu)! Hãy vuốt ve bé mỗi ngày nhé." % [String(spec["name"]), price] }
+
+
+func update_animal_position(uid: String, pos: Vector2) -> void:
+	for i in range(home_animals.size()):
+		var animal: Dictionary = home_animals[i]
+		if String(animal.get("uid", "")) == uid:
+			animal["x"] = pos.x
+			animal["y"] = pos.y
+			home_animals[i] = animal
+			return
 
 
 func interact_animal(uid: String) -> Dictionary:

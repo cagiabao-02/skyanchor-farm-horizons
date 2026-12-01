@@ -107,7 +107,8 @@ func _ready() -> void:
 		if cell.x <= 1 or cell.x >= island_width - 2 or cell.y <= 1 or cell.y >= island_height - 2:
 			fishing_requested.emit()
 		else:
-			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", [])
+			var empty_ids: Array[StringName] = []
+			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", empty_ids)
 	)
 
 	if island_instance != null:
@@ -627,8 +628,8 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.required_tool_id = &"tool_pickaxe"
 			node.required_tool_tier = 2
 			node.drop_item_id = &"ore_gold"
-			node.drop_min = 1
-			node.drop_max = 3
+			node.drop_min = 2
+			node.drop_max = 2
 			node.hit_color = Color(0.98, 0.84, 0.36)
 			node.setup_visual(ORE_GOLD_TEX, Rect2(), Vector2(0, -3), Vector2(12, 10))
 		ResourceNode.NodeKind.LARGE_GOLD_ORE:
@@ -638,7 +639,7 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			node.required_tool_id = &"tool_pickaxe"
 			node.required_tool_tier = 2
 			node.drop_item_id = &"ore_gold"
-			node.drop_min = 2
+			node.drop_min = 4
 			node.drop_max = 4
 			node.hit_color = Color(1.0, 0.88, 0.42)
 			node.setup_visual(LARGE_GOLD_TEX, Rect2(), Vector2(0, -4), Vector2(16, 12))

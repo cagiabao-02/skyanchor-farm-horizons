@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chdgs2qmc5aai"
-path="res://.godot/imported/animal_truffle.png-38f4f2b9510c08a03eb901a4a81bd39b.ctex"
+uid="uid://dnma4ys2wx8kw"
+path="res://.godot/imported/scrollbar_grabber.png-6a071b710615bbb0d508a79cd52fe8d4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/items/animal_truffle.png"
-dest_files=["res://.godot/imported/animal_truffle.png-38f4f2b9510c08a03eb901a4a81bd39b.ctex"]
+source_file="res://assets/ui/panels/scrollbar_grabber.png"
+dest_files=["res://.godot/imported/scrollbar_grabber.png-6a071b710615bbb0d508a79cd52fe8d4.ctex"]
 
 [params]
 

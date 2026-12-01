@@ -222,17 +222,17 @@ func get_daylight_tint() -> Color:
 	if hour_f < 8.0:
 		var t: float = clampf((hour_f - 6.0) / 2.0, 0.0, 1.0)
 		base = Color(0.95, 0.90, 0.86, 1.0).lerp(Color.WHITE, t)
-	elif hour_f < 17.0:
+	elif hour_f < 16.75:
 		base = Color.WHITE
-	elif hour_f < 20.0:
-		var t: float = clampf((hour_f - 17.0) / 3.0, 0.0, 1.0)
-		base = Color.WHITE.lerp(Color(1.0, 0.82, 0.68, 1.0), t)
-	elif hour_f < 22.5:
-		var t: float = clampf((hour_f - 20.0) / 2.5, 0.0, 1.0)
-		base = Color(1.0, 0.82, 0.68, 1.0).lerp(Color(0.56, 0.62, 0.82, 1.0), t)
+	elif hour_f < 17.5:
+		var t: float = clampf((hour_f - 16.75) / 0.75, 0.0, 1.0)
+		base = Color.WHITE.lerp(Color(0.92, 0.72, 0.56, 1.0), t)
+	elif hour_f < 18.5:
+		var t: float = clampf((hour_f - 17.5) / 1.0, 0.0, 1.0)
+		base = Color(0.92, 0.72, 0.56, 1.0).lerp(Color(0.38, 0.44, 0.66, 1.0), t)
 	else:
-		var t_late: float = clampf((hour_f - 22.5) / 2.5, 0.0, 1.0)
-		base = Color(0.56, 0.62, 0.82, 1.0).lerp(Color(0.44, 0.50, 0.72, 1.0), t_late)
+		var t_late: float = clampf((hour_f - 18.5) / 6.5, 0.0, 1.0)
+		base = Color(0.38, 0.44, 0.66, 1.0).lerp(Color(0.28, 0.34, 0.54, 1.0), t_late)
 
 	var seasonal: Color = base * get_season_tint()
 	match current_weather:

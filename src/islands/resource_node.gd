@@ -49,6 +49,7 @@ var bonus_count: int = 0
 var _sprite: Sprite2D = null
 var _shake_timer: float = 0.0
 var _base_sprite_pos: Vector2 = Vector2.ZERO
+var _collision_size: Vector2 = Vector2(12, 10)
 
 
 func _ready() -> void:
@@ -56,6 +57,7 @@ func _ready() -> void:
 
 
 func setup_visual(tex: Texture2D, region: Rect2, sprite_offset: Vector2, col_size: Vector2) -> void:
+	_collision_size = col_size
 	_sprite = Sprite2D.new()
 	_sprite.texture = tex
 	if region.size != Vector2.ZERO:
@@ -71,6 +73,23 @@ func setup_visual(tex: Texture2D, region: Rect2, sprite_offset: Vector2, col_siz
 	col.shape = shp
 	col.position = Vector2(0, -2)
 	add_child(col)
+
+
+func covers_cell(cell: Vector2i) -> bool:
+	var my_cell: Vector2i = GridConstants.world_to_cell(position)
+	if cell == my_cell:
+		return true
+	# Large boulders / ore veins (> 16px wide) encroach into left/right neighbor tiles
+	if not is_stump and (_collision_size.x > float(GridConstants.TILE_SIZE) or node_kind in [
+		NodeKind.LARGE_STONE,
+		NodeKind.LARGE_IRON_ORE,
+		NodeKind.LARGE_COAL_ORE,
+		NodeKind.LARGE_GOLD_ORE,
+		NodeKind.LARGE_CRYSTAL,
+	]):
+		if cell.y == my_cell.y and absi(cell.x - my_cell.x) <= 1:
+			return true
+	return false
 
 
 func convert_to_stump(saved_hp: int = 2) -> void:
@@ -108,7 +127,7 @@ func convert_to_stump(saved_hp: int = 2) -> void:
 		display_name = "Mảnh quặng vàng nhỏ"
 		drop_item_id = &"ore_gold"
 		drop_min = 1
-		drop_max = 2
+		drop_max = 1
 		if _sprite != null:
 			_sprite.texture = SMALL_GOLD_TEX
 			_sprite.region_enabled = false
@@ -208,10 +227,18 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		or node_kind == NodeKind.LARGE_GOLD_ORE
 		or node_kind == NodeKind.LARGE_CRYSTAL
 	):
+		var bonus_stick: bool = false
+		if node_kind == NodeKind.TREE and InventoryManager.can_add_item(&"material_stick", 1):
+			InventoryManager.add_item(&"material_stick", 1)
+			gained_items.append(&"material_stick")
+			bonus_stick = true
 		convert_to_stump(2)
 		state_changed.emit(marker_id, hp, false, true)
 		var rem_hint: String = "Còn gốc cây" if node_kind == NodeKind.TREE else "Vỡ thành khối nhỏ"
-		feedback_requested.emit("Nhận +%d %s! (%s)" % [qty, item_name, rem_hint], global_position, hit_color, gained_items)
+		if bonus_stick:
+			feedback_requested.emit("Nhận +%d %s & +1 Cành cây! (%s)" % [qty, item_name, rem_hint], global_position, hit_color, gained_items)
+		else:
+			feedback_requested.emit("Nhận +%d %s! (%s)" % [qty, item_name, rem_hint], global_position, hit_color, gained_items)
 		return { "ok": true, "depleted": false, "message": "" }
 
 	hp = 0

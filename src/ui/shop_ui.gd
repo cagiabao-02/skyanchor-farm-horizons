@@ -30,9 +30,10 @@ var _bag_locks: Array[Label] = []
 var _sb_normal: StyleBoxTexture = null
 var _sb_hover: StyleBoxTexture = null
 var _sb_row: StyleBoxTexture = null
-var _pending_mode: String = "" # "sell" or "buy"
+var _pending_mode: String = "" # "sell", "buy", or "buy_animal"
 var _pending_sell_index: int = -1
 var _pending_buy_item_id: StringName = &""
+var _pending_animal_species: String = ""
 var _pending_qty: int = 0
 
 
@@ -159,6 +160,7 @@ func _close_confirm_dialog() -> void:
 	_pending_mode = ""
 	_pending_sell_index = -1
 	_pending_buy_item_id = &""
+	_pending_animal_species = ""
 	_pending_qty = 0
 	if _confirm_overlay != null:
 		_confirm_overlay.visible = false
@@ -239,42 +241,48 @@ func _refresh() -> void:
 	_refresh_bag_grid()
 
 
-func _refresh_buy_list() -> void:
-	for child in _buy_list.get_children():
-		child.queue_free()
+func _add_buy_section_header(title: String) -> void:
+	var hdr: Label = Label.new()
+	hdr.add_theme_font_size_override("font_size", 9)
+	hdr.add_theme_color_override("font_color", Color(0.36, 0.22, 0.16, 1.0))
+	hdr.text = title
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buy_list.add_child(hdr)
 
-	var items: Array[ItemData] = InventoryManager.get_buyable_items()
-	for data in items:
-		var row_panel: PanelContainer = PanelContainer.new()
-		row_panel.add_theme_stylebox_override("panel", _sb_row)
 
-		var hbox: HBoxContainer = HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 4)
-		row_panel.add_child(hbox)
+func _add_buy_item_row(data: ItemData) -> void:
+	var row_panel: PanelContainer = PanelContainer.new()
+	row_panel.add_theme_stylebox_override("panel", _sb_row)
 
-		var icon: TextureRect = TextureRect.new()
-		icon.texture = data.icon
-		icon.custom_minimum_size = Vector2(16, 16)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		hbox.add_child(icon)
+	var hbox: HBoxContainer = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 4)
+	row_panel.add_child(hbox)
 
-		var name_lbl: Label = Label.new()
-		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_lbl.add_theme_font_size_override("font_size", 10)
-		name_lbl.add_theme_color_override("font_color", Color(0.30, 0.19, 0.16, 1.0))
-		name_lbl.text = "%s (%d Xu)" % [data.display_name, data.buy_price]
-		name_lbl.clip_text = true
-		hbox.add_child(name_lbl)
+	var icon: TextureRect = TextureRect.new()
+	icon.texture = data.icon
+	icon.custom_minimum_size = Vector2(16, 16)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hbox.add_child(icon)
 
-		var btn_1: Button = Button.new()
-		btn_1.custom_minimum_size = Vector2(28, 18)
-		btn_1.add_theme_font_size_override("font_size", 10)
-		btn_1.text = "x1"
-		btn_1.disabled = InventoryManager.coins < data.buy_price
-		btn_1.pressed.connect(_on_buy_pressed.bind(data.item_id, 1))
-		hbox.add_child(btn_1)
+	var name_lbl: Label = Label.new()
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.add_theme_font_size_override("font_size", 10)
+	name_lbl.add_theme_color_override("font_color", Color(0.30, 0.19, 0.16, 1.0))
+	name_lbl.text = "%s (%d Xu)" % [data.display_name, data.buy_price]
+	name_lbl.clip_text = true
+	hbox.add_child(name_lbl)
 
+	var is_single: bool = data.category == ItemData.ItemCategory.TOOL or data.max_stack <= 1
+	var btn_1: Button = Button.new()
+	btn_1.custom_minimum_size = Vector2(40 if is_single else 28, 18)
+	btn_1.add_theme_font_size_override("font_size", 10)
+	btn_1.text = "Mua" if is_single else "x1"
+	btn_1.disabled = InventoryManager.coins < data.buy_price
+	btn_1.pressed.connect(_on_buy_pressed.bind(data.item_id, 1))
+	hbox.add_child(btn_1)
+
+	if not is_single:
 		var btn_5: Button = Button.new()
 		btn_5.custom_minimum_size = Vector2(28, 18)
 		btn_5.add_theme_font_size_override("font_size", 10)
@@ -283,27 +291,52 @@ func _refresh_buy_list() -> void:
 		btn_5.pressed.connect(_on_buy_pressed.bind(data.item_id, 5))
 		hbox.add_child(btn_5)
 
-		_buy_list.add_child(row_panel)
+	_buy_list.add_child(row_panel)
 
-	# Livestock section (Chicken, Cow, Pig)
-	var animal_hdr: Label = Label.new()
-	animal_hdr.add_theme_font_size_override("font_size", 9)
-	animal_hdr.add_theme_color_override("font_color", Color(0.36, 0.22, 0.16, 1.0))
-	animal_hdr.text = "— Chăn nuôi Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), IslandManager.MAX_HOME_ANIMALS]
-	animal_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_buy_list.add_child(animal_hdr)
+
+func _refresh_buy_list() -> void:
+	for child in _buy_list.get_children():
+		child.queue_free()
+
+	var items: Array[ItemData] = InventoryManager.get_buyable_items()
+	var seeds: Array[ItemData] = []
+	var tools: Array[ItemData] = []
+	var others: Array[ItemData] = []
+	for data in items:
+		if data.category == ItemData.ItemCategory.SEED:
+			seeds.append(data)
+		elif data.category == ItemData.ItemCategory.TOOL:
+			tools.append(data)
+		else:
+			others.append(data)
+
+	if not seeds.is_empty():
+		_add_buy_section_header("— Hạt giống —")
+		for data in seeds:
+			_add_buy_item_row(data)
+
+	if not tools.is_empty():
+		_add_buy_section_header("— Công cụ —")
+		for data in tools:
+			_add_buy_item_row(data)
+
+	if not others.is_empty():
+		_add_buy_section_header("— Vật phẩm khác —")
+		for data in others:
+			_add_buy_item_row(data)
+
+	# Livestock section (Chicken, Cow)
+	_add_buy_section_header("— Chăn nuôi Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), IslandManager.MAX_HOME_ANIMALS])
 
 	var animal_icons: Dictionary = {
 		"chicken": preload("res://assets/sprites/animals/animal_chicken.png"),
 		"cow": preload("res://assets/sprites/animals/animal_cow.png"),
-		"pig": preload("res://assets/sprites/animals/animal_pig.png"),
 	}
 	var animal_frame_sizes: Dictionary = {
-		"chicken": Vector2(16, 16),
-		"cow": Vector2(24, 24),
-		"pig": Vector2(20, 20),
+		"chicken": Vector2(32, 32),
+		"cow": Vector2(32, 32),
 	}
-	for sp in ["chicken", "cow", "pig"]:
+	for sp in ["chicken", "cow"]:
 		var spec: Dictionary = IslandManager.ANIMAL_SPECS[sp]
 		var price: int = int(spec["price"])
 		var full_animals: bool = IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS
@@ -339,16 +372,9 @@ func _refresh_buy_list() -> void:
 		a_btn.text = "Đầy" if full_animals else "Mua"
 		a_btn.disabled = full_animals or InventoryManager.coins < price
 		var species_key: String = sp
+		var confirm_atlas: AtlasTexture = atlas.duplicate() as AtlasTexture
 		a_btn.pressed.connect(func() -> void:
-			var res: Dictionary = IslandManager.buy_animal(species_key)
-			var msg: String = String(res.get("message", ""))
-			_info_label.text = msg
-			if bool(res.get("ok", false)):
-				AudioManager.play_sfx(&"coin")
-				feedback_emitted.emit(msg, [])
-			else:
-				AudioManager.play_sfx(&"error")
-			_refresh()
+			_on_buy_animal_pressed(species_key, confirm_atlas)
 		)
 		a_row.add_child(a_btn)
 		_buy_list.add_child(a_card)
@@ -399,6 +425,33 @@ func _on_buy_pressed(item_id: StringName, count: int) -> void:
 	_confirm_overlay.visible = true
 
 
+func _on_buy_animal_pressed(species_key: String, icon_tex: Texture2D) -> void:
+	if not IslandManager.ANIMAL_SPECS.has(species_key):
+		return
+	var spec: Dictionary = IslandManager.ANIMAL_SPECS[species_key]
+	var price: int = int(spec["price"])
+	if IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS:
+		var full_msg: String = "Đảo Nhà đã đủ %d vật nuôi rồi!" % IslandManager.MAX_HOME_ANIMALS
+		_info_label.text = full_msg
+		var no_items: Array[StringName] = []
+		feedback_emitted.emit(full_msg, no_items)
+		return
+	if InventoryManager.coins < price:
+		var poor_msg: String = "Không đủ Xu! Cần %d Xu (hiện có %d Xu)." % [price, InventoryManager.coins]
+		_info_label.text = poor_msg
+		var no_items: Array[StringName] = []
+		feedback_emitted.emit(poor_msg, no_items)
+		return
+
+	_pending_mode = "buy_animal"
+	_pending_animal_species = species_key
+	_pending_qty = 1
+	_confirm_icon.texture = icon_tex
+	_confirm_label.text = "Mua %s với giá %d Xu?" % [String(spec["name"]), price]
+	_confirm_sell_btn.text = "Xác nhận mua"
+	_confirm_overlay.visible = true
+
+
 func _on_bag_slot_dropped(from_idx: int, to_idx: int) -> void:
 	if InventoryManager.swap_or_merge_bag_slots(from_idx, to_idx):
 		AudioManager.play_sfx(&"ui_click")
@@ -443,9 +496,25 @@ func _on_confirm_sell_pressed() -> void:
 	var mode: String = _pending_mode
 	var idx: int = _pending_sell_index
 	var buy_id: StringName = _pending_buy_item_id
+	var animal_sp: String = _pending_animal_species
 	var qty: int = _pending_qty
 	_close_confirm_dialog()
 	if qty <= 0:
+		return
+
+	if mode == "buy_animal":
+		if animal_sp.is_empty():
+			return
+		var a_res: Dictionary = IslandManager.buy_animal(animal_sp)
+		var a_msg: String = String(a_res.get("message", ""))
+		_info_label.text = a_msg
+		if bool(a_res.get("ok", false)):
+			AudioManager.play_sfx(&"coin")
+		else:
+			AudioManager.play_sfx(&"error")
+		var empty_ids: Array[StringName] = []
+		feedback_emitted.emit(a_msg, empty_ids)
+		_refresh()
 		return
 
 	if mode == "buy":

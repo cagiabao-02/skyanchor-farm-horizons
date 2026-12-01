@@ -113,7 +113,8 @@ func _ready() -> void:
 	_fishing_ui.fish_caught.connect(func(fish_id: StringName) -> void:
 		var d: ItemData = InventoryManager.get_item_data(fish_id)
 		var nm: String = d.display_name if d != null else String(fish_id)
-		_on_feedback_emitted("Câu được %s!" % nm, [fish_id])
+		var fish_ids: Array[StringName] = [fish_id]
+		_on_feedback_emitted("Câu được %s!" % nm, fish_ids)
 	)
 	_fishing_ui.fishing_missed.connect(_on_feedback_emitted)
 	_bridge_confirm_overlay.visible = false
@@ -825,6 +826,16 @@ func _on_bridge_repair_requested(bridge_key: StringName, spec: Dictionary) -> vo
 		child.queue_free()
 
 	var all_ok: bool = true
+	var req_tier: int = int(spec.get("min_balloon_tier", 1))
+	if req_tier > 1:
+		var tier_ok: bool = IslandManager.balloon_tier >= req_tier
+		if not tier_ok:
+			all_ok = false
+		var tier_lbl: Label = Label.new()
+		tier_lbl.add_theme_font_size_override("font_size", 11)
+		tier_lbl.text = "Khinh khí cầu: Cấp %d / %d" % [IslandManager.balloon_tier, req_tier]
+		tier_lbl.add_theme_color_override("font_color", Color(0.20, 0.48, 0.26, 1.0) if tier_ok else Color(0.72, 0.22, 0.20, 1.0))
+		_bridge_cost_box.add_child(tier_lbl)
 	var ings: Dictionary = spec.get("ingredients", {}) as Dictionary
 	for k in ings.keys():
 		var ing_id: StringName = StringName(k)

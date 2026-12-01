@@ -11,7 +11,7 @@ const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{ "action": &"move_left", "label": "Sang trái", "default_key": KEY_A },
 	{ "action": &"move_right", "label": "Sang phải", "default_key": KEY_D },
 	{ "action": &"use_tool", "label": "Dùng công cụ", "default_key": KEY_SPACE },
-	{ "action": &"interact", "label": "Tương tác", "default_key": KEY_E },
+	{ "action": &"interact", "label": "Tương tác / Ăn", "default_key": KEY_E },
 	{ "action": &"toggle_inventory", "label": "Túi đồ", "default_key": KEY_TAB },
 	{ "action": &"toggle_map", "label": "Bản đồ", "default_key": KEY_M },
 	{ "action": &"hotbar_1", "label": "Hotbar 1", "default_key": KEY_1 },

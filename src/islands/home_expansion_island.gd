@@ -99,7 +99,8 @@ func _ready() -> void:
 		if cell.x <= 1 or cell.x >= ISLAND_WIDTH - 2 or cell.y <= 1 or cell.y >= ISLAND_HEIGHT - 2:
 			fishing_requested.emit()
 		else:
-			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", [])
+			var empty_ids: Array[StringName] = []
+			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", empty_ids)
 	)
 
 
@@ -581,8 +582,18 @@ func _build_farm_controller() -> void:
 		_farm_controller.import_plots_dict(inst.farm_plots)
 
 
-func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
+func _has_resource_covering(cell: Vector2i) -> bool:
 	if _nodes_by_cell.has(cell):
+		return true
+	for n_v in _nodes_by_cell.values():
+		var rn: ResourceNode = n_v as ResourceNode
+		if rn != null and is_instance_valid(rn) and rn.covers_cell(cell):
+			return true
+	return false
+
+
+func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
+	if _has_resource_covering(cell):
 		return true
 	if _placement_controller != null and _placement_controller.has_placed_at(cell):
 		return true
@@ -605,7 +616,7 @@ func _build_placement_controller() -> void:
 
 
 func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
-	if _nodes_by_cell.has(cell):
+	if _has_resource_covering(cell):
 		return true
 	if _farm_controller != null:
 		var plot: FarmPlotData = _farm_controller.get_plot(cell)

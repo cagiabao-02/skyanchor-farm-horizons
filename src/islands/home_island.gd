@@ -28,8 +28,9 @@ const BRIDGE_SPECS: Dictionary = {
 		"name": "Cầu Đảo Phía Tây",
 		"dest_name": "Đảo Phía Tây",
 		"target_instance_id": "home_west_workshop",
-		"ingredients": { &"material_wood": 20, &"material_stone": 15 },
-		"coins": 100,
+		"min_balloon_tier": 2,
+		"ingredients": { &"material_wood": 35, &"material_stone": 25, &"bar_iron": 3 },
+		"coins": 250,
 		"world_pos": Vector2(-18.0, 144.0),
 	},
 	&"south_garden": {
@@ -37,8 +38,9 @@ const BRIDGE_SPECS: Dictionary = {
 		"name": "Cầu Đảo Phía Nam",
 		"dest_name": "Đảo Phía Nam",
 		"target_instance_id": "home_south_garden",
-		"ingredients": { &"material_wood": 25, &"material_stone": 15 },
-		"coins": 150,
+		"min_balloon_tier": 2,
+		"ingredients": { &"material_wood": 45, &"material_stone": 30, &"bar_iron": 5 },
+		"coins": 350,
 		"world_pos": Vector2(224.0, 288.0),
 	},
 }
@@ -290,8 +292,18 @@ func _build_placement_controller() -> void:
 	_placement_controller.setup(_entities, self, area, home_inst, _is_cell_blocked_for_placement)
 
 
-func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
+func _has_resource_covering(cell: Vector2i) -> bool:
 	if _nodes_by_cell.has(cell):
+		return true
+	for n_v in _nodes_by_cell.values():
+		var rn: ResourceNode = n_v as ResourceNode
+		if rn != null and is_instance_valid(rn) and rn.covers_cell(cell):
+			return true
+	return false
+
+
+func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
+	if _has_resource_covering(cell):
 		return true
 	if _placement_controller != null and _placement_controller.has_placed_at(cell):
 		return true
@@ -306,7 +318,7 @@ func _is_cell_blocked_for_tilling(cell: Vector2i) -> bool:
 
 
 func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
-	if _nodes_by_cell.has(cell):
+	if _has_resource_covering(cell):
 		return true
 	if _farm_controller != null:
 		var plot: FarmPlotData = _farm_controller.get_plot(cell)
@@ -367,7 +379,7 @@ func _build_props_and_interactables() -> void:
 	house.prop_id = &"farmhouse"
 	house.prompt_text = "[Chuột phải] Ngủ qua ngày mới"
 	house.feedback_message = ""
-	house.footprint_size = Vector2i(4, 3)
+	house.footprint_size = Vector2i(3, 2)
 	house.position = GridConstants.cell_to_world_center(Vector2i(4, 3))
 
 	var house_sprite: Sprite2D = Sprite2D.new()
@@ -379,7 +391,7 @@ func _build_props_and_interactables() -> void:
 
 	var house_col: CollisionShape2D = CollisionShape2D.new()
 	var house_shape: RectangleShape2D = RectangleShape2D.new()
-	house_shape.size = Vector2(48, 28)
+	house_shape.size = Vector2(44, 24)
 	house_col.shape = house_shape
 	house_col.position = Vector2(0, -2)
 	house.add_child(house_col)
@@ -452,7 +464,7 @@ func _build_props_and_interactables() -> void:
 	_merchant_prop.name = "SkyMerchantPip"
 	_merchant_prop.prop_id = &"sky_merchant"
 	_merchant_prop.prompt_text = "[Chuột phải] Nói chuyện với Thương nhân Khinh khí cầu Pip"
-	_merchant_prop.footprint_size = Vector2i(2, 2)
+	_merchant_prop.footprint_size = Vector2i(1, 1)
 	_merchant_prop.position = Vector2(float((ISLAND_WIDTH - 3) * GridConstants.TILE_SIZE) + 8.0, pier_y - 24.0)
 	_merchant_prop.interacted.connect(_on_prop_interacted)
 	_merchant_sprite = Sprite2D.new()
@@ -460,6 +472,16 @@ func _build_props_and_interactables() -> void:
 	_merchant_sprite.hframes = 2
 	_merchant_sprite.position = Vector2(0.0, -8.0)
 	_merchant_prop.add_child(_merchant_sprite)
+	var merchant_body: StaticBody2D = StaticBody2D.new()
+	merchant_body.name = "MerchantBody"
+	var merchant_col: CollisionShape2D = CollisionShape2D.new()
+	merchant_col.name = "MerchantCollision"
+	var merchant_shp: RectangleShape2D = RectangleShape2D.new()
+	merchant_shp.size = Vector2(12.0, 8.0)
+	merchant_col.shape = merchant_shp
+	merchant_col.position = Vector2(0.0, 2.0)
+	merchant_body.add_child(merchant_col)
+	_merchant_prop.add_child(merchant_body)
 	_entities.add_child(_merchant_prop)
 	_refresh_merchant_presence()
 	if not IslandManager.merchant_state_changed.is_connected(_refresh_merchant_presence):
@@ -780,7 +802,10 @@ func _on_animal_interacted(uid: String) -> void:
 		if bool(res.get("collected", false)):
 			AudioManager.play_sfx(&"pickup")
 			var item_id: StringName = StringName(res.get("item_id", &""))
-			_emit_feedback(msg, [item_id] if item_id != &"" else [])
+			var ids: Array[StringName] = []
+			if item_id != &"":
+				ids.append(item_id)
+			_emit_feedback(msg, ids)
 		else:
 			AudioManager.play_sfx(&"ui_click")
 			_emit_feedback(msg)
@@ -801,6 +826,9 @@ func _refresh_merchant_presence() -> void:
 		return
 	var present: bool = IslandManager.is_merchant_present(TimeManager.day)
 	_merchant_prop.visible = present
+	var col: CollisionShape2D = _merchant_prop.get_node_or_null("MerchantBody/MerchantCollision") as CollisionShape2D
+	if col != null:
+		col.set_deferred("disabled", not present)
 	if present:
 		if not _merchant_prop.is_in_group("interactable"):
 			_merchant_prop.add_to_group("interactable")
@@ -922,6 +950,9 @@ func _refresh_bridge_prompt(bridge_key: StringName) -> void:
 
 func _format_bridge_cost(spec: Dictionary) -> String:
 	var parts: Array[String] = []
+	var req_tier: int = int(spec.get("min_balloon_tier", 1))
+	if req_tier > 1:
+		parts.append("KKC Cấp %d" % req_tier)
 	var ings: Dictionary = spec["ingredients"] as Dictionary
 	for k in ings.keys():
 		var item_data: ItemData = InventoryManager.get_item_data(StringName(k))
@@ -940,6 +971,9 @@ func can_repair_bridge(bridge_key: StringName) -> Dictionary:
 	var flag: StringName = spec["flag"] as StringName
 	if IslandManager.unlock_flags.has(flag):
 		return { "allowed": false, "reason": "Cầu này đã được sửa rồi!" }
+	var req_tier: int = int(spec.get("min_balloon_tier", 1))
+	if IslandManager.balloon_tier < req_tier:
+		return { "allowed": false, "reason": "Cần Khinh khí cầu Cấp %d trở lên (hiện tại: Cấp %d)." % [req_tier, IslandManager.balloon_tier] }
 	var ings: Dictionary = spec["ingredients"] as Dictionary
 	for k in ings.keys():
 		var ing_id: StringName = StringName(k)

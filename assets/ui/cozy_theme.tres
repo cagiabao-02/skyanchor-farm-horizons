@@ -6,6 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://dte5kael5kuuf" path="res://assets/ui/panels/panel_wood_dark.png" id="4_panel_dark"]
 [ext_resource type="FontFile" uid="uid://12d48st1qwbt" path="res://assets/fonts/vt323.ttf" id="5_vt323"]
 [ext_resource type="Texture2D" uid="uid://cj8gf47tlfcdf" path="res://assets/ui/buttons/settings_buttons.png" id="6_settings_btn"]
+[ext_resource type="Texture2D" path="res://assets/ui/panels/scrollbar_track.png" id="7_sb_track"]
+[ext_resource type="Texture2D" path="res://assets/ui/panels/scrollbar_grabber.png" id="8_sb_grabber"]
+[ext_resource type="Texture2D" path="res://assets/ui/panels/scrollbar_grabber_hl.png" id="9_sb_grabber_hl"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_disabled"]
 content_margin_left = 6.0
@@ -96,6 +99,39 @@ texture_margin_top = 6.0
 texture_margin_right = 6.0
 texture_margin_bottom = 6.0
 
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sb_track"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("7_sb_track")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sb_grabber"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+texture = ExtResource("8_sb_grabber")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sb_grabber_hl"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+texture = ExtResource("9_sb_grabber_hl")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
 [resource]
 default_font = ExtResource("5_vt323")
 default_font_size = 12
@@ -122,6 +158,11 @@ CheckButton/styles/hover = SubResource("StyleBoxEmpty_check")
 CheckButton/styles/hover_pressed = SubResource("StyleBoxEmpty_check")
 CheckButton/styles/normal = SubResource("StyleBoxEmpty_check")
 CheckButton/styles/pressed = SubResource("StyleBoxEmpty_check")
+HScrollBar/styles/grabber = SubResource("StyleBoxTexture_sb_grabber")
+HScrollBar/styles/grabber_highlight = SubResource("StyleBoxTexture_sb_grabber_hl")
+HScrollBar/styles/grabber_pressed = SubResource("StyleBoxTexture_sb_grabber_hl")
+HScrollBar/styles/scroll = SubResource("StyleBoxTexture_sb_track")
+HScrollBar/styles/scroll_focus = SubResource("StyleBoxTexture_sb_track")
 HSlider/icons/grabber = SubResource("AtlasTexture_slider_grabber")
 HSlider/icons/grabber_highlight = SubResource("AtlasTexture_slider_grabber_hl")
 HSlider/styles/grabber_area = SubResource("StyleBoxTexture_slider_fill")
@@ -129,3 +170,8 @@ HSlider/styles/grabber_area_highlight = SubResource("StyleBoxTexture_slider_fill
 HSlider/styles/slider = SubResource("StyleBoxTexture_slider_bg")
 Label/colors/font_color = Color(0.33, 0.21, 0.18, 1)
 PanelContainer/styles/panel = SubResource("StyleBoxTexture_panel_main")
+VScrollBar/styles/grabber = SubResource("StyleBoxTexture_sb_grabber")
+VScrollBar/styles/grabber_highlight = SubResource("StyleBoxTexture_sb_grabber_hl")
+VScrollBar/styles/grabber_pressed = SubResource("StyleBoxTexture_sb_grabber_hl")
+VScrollBar/styles/scroll = SubResource("StyleBoxTexture_sb_track")
+VScrollBar/styles/scroll_focus = SubResource("StyleBoxTexture_sb_track")

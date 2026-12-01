@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0jtch4qhupxq"
-path="res://.godot/imported/animal_pig.png-91f7fd1a9227f20d4b5c2c21813b794b.ctex"
+uid="uid://duyb61nwx84an"
+path="res://.godot/imported/scrollbar_track.png-ad34bd2c27176d97d7897325bafeeb21.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/animals/animal_pig.png"
-dest_files=["res://.godot/imported/animal_pig.png-91f7fd1a9227f20d4b5c2c21813b794b.ctex"]
+source_file="res://assets/ui/panels/scrollbar_track.png"
+dest_files=["res://.godot/imported/scrollbar_track.png-ad34bd2c27176d97d7897325bafeeb21.ctex"]
 
 [params]
 

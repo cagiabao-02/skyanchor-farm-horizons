@@ -5,6 +5,7 @@ extends Node2D
 ## splashes spawn strictly inside the active island's solid ground rectangle.
 
 const RAIN_COUNT: int = 96
+const RAIN_CLOUD_COUNT: int = 6
 const SPLASH_COUNT: int = 18
 const WIND_LEAF_COUNT: int = 38
 const WIND_GUST_COUNT: int = 14
@@ -18,6 +19,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _particles: Array[Dictionary] = []
 var _splashes: Array[Dictionary] = []
 var _gusts: Array[Dictionary] = []
+var _clouds: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -44,6 +46,7 @@ func set_weather(w: int) -> void:
 	_particles.clear()
 	_splashes.clear()
 	_gusts.clear()
+	_clouds.clear()
 	visible = (_weather != TimeManager.WeatherType.SUNNY)
 	set_process(visible)
 	if not visible:
@@ -75,6 +78,16 @@ func set_weather(w: int) -> void:
 					"y": _rng.randf_range(gy0, gy1),
 					"life": _rng.randf_range(0.0, 0.45),
 					"max_life": 0.45,
+				})
+			for i in range(RAIN_CLOUD_COUNT):
+				var band_y: float = lerpf(gy0 - 18.0, gy1 - 12.0, (float(i) + 0.5) / float(RAIN_CLOUD_COUNT))
+				_clouds.append({
+					"x": _rng.randf_range(sx0, sx1),
+					"y": band_y + _rng.randf_range(-16.0, 16.0),
+					"w": _rng.randf_range(64.0, 108.0),
+					"h": _rng.randf_range(18.0, 28.0),
+					"vx": _rng.randf_range(10.0, 20.0),
+					"alpha": _rng.randf_range(0.28, 0.42),
 				})
 		TimeManager.WeatherType.WINDY:
 			var leaf_colors: Array[Color] = [
@@ -140,6 +153,13 @@ func _process(delta: float) -> void:
 					s["life"] = 0.0
 					s["x"] = _rng.randf_range(gx0, gx1)
 					s["y"] = _rng.randf_range(gy0, gy1)
+			for c in _clouds:
+				var cx: float = float(c["x"]) + float(c["vx"]) * delta
+				var cw: float = float(c["w"])
+				if cx - cw * 0.6 > sx1 + 40.0:
+					cx = sx0 - cw * 0.6 - _rng.randf_range(10.0, 50.0)
+					c["y"] = _rng.randf_range(gy0 - 18.0, gy1 - 10.0)
+				c["x"] = cx
 		TimeManager.WeatherType.WINDY:
 			for p in _particles:
 				var ph: float = float(p["phase"]) + delta * 4.5
@@ -174,6 +194,25 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	match _weather:
 		TimeManager.WeatherType.RAIN:
+			# Soft drifting rain clouds & ground shadows passing overhead
+			for c in _clouds:
+				var cx: float = floor(float(c["x"]))
+				var cy: float = floor(float(c["y"]))
+				var cw: float = floor(float(c["w"]))
+				var ch: float = floor(float(c["h"]))
+				var ca: float = float(c["alpha"])
+				# Gentle shadow cast onto the island below the cloud
+				var sh_col: Color = Color(0.12, 0.18, 0.30, ca * 0.34)
+				draw_rect(Rect2(cx - cw * 0.42, cy + 28.0, cw * 0.84, ch * 0.45), sh_col, true)
+				draw_rect(Rect2(cx - cw * 0.30, cy + 25.0, cw * 0.60, ch * 0.60), sh_col, true)
+				# Layered pixel-stepped rain cloud puffs (translucent so gameplay stays crisp)
+				var dark_col: Color = Color(0.36, 0.44, 0.58, ca)
+				var mid_col: Color = Color(0.50, 0.58, 0.72, ca * 1.05)
+				var top_col: Color = Color(0.68, 0.76, 0.88, ca * 0.85)
+				draw_rect(Rect2(cx - cw * 0.50, cy, cw, ch * 0.46), dark_col, true)
+				draw_rect(Rect2(cx - cw * 0.40, cy - ch * 0.28, cw * 0.80, ch * 0.56), mid_col, true)
+				draw_rect(Rect2(cx - cw * 0.22, cy - ch * 0.48, cw * 0.46, ch * 0.44), top_col, true)
+				draw_rect(Rect2(cx + cw * 0.08, cy - ch * 0.38, cw * 0.28, ch * 0.34), top_col, true)
 			for p in _particles:
 				var x: float = float(p["x"])
 				var y: float = float(p["y"])

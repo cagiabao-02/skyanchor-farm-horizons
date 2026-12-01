@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://src/ui/game_menu_ui.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_tab_bag.png" id="2_tab_bag"]
@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_close_x.tres" id="6_close_x"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_coin.png" id="7_coin"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_tab_collection.png" id="8_tab_collection"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_tab_controls.png" id="9_tab_controls"]
 
 [node name="GameMenuUI" type="Control"]
 visible = false
@@ -87,6 +88,14 @@ layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 icon = ExtResource("5_tab_audio")
+icon_alignment = 1
+
+[node name="TabControlsButton" type="Button" parent="Center/MenuShell/TabStrip"]
+custom_minimum_size = Vector2(36, 22)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+icon = ExtResource("9_tab_controls")
 icon_alignment = 1
 
 [node name="MidSpacer" type="Control" parent="Center/MenuShell/TabStrip"]
@@ -458,14 +467,29 @@ size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 10
 text = "Hiệu ứng rung"
 
-[node name="KeybindTitle" type="Label" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+[node name="ControlsPage" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ControlsScroll" type="ScrollContainer" parent="Center/MenuShell/MainPanel/Pages/ControlsPage"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ControlsContent" type="VBoxContainer" parent="Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="KeybindTitle" type="Label" parent="Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.3, 0.18, 0.14, 1)
 theme_override_font_sizes/font_size = 11
 text = "Phím điều khiển (nhấn để đổi)"
 horizontal_alignment = 1
 
-[node name="KeybindGrid" type="GridContainer" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+[node name="KeybindGrid" type="GridContainer" parent="Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent"]
 custom_minimum_size = Vector2(268, 0)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -473,7 +497,7 @@ theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 4
 columns = 2
 
-[node name="ResetKeysButton" type="Button" parent="Center/MenuShell/MainPanel/Pages/AudioPage/AudioScroll/AudioContent"]
+[node name="ResetKeysButton" type="Button" parent="Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent"]
 custom_minimum_size = Vector2(146, 20)
 layout_mode = 2
 size_flags_horizontal = 4

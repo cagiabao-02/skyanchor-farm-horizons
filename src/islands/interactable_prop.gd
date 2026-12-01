@@ -28,13 +28,15 @@ func get_origin_cell() -> Vector2i:
 
 func covers_cell(cell: Vector2i) -> bool:
 	var origin: Vector2i = get_origin_cell()
-	var half_w: int = int(footprint_size.x / 2)
-	var half_h: int = int(footprint_size.y / 2)
+	var min_x: int = origin.x - int(footprint_size.x / 2)
+	var max_x: int = min_x + maxi(1, footprint_size.x) - 1
+	var min_y: int = origin.y - int(footprint_size.y / 2)
+	var max_y: int = min_y + maxi(1, footprint_size.y) - 1
 	return (
-		cell.x >= origin.x - half_w
-		and cell.x <= origin.x + half_w
-		and cell.y >= origin.y - half_h
-		and cell.y <= origin.y + half_h
+		cell.x >= min_x
+		and cell.x <= max_x
+		and cell.y >= min_y
+		and cell.y <= max_y
 	)
 
 

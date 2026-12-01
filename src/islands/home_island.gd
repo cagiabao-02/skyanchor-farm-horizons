@@ -10,6 +10,7 @@ signal dock_map_requested()
 signal storage_requested(chest_id: String)
 signal shop_requested()
 signal crafting_requested(station: RecipeData.StationType)
+signal merchant_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
@@ -51,6 +52,7 @@ const WORKBENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/sta
 const FURNACE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_furnace.png")
 const UPGRADE_BENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_upgrade_bench.png")
 const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
+const MERCHANT_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
 const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
@@ -77,6 +79,8 @@ var _placement_controller: PlacementController = null
 var _balloon_sprite: Sprite2D = null
 var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
+var _merchant_prop: InteractableProp = null
+var _merchant_sprite: Sprite2D = null
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
 var _bridge_blockers: Dictionary = {} # StringName -> StaticBody2D
@@ -132,6 +136,8 @@ func _process(delta: float) -> void:
 	if _balloon_sprite != null:
 		_balloon_sprite.position.y = _balloon_base_y + sin(_balloon_time * 2.2) * 2.5
 		_balloon_sprite.frame = int(_balloon_time * 4.0) % 2
+	if _merchant_sprite != null and _merchant_prop != null and _merchant_prop.visible:
+		_merchant_sprite.frame = int(_balloon_time * 2.0) % 2
 
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
@@ -438,6 +444,24 @@ func _build_props_and_interactables() -> void:
 	_balloon_base_y = _balloon_sprite.position.y
 	_entities.add_child(_balloon_sprite)
 
+	# 2b. Visiting Sky Merchant Pip (appears every 3 days near East Balloon Dock)
+	_merchant_prop = InteractableProp.new()
+	_merchant_prop.name = "SkyMerchantPip"
+	_merchant_prop.prop_id = &"sky_merchant"
+	_merchant_prop.prompt_text = "[Chuột phải] Nói chuyện với Thương nhân Khinh khí cầu Pip"
+	_merchant_prop.footprint_size = Vector2i(2, 2)
+	_merchant_prop.position = Vector2(float((ISLAND_WIDTH - 3) * GridConstants.TILE_SIZE) + 8.0, pier_y - 24.0)
+	_merchant_prop.interacted.connect(_on_prop_interacted)
+	_merchant_sprite = Sprite2D.new()
+	_merchant_sprite.texture = MERCHANT_TEXTURE
+	_merchant_sprite.hframes = 2
+	_merchant_sprite.position = Vector2(0.0, -8.0)
+	_merchant_prop.add_child(_merchant_sprite)
+	_entities.add_child(_merchant_prop)
+	_refresh_merchant_presence()
+	if not IslandManager.merchant_state_changed.is_connected(_refresh_merchant_presence):
+		IslandManager.merchant_state_changed.connect(_refresh_merchant_presence)
+
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
@@ -713,6 +737,19 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 	add_child(fx)
 
 
+func _refresh_merchant_presence() -> void:
+	if _merchant_prop == null or not is_instance_valid(_merchant_prop):
+		return
+	var present: bool = IslandManager.is_merchant_present(TimeManager.day)
+	_merchant_prop.visible = present
+	if present:
+		if not _merchant_prop.is_in_group("interactable"):
+			_merchant_prop.add_to_group("interactable")
+	else:
+		if _merchant_prop.is_in_group("interactable"):
+			_merchant_prop.remove_from_group("interactable")
+
+
 func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
 	if not message.is_empty():
 		feedback_emitted.emit(message, item_ids)
@@ -739,6 +776,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"upgrade_bench":
 		crafting_requested.emit(RecipeData.StationType.UPGRADE_BENCH)
+		return
+	if prop_id == &"sky_merchant":
+		merchant_requested.emit()
 		return
 	if prop_id == &"broken_bridge_west":
 		_request_bridge_repair(&"west_workshop")

@@ -74,6 +74,13 @@ jobs:
           mkdir -p "${DEST}"
           cp -r "${GODOT_TEMPLATE_DIR}/templates/." "${DEST}/"
 
+      - name: Embed custom Windows .exe icon into export template
+        run: |
+          DEST="${HOME}/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p /tmp/resedit-tool
+          npm --prefix /tmp/resedit-tool install --no-save resedit
+          NODE_PATH=/tmp/resedit-tool/node_modules node scripts/patch_win_icon.cjs "${DEST}/windows_release_x86_64.exe" "assets/ui/app_icon.ico"
+
       - name: Export Windows Desktop, Linux & Web builds
         run: |
           mkdir -p builds/windows builds/linux builds/web dist

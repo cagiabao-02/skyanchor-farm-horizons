@@ -34,6 +34,7 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _storage_ui: StorageUI = $UI/StorageUI
 @onready var _shop_ui: ShopUI = $UI/ShopUI
 @onready var _crafting_ui: CraftingUI = $UI/CraftingUI
+@onready var _merchant_ui: MerchantUI = $UI/MerchantUI
 @onready var _bridge_confirm_overlay: ColorRect = $UI/BridgeConfirmOverlay
 @onready var _bridge_confirm_label: Label = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeConfirmLabel
 @onready var _bridge_cost_box: VBoxContainer = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeCostBox
@@ -96,9 +97,13 @@ func _ready() -> void:
 	IslandManager.island_spawned.connect(_on_island_spawned)
 	IslandManager.island_warning.connect(_on_island_warning)
 	IslandManager.island_anchored.connect(_on_island_anchored)
+	IslandManager.merchant_arrived.connect(func(_d: int) -> void:
+		_on_feedback_emitted("Thương nhân Khinh khí cầu Pip đã ghé bến Đảo Nhà!")
+	)
 	_world_map_ui.travel_requested.connect(_on_travel_requested)
 	_shop_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_crafting_ui.feedback_emitted.connect(_on_feedback_emitted)
+	_merchant_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_bridge_confirm_overlay.visible = false
 	_bridge_confirm_ok_btn.pressed.connect(_on_bridge_confirm_ok)
 	_bridge_confirm_cancel_btn.pressed.connect(_close_bridge_confirm)
@@ -168,6 +173,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 		home.shop_requested.connect(func() -> void: _shop_ui.open_shop())
 		home.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
+		home.merchant_requested.connect(func() -> void: _merchant_ui.open_merchant())
 		home.bridge_repair_requested.connect(_on_bridge_repair_requested)
 		home.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = home
@@ -322,6 +328,8 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 		_world_map_ui.close_map()
 	if _game_menu_ui.visible:
 		_game_menu_ui.close_menu()
+	if _merchant_ui.visible:
+		_merchant_ui.close_merchant()
 
 	_on_feedback_emitted("Đã 01:00 khuya rồi... bạn bắt đầu ngủ gật...")
 
@@ -554,6 +562,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _game_menu_ui.visible:
 		_game_menu_ui.close_menu()
+	if _merchant_ui.visible:
+		_merchant_ui.close_merchant()
 		get_viewport().set_input_as_handled()
 		return
 	if _is_on_title_screen:

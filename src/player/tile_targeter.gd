@@ -10,6 +10,7 @@ signal place_item_requested(item_id: StringName, slot_index: int, target_cell: V
 signal placed_interact_requested(target_cell: Vector2i)
 signal sky_anchor_use_requested(slot_index: int)
 signal eat_food_requested(item_id: StringName, slot_index: int)
+signal fishing_requested(target_cell: Vector2i)
 
 const COLOR_DIRECT: Color = Color(1.0, 0.92, 0.55, 0.95)
 const COLOR_INTERACT: Color = Color(0.55, 0.95, 0.72, 0.95)
@@ -123,6 +124,8 @@ func _process(_delta: float) -> void:
 	elif active_id != &"" and InventoryManager.is_edible_item(active_id):
 		var food_data: ItemData = InventoryManager.get_item_data(active_id)
 		prompt = "[Chuột trái / phải] Ăn %s (+%d NL)" % [food_data.display_name, food_data.energy_restore]
+	elif active_id == &"tool_fishing_rod":
+		prompt = "[Chuột trái] Quăng cần câu mây (đứng gần rìa đảo)"
 	elif _farm_controller != null:
 		prompt = _farm_controller.get_cell_prompt(current_target_cell)
 
@@ -162,7 +165,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		var item_data: ItemData = InventoryManager.get_item_data(item_id)
-		if item_data != null and item_data.category == ItemData.ItemCategory.SEED:
+		if item_data != null and item_data.tool_type == ItemData.ToolType.FISHING_ROD:
+			fishing_requested.emit(current_target_cell)
+			get_viewport().set_input_as_handled()
+		elif item_data != null and item_data.category == ItemData.ItemCategory.SEED:
 			seed_plant_requested.emit(item_id, slot_idx, current_target_cell)
 			get_viewport().set_input_as_handled()
 		elif item_data != null and item_data.category == ItemData.ItemCategory.ANCHOR:

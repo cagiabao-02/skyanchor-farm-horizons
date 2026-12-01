@@ -23,7 +23,7 @@ func run() -> Dictionary:
 
 	# 1. Buyable items list contains all 4 starter seeds sorted by buy_price
 	var buyables: Array = inv.get_buyable_items()
-	_assert_eq(buyables.size(), 4, "4 seed types are buyable from shop")
+	_assert_eq(buyables.size(), 5, "5 items (4 seeds + fishing rod) are buyable from shop")
 	_assert_eq(buyables[0].item_id, &"seed_turnip", "cheapest buyable seed is seed_turnip")
 	_assert_eq(buyables[0].buy_price, 12, "seed_turnip buy_price is 12")
 

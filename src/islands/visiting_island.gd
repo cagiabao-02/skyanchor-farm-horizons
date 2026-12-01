@@ -8,6 +8,7 @@ signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal dock_map_requested()
 signal storage_requested(chest_id: String)
 signal crafting_requested(station: RecipeData.StationType)
+signal fishing_requested()
 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
@@ -102,6 +103,12 @@ func _ready() -> void:
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
+	_tile_targeter.fishing_requested.connect(func(cell: Vector2i) -> void:
+		if cell.x <= 1 or cell.x >= island_width - 2 or cell.y <= 1 or cell.y >= island_height - 2:
+			fishing_requested.emit()
+		else:
+			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", [])
+	)
 
 	if island_instance != null:
 		_populate_from_instance()

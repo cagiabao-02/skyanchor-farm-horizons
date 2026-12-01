@@ -578,7 +578,11 @@ func _refresh_collection_page() -> void:
 		for d in items:
 			var match_cat: bool = false
 			if _current_collection_cat == 0:
-				match_cat = (d.category == ItemData.ItemCategory.CROP or d.category == ItemData.ItemCategory.FOOD)
+				match_cat = (
+					d.category == ItemData.ItemCategory.CROP
+					or d.category == ItemData.ItemCategory.FOOD
+					or d.category == ItemData.ItemCategory.FISH
+				)
 			else:
 				match_cat = (
 					d.category == ItemData.ItemCategory.ORE

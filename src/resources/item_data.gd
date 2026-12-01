@@ -12,6 +12,7 @@ enum ItemCategory {
 	RARE,
 	ANCHOR,
 	FOOD,
+	FISH,
 }
 
 enum ToolType {
@@ -20,6 +21,7 @@ enum ToolType {
 	WATERING_CAN,
 	AXE,
 	PICKAXE,
+	FISHING_ROD,
 }
 
 @export var item_id: StringName = &""

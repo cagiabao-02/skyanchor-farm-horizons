@@ -21,6 +21,7 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/test_p7_beta_release.gd",
 	"res://tests/test_p8_1_sky_merchant.gd",
 	"res://tests/test_p8_2_seasons.gd",
+	"res://tests/test_p8_3_sky_fishing.gd",
 ]
 
 

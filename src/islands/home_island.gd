@@ -11,6 +11,7 @@ signal storage_requested(chest_id: String)
 signal shop_requested()
 signal crafting_requested(station: RecipeData.StationType)
 signal merchant_requested()
+signal fishing_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
@@ -109,6 +110,7 @@ func _ready() -> void:
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
+	_tile_targeter.fishing_requested.connect(_on_fishing_requested)
 
 
 func move_player_to_arrival() -> void:
@@ -735,6 +737,13 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 	fx.accent_color = color
 	fx.global_position = GridConstants.cell_to_world_center(cell)
 	add_child(fx)
+
+
+func _on_fishing_requested(target_cell: Vector2i) -> void:
+	if target_cell.x <= 1 or target_cell.x >= ISLAND_WIDTH - 2 or target_cell.y <= 1 or target_cell.y >= ISLAND_HEIGHT - 2:
+		fishing_requested.emit()
+	else:
+		_emit_feedback("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!")
 
 
 func _refresh_merchant_presence() -> void:

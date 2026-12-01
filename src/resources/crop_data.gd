@@ -15,6 +15,9 @@ extends Resource
 @export var sheet_row: int = 10
 ## Column indices in farming_plants_v2.png for each stage (length == days_per_stage.size() + 1).
 @export var stage_columns: Array[int] = [1, 3, 5]
+## Favored season index (-1 = all seasons, 0 = Spring, 1 = Summer, 2 = Autumn, 3 = Winter).
+## Harvesting during the favored season grants +1 cozy bonus yield without ever withering crops.
+@export var favored_season: int = -1
 
 
 func get_max_stage() -> int:

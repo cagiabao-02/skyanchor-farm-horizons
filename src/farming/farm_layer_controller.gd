@@ -195,6 +195,9 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 		return { "ok": false, "message": "Cây chưa chín để thu hoạch." }
 
 	var yield_count: int = randi_range(crop_data.harvest_min, crop_data.harvest_max)
+	var is_favored: bool = crop_data.favored_season >= 0 and crop_data.favored_season == int(TimeManager.get_season())
+	if is_favored:
+		yield_count += 1
 	if not InventoryManager.can_add_item(crop_data.harvest_item_id, yield_count):
 		InventoryManager.inventory_full.emit(crop_data.harvest_item_id)
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hoạch." }
@@ -202,9 +205,10 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 	InventoryManager.add_item(crop_data.harvest_item_id, yield_count)
 	plot.clear_crop()
 	_refresh_cell_visual(cell)
+	var bonus_tag: String = " (Thưởng mùa %s!)" % TimeManager.get_season_name() if is_favored else ""
 	return {
 		"ok": true,
-		"message": "Thu hoạch +%d %s!" % [yield_count, crop_data.display_name],
+		"message": "Thu hoạch +%d %s!%s" % [yield_count, crop_data.display_name, bonus_tag],
 		"item_id": crop_data.harvest_item_id,
 	}
 

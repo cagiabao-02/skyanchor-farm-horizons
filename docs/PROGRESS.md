@@ -17,7 +17,7 @@
 | **CI** | GitHub Actions CI & Full Test Suite (10/10) | 🟢 Done | 1/1 | `.github/workflows/ci.yml` + `test_runner.tscn` (151/151 pass) |
 | **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection, Decor) | 🟢 Done | 4/4 | Hoàn thành toàn bộ P6 (P6.1 → P6.4) |
 | **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | 🟢 Done | 3/3 | Hoàn thành TitleScreen, 3 Save Slots, Keybinding, `export_presets.cfg` & `release.yml` |
-| **P8** | Post-MVP: Mở Rộng Cozy (Thương nhân, Mùa vụ, Câu cá/Thú) | 🟡 In Progress | 1/3 | Hoàn thành P8.1 Thương nhân Khinh khí cầu Pip & dọn dẹp asset thừa (`ASSETS_LICENSE.md`) |
+| **P8** | Post-MVP: Mở Rộng Cozy (Thương nhân, Mùa vụ, Câu cá/Thú) | 🟡 In Progress | 2/3 | Hoàn thành P8.1 Thương nhân Pip & P8.2 Mùa vụ nhẹ (4 mùa 7 ngày/mùa) |
 
 ---
 
@@ -75,7 +75,7 @@
 - [x] **P7.2** Tùy chỉnh phím (Keybinding) trong Tab Cài đặt (`AudioManager` lưu `user://settings.cfg` + Đặt lại mặc định)
 - [x] **P7.3** Cấu hình `export_presets.cfg` (Windows / Linux / Web) + CD `.github/workflows/release.yml` & `test_p7_beta_release.gd`
 - [x] **P8.1** Thương nhân Khinh khí cầu Pip (ghé Đảo Nhà mỗi 3 ngày, 4 món hàng hiếm giới hạn + 3 Đơn hàng ×1.6 Xu, lưu Save JSON v1, `MerchantUI` & `test_p8_1_sky_merchant.gd`) + Kiểm kê & dọn asset thừa (`docs/ASSETS_LICENSE.md`)
-- [ ] **P8.2** Mùa vụ nhẹ (Xuân / Hạ / Thu / Đông)
+- [x] **P8.2** Mùa vụ nhẹ (Xuân / Hạ / Thu / Đông — 7 ngày/mùa, đổi tint ánh sáng, tỉ lệ thời tiết theo mùa, thưởng `+1` sản lượng cây đúng mùa & `test_p8_2_seasons.gd`)
 - [ ] **P8.3** Câu cá trên mây (Sky Fishing) hoặc Nuôi thú nhỏ trên Đảo Nhà
 
 ---

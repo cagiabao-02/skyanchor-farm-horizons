@@ -13,3 +13,4 @@ harvest_max = 2
 days_per_stage = Array[int]([1, 2, 1])
 sheet_row = 18
 stage_columns = Array[int]([1, 2, 4, 5])
+favored_season = 3

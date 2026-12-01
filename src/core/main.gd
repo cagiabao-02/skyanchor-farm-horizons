@@ -91,6 +91,11 @@ func _ready() -> void:
 	TimeManager.hour_changed.connect(_on_hour_changed)
 	TimeManager.day_limit_reached.connect(_on_day_limit_reached)
 	TimeManager.weather_changed.connect(_on_weather_changed)
+	TimeManager.season_changed.connect(func(new_s: TimeManager.Season) -> void:
+		_update_daylight()
+		_refresh_status_hud()
+		_on_feedback_emitted("Chào đón Mùa %s! Thời tiết và cây trồng ưu ái đã thay đổi." % TimeManager.get_season_name(new_s))
+	)
 	InventoryManager.coins_changed.connect(_on_coins_changed)
 	GameManager.energy_changed.connect(_on_energy_changed)
 	GameManager.energy_depleted.connect(_on_energy_depleted)
@@ -229,7 +234,7 @@ func _apply_restored_player_pos_if_needed(restore_saved_pos: bool) -> void:
 
 
 func _refresh_status_hud() -> void:
-	_clock_label.text = "Ngày %d • %s" % [TimeManager.day, TimeManager.format_time()]
+	_clock_label.text = "%s N%d • %s" % [TimeManager.get_season_name(), TimeManager.get_day_in_season(), TimeManager.format_time()]
 	_coins_label.text = "%d" % InventoryManager.coins
 	_update_weather_icon()
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)

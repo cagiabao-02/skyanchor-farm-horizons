@@ -15,11 +15,21 @@ enum WeatherType {
 	SNOW,
 }
 
+enum Season {
+	SPRING,
+	SUMMER,
+	AUTUMN,
+	WINTER,
+}
+
+const DAYS_PER_SEASON: int = 7
+
 signal time_changed(day: int, hour: int, minute: int)
 signal hour_changed(day: int, hour: int)
 signal day_started(day: int)
 signal day_limit_reached(day: int)
 signal weather_changed(weather: WeatherType)
+signal season_changed(new_season: Season)
 
 ## 1.0 real second per clock tick, stepping +5 in-game minutes per tick
 ## => 19 in-game hours = ~3.8 real minutes per day (06:00 -> 06:05 -> 06:10...).
@@ -85,10 +95,14 @@ func advance_minutes(delta_minutes: int) -> void:
 
 
 func sleep_to_next_day() -> void:
+	var prev_season: Season = get_season(day)
 	day += 1
+	var next_season: Season = get_season(day)
 	minutes_in_day = START_MINUTES
 	_accumulated_seconds = 0.0
 	current_weather = roll_daily_weather(day)
+	if next_season != prev_season:
+		season_changed.emit(next_season)
 	weather_changed.emit(current_weather)
 	day_started.emit(day)
 	hour_changed.emit(day, START_HOUR)
@@ -105,17 +119,72 @@ func reset_for_new_game() -> void:
 	time_changed.emit(day, START_HOUR, 0)
 
 
+func get_season(target_day: int = -1) -> Season:
+	var d: int = day if target_day < 1 else target_day
+	var idx: int = int(floor(float(d - 1) / float(DAYS_PER_SEASON))) % 4
+	return idx as Season
+
+
+func get_day_in_season(target_day: int = -1) -> int:
+	var d: int = day if target_day < 1 else target_day
+	return ((d - 1) % DAYS_PER_SEASON) + 1
+
+
+func get_season_name(s: int = -1) -> String:
+	var target: Season = get_season() if s < 0 else (s as Season)
+	match target:
+		Season.SUMMER:
+			return "Hạ"
+		Season.AUTUMN:
+			return "Thu"
+		Season.WINTER:
+			return "Đông"
+		_:
+			return "Xuân"
+
+
+func get_season_tint(s: int = -1) -> Color:
+	var target: Season = get_season() if s < 0 else (s as Season)
+	match target:
+		Season.SUMMER:
+			return Color(1.03, 1.01, 0.94, 1.0)
+		Season.AUTUMN:
+			return Color(1.04, 0.94, 0.86, 1.0)
+		Season.WINTER:
+			return Color(0.91, 0.96, 1.04, 1.0)
+		_:
+			return Color(1.0, 1.01, 0.99, 1.0)
+
+
 func roll_daily_weather(for_day: int) -> WeatherType:
 	if for_day <= 1:
 		return WeatherType.SUNNY
 	var r: float = _weather_rng.randf()
-	if r < 0.48:
-		return WeatherType.SUNNY
-	if r < 0.70:
-		return WeatherType.RAIN
-	if r < 0.86:
-		return WeatherType.WINDY
-	return WeatherType.SNOW
+	match get_season(for_day):
+		Season.SUMMER:
+			if r < 0.70:
+				return WeatherType.SUNNY
+			if r < 0.85:
+				return WeatherType.RAIN
+			return WeatherType.WINDY
+		Season.AUTUMN:
+			if r < 0.40:
+				return WeatherType.SUNNY
+			if r < 0.65:
+				return WeatherType.RAIN
+			return WeatherType.WINDY
+		Season.WINTER:
+			if r < 0.35:
+				return WeatherType.SUNNY
+			if r < 0.55:
+				return WeatherType.WINDY
+			return WeatherType.SNOW
+		_: # SPRING
+			if r < 0.50:
+				return WeatherType.SUNNY
+			if r < 0.85:
+				return WeatherType.RAIN
+			return WeatherType.WINDY
 
 
 func set_weather(w: WeatherType) -> void:
@@ -165,12 +234,13 @@ func get_daylight_tint() -> Color:
 		var t_late: float = clampf((hour_f - 22.5) / 2.5, 0.0, 1.0)
 		base = Color(0.56, 0.62, 0.82, 1.0).lerp(Color(0.44, 0.50, 0.72, 1.0), t_late)
 
+	var seasonal: Color = base * get_season_tint()
 	match current_weather:
 		WeatherType.RAIN:
-			return base * Color(0.84, 0.88, 0.96, 1.0)
+			return seasonal * Color(0.84, 0.88, 0.96, 1.0)
 		WeatherType.SNOW:
-			return base * Color(0.91, 0.95, 1.0, 1.0)
+			return seasonal * Color(0.91, 0.95, 1.0, 1.0)
 		WeatherType.WINDY:
-			return base * Color(0.96, 0.98, 1.0, 1.0)
+			return seasonal * Color(0.96, 0.98, 1.0, 1.0)
 		_:
-			return base
+			return seasonal

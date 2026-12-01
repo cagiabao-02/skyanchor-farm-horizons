@@ -474,7 +474,9 @@ func _refresh_bag_and_profile() -> void:
 				anchored_count += 1
 
 	_farm_title_label.text = GameManager.farm_name
-	_day_weather_label.text = "Ngày %d • %s • Thời tiết: %s" % [
+	_day_weather_label.text = "Mùa %s (N%d/7) • Ngày %d • %s • %s" % [
+		TimeManager.get_season_name(),
+		TimeManager.get_day_in_season(),
 		TimeManager.day,
 		TimeManager.format_time(),
 		TimeManager.get_weather_name(),

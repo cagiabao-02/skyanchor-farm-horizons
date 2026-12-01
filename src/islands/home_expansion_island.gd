@@ -8,6 +8,7 @@ signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
 signal storage_requested(chest_id: String)
 signal crafting_requested(station: RecipeData.StationType)
+signal fishing_requested()
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
 const ISLAND_WIDTH: int = 26
@@ -94,6 +95,12 @@ func _ready() -> void:
 	_tile_targeter.resource_interact_requested.connect(_on_resource_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
+	_tile_targeter.fishing_requested.connect(func(cell: Vector2i) -> void:
+		if cell.x <= 1 or cell.x >= ISLAND_WIDTH - 2 or cell.y <= 1 or cell.y >= ISLAND_HEIGHT - 2:
+			fishing_requested.emit()
+		else:
+			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", [])
+	)
 
 
 func sync_farm_to_instance() -> void:

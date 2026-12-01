@@ -11,6 +11,7 @@ signal storage_requested(chest_id: String)
 signal shop_requested()
 signal crafting_requested(station: RecipeData.StationType)
 signal merchant_requested()
+signal fishing_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 
@@ -81,6 +82,7 @@ var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
 var _merchant_prop: InteractableProp = null
 var _merchant_sprite: Sprite2D = null
+var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
 var _bridge_blockers: Dictionary = {} # StringName -> StaticBody2D
@@ -109,6 +111,7 @@ func _ready() -> void:
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
+	_tile_targeter.fishing_requested.connect(_on_fishing_requested)
 
 
 func move_player_to_arrival() -> void:
@@ -461,6 +464,9 @@ func _build_props_and_interactables() -> void:
 	_refresh_merchant_presence()
 	if not IslandManager.merchant_state_changed.is_connected(_refresh_merchant_presence):
 		IslandManager.merchant_state_changed.connect(_refresh_merchant_presence)
+	_sync_home_animals()
+	if not IslandManager.animals_changed.is_connected(_sync_home_animals):
+		IslandManager.animals_changed.connect(_sync_home_animals)
 
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
@@ -735,6 +741,59 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 	fx.accent_color = color
 	fx.global_position = GridConstants.cell_to_world_center(cell)
 	add_child(fx)
+
+
+func _sync_home_animals() -> void:
+	var active_uids: Dictionary = {}
+	for raw in IslandManager.home_animals:
+		if not (raw is Dictionary):
+			continue
+		var data: Dictionary = raw as Dictionary
+		var uid: String = String(data.get("uid", ""))
+		if uid.is_empty():
+			continue
+		active_uids[uid] = true
+		if _animal_nodes.has(uid) and is_instance_valid(_animal_nodes[uid]):
+			(_animal_nodes[uid] as FarmAnimal).update_from_data(data)
+		else:
+			var actor: FarmAnimal = FarmAnimal.new()
+			actor.name = "Animal_%s" % uid
+			actor.setup_animal(data)
+			actor.interacted.connect(func(_pid: StringName, _msg: String) -> void:
+				_on_animal_interacted(uid)
+			)
+			_entities.add_child(actor)
+			_animal_nodes[uid] = actor
+
+	for existing_uid in _animal_nodes.keys().duplicate():
+		if not active_uids.has(existing_uid):
+			var node: Node = _animal_nodes[existing_uid] as Node
+			if node != null and is_instance_valid(node):
+				node.queue_free()
+			_animal_nodes.erase(existing_uid)
+
+
+func _on_animal_interacted(uid: String) -> void:
+	var res: Dictionary = IslandManager.interact_animal(uid)
+	var msg: String = String(res.get("message", ""))
+	if bool(res.get("ok", false)):
+		if bool(res.get("collected", false)):
+			AudioManager.play_sfx(&"pickup")
+			var item_id: StringName = StringName(res.get("item_id", &""))
+			_emit_feedback(msg, [item_id] if item_id != &"" else [])
+		else:
+			AudioManager.play_sfx(&"ui_click")
+			_emit_feedback(msg)
+	else:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback(msg)
+
+
+func _on_fishing_requested(target_cell: Vector2i) -> void:
+	if target_cell.x <= 1 or target_cell.x >= ISLAND_WIDTH - 2 or target_cell.y <= 1 or target_cell.y >= ISLAND_HEIGHT - 2:
+		fishing_requested.emit()
+	else:
+		_emit_feedback("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!")
 
 
 func _refresh_merchant_presence() -> void:

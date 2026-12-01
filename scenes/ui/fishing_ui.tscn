@@ -1,0 +1,66 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/fishing_ui.gd" id="1_fishing_script"]
+
+[node name="FishingUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_fishing_script")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(236, 66)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.17, 0.14, 1)
+theme_override_font_sizes/font_size = 10
+text = "Câu Cá Trên Mây"
+horizontal_alignment = 1
+
+[node name="BarTrack" type="ColorRect" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(200, 14)
+layout_mode = 2
+size_flags_horizontal = 4
+color = Color(0.32, 0.48, 0.64, 1)
+
+[node name="SweetSpot" type="ColorRect" parent="Center/Panel/VBox/BarTrack"]
+layout_mode = 0
+offset_left = 76.0
+offset_top = 1.0
+offset_right = 122.0
+offset_bottom = 13.0
+color = Color(0.46, 0.84, 0.54, 1)
+
+[node name="Bobber" type="ColorRect" parent="Center/Panel/VBox/BarTrack"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 1.0
+offset_right = 10.0
+offset_bottom = 13.0
+color = Color(0.95, 0.34, 0.3, 1)
+
+[node name="HintLabel" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.27, 0.2, 1)
+theme_override_font_sizes/font_size = 8
+text = "Nhấn [Chuột trái / Space] khi phao vào vùng xanh!"
+horizontal_alignment = 1

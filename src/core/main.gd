@@ -35,6 +35,7 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _shop_ui: ShopUI = $UI/ShopUI
 @onready var _crafting_ui: CraftingUI = $UI/CraftingUI
 @onready var _merchant_ui: MerchantUI = $UI/MerchantUI
+@onready var _fishing_ui: FishingUI = $UI/FishingUI
 @onready var _bridge_confirm_overlay: ColorRect = $UI/BridgeConfirmOverlay
 @onready var _bridge_confirm_label: Label = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeConfirmLabel
 @onready var _bridge_cost_box: VBoxContainer = $UI/BridgeConfirmOverlay/BridgeConfirmCenter/BridgeConfirmPanel/BridgeConfirmVBox/BridgeCostBox
@@ -91,6 +92,11 @@ func _ready() -> void:
 	TimeManager.hour_changed.connect(_on_hour_changed)
 	TimeManager.day_limit_reached.connect(_on_day_limit_reached)
 	TimeManager.weather_changed.connect(_on_weather_changed)
+	TimeManager.season_changed.connect(func(new_s: TimeManager.Season) -> void:
+		_update_daylight()
+		_refresh_status_hud()
+		_on_feedback_emitted("Chào đón Mùa %s! Thời tiết và cây trồng ưu ái đã thay đổi." % TimeManager.get_season_name(new_s))
+	)
 	InventoryManager.coins_changed.connect(_on_coins_changed)
 	GameManager.energy_changed.connect(_on_energy_changed)
 	GameManager.energy_depleted.connect(_on_energy_depleted)
@@ -104,6 +110,12 @@ func _ready() -> void:
 	_shop_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_crafting_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_merchant_ui.feedback_emitted.connect(_on_feedback_emitted)
+	_fishing_ui.fish_caught.connect(func(fish_id: StringName) -> void:
+		var d: ItemData = InventoryManager.get_item_data(fish_id)
+		var nm: String = d.display_name if d != null else String(fish_id)
+		_on_feedback_emitted("Câu được %s!" % nm, [fish_id])
+	)
+	_fishing_ui.fishing_missed.connect(_on_feedback_emitted)
 	_bridge_confirm_overlay.visible = false
 	_bridge_confirm_ok_btn.pressed.connect(_on_bridge_confirm_ok)
 	_bridge_confirm_cancel_btn.pressed.connect(_close_bridge_confirm)
@@ -174,6 +186,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.shop_requested.connect(func() -> void: _shop_ui.open_shop())
 		home.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 		home.merchant_requested.connect(func() -> void: _merchant_ui.open_merchant())
+		home.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
 		home.bridge_repair_requested.connect(_on_bridge_repair_requested)
 		home.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = home
@@ -190,6 +203,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		expansion.feedback_emitted.connect(_on_feedback_emitted)
 		expansion.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 		expansion.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
+		expansion.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
 		expansion.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = expansion
 		GameManager.current_island_id = instance_id
@@ -214,6 +228,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 	visit.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
 	visit.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 	visit.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
+	visit.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
 	_current_island_node = visit
 	GameManager.current_island_id = instance_id
 	_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(visit.island_width * GridConstants.TILE_SIZE), float(visit.island_height * GridConstants.TILE_SIZE)))
@@ -229,7 +244,7 @@ func _apply_restored_player_pos_if_needed(restore_saved_pos: bool) -> void:
 
 
 func _refresh_status_hud() -> void:
-	_clock_label.text = "Ngày %d • %s" % [TimeManager.day, TimeManager.format_time()]
+	_clock_label.text = "%s N%d • %s" % [TimeManager.get_season_name(), TimeManager.get_day_in_season(), TimeManager.format_time()]
 	_coins_label.text = "%d" % InventoryManager.coins
 	_update_weather_icon()
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)
@@ -330,6 +345,8 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 		_game_menu_ui.close_menu()
 	if _merchant_ui.visible:
 		_merchant_ui.close_merchant()
+	if _fishing_ui.visible:
+		_fishing_ui.cancel_fishing()
 
 	_on_feedback_emitted("Đã 01:00 khuya rồi... bạn bắt đầu ngủ gật...")
 
@@ -564,6 +581,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_game_menu_ui.close_menu()
 	if _merchant_ui.visible:
 		_merchant_ui.close_merchant()
+	if _fishing_ui.visible:
+		_fishing_ui.cancel_fishing()
 		get_viewport().set_input_as_handled()
 		return
 	if _is_on_title_screen:

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/animal_milk.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"animal_milk"
+display_name = "Sữa Bò Tươi"
+category = 8
+icon = ExtResource("2_icon")
+max_stack = 99
+sell_price = 48
+buy_price = 0
+energy_restore = 32

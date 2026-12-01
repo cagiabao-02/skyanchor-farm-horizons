@@ -302,6 +302,7 @@ static func build_snapshot_from_managers(
 				"offers": (island_mgr.merchant_offers as Array).duplicate(true) if island_mgr.get("merchant_offers") is Array else [],
 				"orders": (island_mgr.merchant_orders as Array).duplicate(true) if island_mgr.get("merchant_orders") is Array else [],
 			},
+			"home_animals": (island_mgr.home_animals as Array).duplicate(true) if island_mgr.get("home_animals") is Array else [],
 		},
 		"inventory": {
 			"coins": int(inv_mgr.coins),
@@ -399,6 +400,16 @@ static func apply_snapshot_to_managers(
 						island_mgr.merchant_orders.append(Dictionary(ord_v).duplicate(true))
 		if island_mgr.has_method("ensure_merchant_stock_for_day"):
 			island_mgr.call("ensure_merchant_stock_for_day", time_mgr.day)
+
+	if island_mgr.get("home_animals") is Array:
+		island_mgr.home_animals.clear()
+		var raw_animals: Variant = world_d.get("home_animals", [])
+		if raw_animals is Array:
+			for a in raw_animals:
+				if a is Dictionary:
+					island_mgr.home_animals.append(Dictionary(a).duplicate(true))
+		if island_mgr.has_signal("animals_changed"):
+			island_mgr.animals_changed.emit()
 
 	island_mgr.active_instances.clear()
 	for k in islands_d.keys():

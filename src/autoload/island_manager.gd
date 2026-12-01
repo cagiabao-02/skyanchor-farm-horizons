@@ -13,6 +13,28 @@ const WARN_TWO_HOURS: int = 2
 const MAX_NOTIFICATION_LOG: int = 30
 const MERCHANT_INTERVAL_DAYS: int = 3
 const MERCHANT_ORDER_MULTIPLIER: float = 1.6
+const MAX_HOME_ANIMALS: int = 6
+
+const ANIMAL_SPECS: Dictionary = {
+	"chicken": {
+		"name": "Gà Mây",
+		"price": 80,
+		"product_id": "animal_egg",
+		"product_name": "Trứng Gà Mây",
+	},
+	"cow": {
+		"name": "Bò Sữa",
+		"price": 180,
+		"product_id": "animal_milk",
+		"product_name": "Sữa Bò Tươi",
+	},
+	"pig": {
+		"name": "Heo Đất",
+		"price": 260,
+		"product_id": "animal_truffle",
+		"product_name": "Nấm Cục Quý",
+	},
+}
 
 const MERCHANT_RARE_SEED_POOL: Array[Dictionary] = [
 	{ "item_id": "seed_starfruit", "price": 120, "stock": 2, "tag": "Hạt hiếm" },
@@ -51,6 +73,7 @@ signal island_anchored(instance_id: String)
 signal notification_logged(entry: Dictionary)
 signal merchant_arrived(day: int)
 signal merchant_state_changed()
+signal animals_changed()
 
 var world_seed: int = 20261129
 var last_spawned_day: int = 0
@@ -64,6 +87,7 @@ var notification_log: Array[Dictionary] = []
 var merchant_day: int = 0
 var merchant_offers: Array[Dictionary] = []
 var merchant_orders: Array[Dictionary] = []
+var home_animals: Array[Dictionary] = []
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 
@@ -204,8 +228,10 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	merchant_day = 0
 	merchant_offers.clear()
 	merchant_orders.clear()
+	home_animals.clear()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
+	animals_changed.emit()
 
 
 func _ensure_home_instance() -> void:
@@ -222,6 +248,7 @@ func _ensure_home_instance() -> void:
 
 func _on_day_started(new_day: int) -> void:
 	_advance_unloaded_island_crops()
+	advance_animals_new_day()
 	update_lifecycles(new_day, TimeManager.START_HOUR)
 	try_spawn_daily_island(new_day)
 	if is_merchant_present(new_day):
@@ -645,3 +672,91 @@ func fulfill_merchant_order(order_index: int) -> Dictionary:
 	var data: ItemData = InventoryManager.get_item_data(item_id)
 	var nm: String = data.display_name if data != null else String(item_id)
 	return { "ok": true, "message": "Đã giao %s x%d (+%d Xu)!" % [nm, qty, reward] }
+
+
+func buy_animal(species: String) -> Dictionary:
+	if not ANIMAL_SPECS.has(species):
+		return { "ok": false, "message": "Loài vật nuôi không hợp lệ." }
+	if home_animals.size() >= MAX_HOME_ANIMALS:
+		return { "ok": false, "message": "Đảo Nhà đã đủ %d/%d vật nuôi!" % [home_animals.size(), MAX_HOME_ANIMALS] }
+	var spec: Dictionary = ANIMAL_SPECS[species]
+	var price: int = int(spec["price"])
+	if InventoryManager.coins < price:
+		return { "ok": false, "message": "Không đủ Xu (cần %d Xu)." % price }
+	InventoryManager.add_coins(-price)
+	var idx: int = home_animals.size()
+	var uid: String = "%s_%d_%d" % [species, Time.get_ticks_msec(), idx]
+	var spawn_x: float = 160.0 + float((idx % 3) * 38)
+	var spawn_y: float = 152.0 + float(int(idx / 3) * 30)
+	home_animals.append({
+		"uid": uid,
+		"species": species,
+		"name": String(spec["name"]),
+		"petted_today": false,
+		"has_product": false,
+		"hearts": 1,
+		"x": spawn_x,
+		"y": spawn_y,
+	})
+	animals_changed.emit()
+	return { "ok": true, "message": "Đã nhận nuôi %s (-%d Xu)! Hãy vuốt ve bé mỗi ngày nhé." % [String(spec["name"]), price] }
+
+
+func interact_animal(uid: String) -> Dictionary:
+	for i in range(home_animals.size()):
+		var animal: Dictionary = home_animals[i]
+		if String(animal.get("uid", "")) != uid:
+			continue
+		var species: String = String(animal.get("species", "chicken"))
+		var spec: Dictionary = ANIMAL_SPECS.get(species, ANIMAL_SPECS["chicken"])
+		var aname: String = String(animal.get("name", spec["name"]))
+		var prod_id: StringName = StringName(String(spec["product_id"]))
+		var prod_name: String = String(spec["product_name"])
+
+		if bool(animal.get("has_product", false)):
+			if not InventoryManager.can_add_item(prod_id, 1):
+				InventoryManager.inventory_full.emit(prod_id)
+				return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu %s." % prod_name }
+			InventoryManager.add_item(prod_id, 1)
+			animal["has_product"] = false
+			if not bool(animal.get("petted_today", false)):
+				animal["petted_today"] = true
+				animal["hearts"] = mini(5, int(animal.get("hearts", 1)) + 1)
+			home_animals[i] = animal
+			animals_changed.emit()
+			return {
+				"ok": true,
+				"collected": true,
+				"item_id": prod_id,
+				"message": "Thu được +1 %s từ %s!" % [prod_name, aname],
+			}
+
+		if not bool(animal.get("petted_today", false)):
+			animal["petted_today"] = true
+			animal["hearts"] = mini(5, int(animal.get("hearts", 1)) + 1)
+			home_animals[i] = animal
+			animals_changed.emit()
+			return {
+				"ok": true,
+				"petted": true,
+				"message": "Đã vuốt ve %s (♥ %d)! Sáng mai sẽ có %s." % [aname, int(animal["hearts"]), prod_name],
+			}
+
+		return {
+			"ok": true,
+			"already_petted": true,
+			"message": "%s đang rất vui vẻ (♥ %d)! Sáng mai sẽ có %s." % [aname, int(animal.get("hearts", 1)), prod_name],
+		}
+	return { "ok": false, "message": "Không tìm thấy vật nuôi." }
+
+
+func advance_animals_new_day() -> void:
+	if home_animals.is_empty():
+		return
+	for i in range(home_animals.size()):
+		var animal: Dictionary = home_animals[i]
+		if bool(animal.get("petted_today", false)):
+			animal["has_product"] = true
+		animal["petted_today"] = false
+		home_animals[i] = animal
+	animals_changed.emit()

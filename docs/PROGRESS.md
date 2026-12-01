@@ -17,7 +17,7 @@
 | **CI** | GitHub Actions CI & Full Test Suite (10/10) | 🟢 Done | 1/1 | `.github/workflows/ci.yml` + `test_runner.tscn` (151/151 pass) |
 | **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection, Decor) | 🟢 Done | 4/4 | Hoàn thành toàn bộ P6 (P6.1 → P6.4) |
 | **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | 🟢 Done | 3/3 | Hoàn thành TitleScreen, 3 Save Slots, Keybinding, `export_presets.cfg` & `release.yml` |
-| **P8** | Post-MVP: Mở Rộng Cozy (Thương nhân, Mùa vụ, Câu cá mây) | 🟢 Done | 3/3 | Hoàn thành trọn bộ P8: Thương nhân Pip, 4 Mùa vụ nhẹ & Câu cá trên mây (5 loài cá) |
+| **P8** | Post-MVP: Mở Rộng Cozy (Thương nhân, Mùa vụ, Câu cá mây & Chăn nuôi) | 🟢 Done | 4/4 | Hoàn thành trọn bộ P8: Thương nhân Pip, 4 Mùa vụ, Câu cá mây & Chăn nuôi (Gà, Bò, Heo) |
 
 ---
 
@@ -77,6 +77,7 @@
 - [x] **P8.1** Thương nhân Khinh khí cầu Pip (ghé Đảo Nhà mỗi 3 ngày, 4 món hàng hiếm giới hạn + 3 Đơn hàng ×1.6 Xu, lưu Save JSON v1, `MerchantUI` & `test_p8_1_sky_merchant.gd`) + Kiểm kê & dọn asset thừa (`docs/ASSETS_LICENSE.md`)
 - [x] **P8.2** Mùa vụ nhẹ (Xuân / Hạ / Thu / Đông — 7 ngày/mùa, đổi tint ánh sáng, tỉ lệ thời tiết theo mùa, thưởng `+1` sản lượng cây đúng mùa & `test_p8_2_seasons.gd`)
 - [x] **P8.3** Câu cá trên mây (Sky Fishing): Cần câu mây (`tool_fishing_rod` + công thức Bàn chế tạo + bán tại Cửa hàng), 5 loài Cá Mây theo mùa/thời tiết/giờ, `FishingUI` timing minigame, tích hợp Bách khoa & `test_p8_3_sky_fishing.gd`
+- [x] **P8.4** Hệ thống Chăn nuôi Cozy trên Đảo Nhà: Gà Mây, Bò Sữa, Heo Đất (mua tại Cửa hàng, tự đi dạo, vuốt ve hàng ngày → sáng hôm sau thu Trứng / Sữa / Nấm Cục Quý, lưu Save JSON v1 & `test_p8_4_livestock.gd`)
 
 ---
 

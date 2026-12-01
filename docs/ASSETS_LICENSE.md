@@ -47,7 +47,7 @@ Toàn bộ các file dưới đây được tổng hợp bằng script DSP nội
 - **Logo & Khinh khí cầu:** `assets/sprites/balloon/hot_air_balloon.png`, `assets/ui/app_icon.png`, `assets/ui/app_icon.ico`, `assets/ui/icons/icon_balloon.png`
 - **Cơ chế Neo Trời & Tinh thể:** `assets/sprites/buildings/sky_anchor_pedestal.png`, `assets/sprites/items/sky_anchor.png`, `assets/sprites/items/crystal_amethyst.png`, `assets/sprites/resources/nodes/node_crystal_amethyst.png`, `assets/sprites/resources/nodes/large_crystal_amethyst.png`
 - **Món ăn & Trang trí tự vẽ:** `assets/sprites/items/food_pumpkin_soup.png`, `food_roasted_mushroom.png`, `food_veggie_skewer.png`, `decor_lantern.png`, `decor_bench.png`, `decor_flower_pot.png`
-- **Thương nhân & Câu cá mây (P8 tự vẽ gốc):** `assets/sprites/npc/sky_merchant.png`, `assets/sprites/items/tool_fishing_rod.png`, `fish_cloud_minnow.png`, `fish_breeze_carp.png`, `fish_sun_koi.png`, `fish_mist_eel.png`, `fish_star_whale.png`
+- **Thương nhân, Câu cá mây & Chăn nuôi (P8 tự vẽ gốc):** `assets/sprites/npc/sky_merchant.png`, `assets/sprites/items/tool_fishing_rod.png`, `fish_cloud_minnow.png`, `fish_breeze_carp.png`, `fish_sun_koi.png`, `fish_mist_eel.png`, `fish_star_whale.png`, `assets/sprites/animals/animal_chicken.png`, `animal_cow.png`, `animal_pig.png`, `assets/sprites/items/animal_egg.png`, `animal_milk.png`, `animal_truffle.png`
 - **Icon UI tự vẽ:** `assets/ui/icons/icon_coin.png`, `icon_pencil.png`, `icon_tab_bag.png`, `icon_tab_map.png`, `icon_tab_collection.png`, `icon_tab_save.png`, `icon_tab_audio.png`, `icon_menu_load.png`, `icon_menu_restart.png`, `icon_menu_letter.png`, `icon_weather_sunny.png`, `icon_weather_rain.png`, `icon_weather_windy.png`, `icon_weather_snow.png`, `assets/ui/panels/hotbar_selector.png`
 
 ---

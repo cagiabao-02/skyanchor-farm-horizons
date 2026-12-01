@@ -89,6 +89,7 @@ func _ready() -> void:
 
 	InventoryManager.inventory_changed.connect(_refresh_if_open)
 	InventoryManager.coins_changed.connect(func(_c: int) -> void: _refresh_if_open())
+	IslandManager.animals_changed.connect(_refresh_if_open)
 
 
 func _make_slot_style(tex: Texture2D) -> StyleBoxTexture:
@@ -283,6 +284,74 @@ func _refresh_buy_list() -> void:
 		hbox.add_child(btn_5)
 
 		_buy_list.add_child(row_panel)
+
+	# Livestock section (Chicken, Cow, Pig)
+	var animal_hdr: Label = Label.new()
+	animal_hdr.add_theme_font_size_override("font_size", 9)
+	animal_hdr.add_theme_color_override("font_color", Color(0.36, 0.22, 0.16, 1.0))
+	animal_hdr.text = "— Chăn nuôi Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), IslandManager.MAX_HOME_ANIMALS]
+	animal_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buy_list.add_child(animal_hdr)
+
+	var animal_icons: Dictionary = {
+		"chicken": preload("res://assets/sprites/animals/animal_chicken.png"),
+		"cow": preload("res://assets/sprites/animals/animal_cow.png"),
+		"pig": preload("res://assets/sprites/animals/animal_pig.png"),
+	}
+	var animal_frame_sizes: Dictionary = {
+		"chicken": Vector2(16, 16),
+		"cow": Vector2(24, 24),
+		"pig": Vector2(20, 20),
+	}
+	for sp in ["chicken", "cow", "pig"]:
+		var spec: Dictionary = IslandManager.ANIMAL_SPECS[sp]
+		var price: int = int(spec["price"])
+		var full_animals: bool = IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS
+
+		var a_card: PanelContainer = PanelContainer.new()
+		a_card.add_theme_stylebox_override("panel", _sb_row)
+		var a_row: HBoxContainer = HBoxContainer.new()
+		a_row.add_theme_constant_override("separation", 5)
+		a_card.add_child(a_row)
+
+		var a_icon: TextureRect = TextureRect.new()
+		var atlas: AtlasTexture = AtlasTexture.new()
+		atlas.atlas = animal_icons[sp] as Texture2D
+		var fsize: Vector2 = animal_frame_sizes[sp] as Vector2
+		atlas.region = Rect2(Vector2.ZERO, fsize)
+		a_icon.texture = atlas
+		a_icon.custom_minimum_size = Vector2(18, 18)
+		a_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		a_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		a_row.add_child(a_icon)
+
+		var a_lbl: Label = Label.new()
+		a_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a_lbl.add_theme_font_size_override("font_size", 9)
+		a_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+		a_lbl.text = "%s (%d Xu)" % [String(spec["name"]), price]
+		a_row.add_child(a_lbl)
+
+		var a_btn: Button = Button.new()
+		a_btn.custom_minimum_size = Vector2(44, 18)
+		a_btn.focus_mode = Control.FOCUS_NONE
+		a_btn.add_theme_font_size_override("font_size", 8)
+		a_btn.text = "Đầy" if full_animals else "Mua"
+		a_btn.disabled = full_animals or InventoryManager.coins < price
+		var species_key: String = sp
+		a_btn.pressed.connect(func() -> void:
+			var res: Dictionary = IslandManager.buy_animal(species_key)
+			var msg: String = String(res.get("message", ""))
+			_info_label.text = msg
+			if bool(res.get("ok", false)):
+				AudioManager.play_sfx(&"coin")
+				feedback_emitted.emit(msg, [])
+			else:
+				AudioManager.play_sfx(&"error")
+			_refresh()
+		)
+		a_row.add_child(a_btn)
+		_buy_list.add_child(a_card)
 
 
 func _refresh_bag_grid() -> void:

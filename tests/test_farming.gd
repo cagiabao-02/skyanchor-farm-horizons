@@ -49,4 +49,17 @@ func run() -> Dictionary:
 	_assert_eq(restored.crop_id, &"turnip", "restored plot keeps crop_id")
 	_assert_eq(restored.stage, 2, "restored plot keeps stage 2")
 
+	# Empty tilled soil reverts to grass after EMPTY_DAYS_TO_REVERT (3) consecutive days
+	var empty_plot: FarmPlotData = FarmPlotData.new()
+	empty_plot.tilled = true
+	empty_plot.advance_day(null)
+	_assert_eq(empty_plot.tilled, true, "empty tilled plot stays tilled after 1 day")
+	_assert_eq(empty_plot.empty_days, 1, "empty_days increments to 1")
+	empty_plot.advance_day(null)
+	_assert_eq(empty_plot.tilled, true, "empty tilled plot stays tilled after 2 days")
+	var empty_restored: FarmPlotData = FarmPlotData.from_dict(empty_plot.to_dict())
+	_assert_eq(empty_restored.empty_days, 2, "empty_days preserved across serialization")
+	empty_restored.advance_day(null)
+	_assert_eq(empty_restored.tilled, false, "empty tilled plot reverts to grass after 3 days")
+
 	return { "passed": _passed, "failed": _failed, "errors": _errors }

@@ -70,6 +70,8 @@ var _balloon_sprite: Sprite2D = null
 var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
+var _soil_layer: TileMapLayer = null
+var _farm_controller: FarmLayerController = null
 var _placement_controller: PlacementController = null
 var _anchor_pedestal: InteractableProp = null
 var _anchor_pedestal_sprite: Sprite2D = null
@@ -95,9 +97,21 @@ func _ready() -> void:
 	_placement_controller.name = "PlacementController"
 	add_child(_placement_controller)
 
+	_soil_layer = TileMapLayer.new()
+	_soil_layer.name = "FarmSoilLayer"
+	add_child(_soil_layer)
+	move_child(_soil_layer, _ground_layer.get_index() + 1)
+
+	_farm_controller = FarmLayerController.new()
+	_farm_controller.name = "FarmLayerController"
+	add_child(_farm_controller)
+	_farm_controller.setup(_soil_layer, _entities, Rect2i(1, 1, island_width - 2, island_height - 2))
+
 	_tile_targeter.set_player(_player)
 	_tile_targeter.set_placement_controller(_placement_controller)
 	_tile_targeter.hovered_prompt_changed.connect(func(text: String) -> void: prompt_changed.emit(text))
+	_tile_targeter.seed_plant_requested.connect(_on_seed_plant_requested)
+	_tile_targeter.crop_harvest_requested.connect(_on_crop_harvest_requested)
 	_tile_targeter.resource_interact_requested.connect(_on_resource_interact_requested)
 	_tile_targeter.place_item_requested.connect(_on_place_item_requested)
 	_tile_targeter.placed_interact_requested.connect(_on_placed_interact_requested)
@@ -425,7 +439,42 @@ func _populate_from_instance() -> void:
 	if _placement_controller != null:
 		var area: Rect2i = Rect2i(1, 1, island_width - 2, island_height - 2)
 		_placement_controller.setup(_entities, self, area, island_instance, _is_cell_blocked_for_placement)
+	_sync_anchored_farming()
 	_refresh_pedestal_prompt()
+
+
+func _is_anchored() -> bool:
+	return island_instance != null and island_instance.state == IslandInstance.IslandState.ANCHORED
+
+
+func _sync_anchored_farming() -> void:
+	if _farm_controller == null:
+		return
+	if _is_anchored():
+		_farm_controller.import_plots_dict(island_instance.farm_plots)
+		# Clean up any legacy tilled plots inside the 3x3 sanctuary zone around the Sky Anchor
+		if _anchor_pedestal != null and is_instance_valid(_anchor_pedestal):
+			var ped_cell: Vector2i = GridConstants.world_to_cell(_anchor_pedestal.position)
+			var cleaned: bool = false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var c: Vector2i = ped_cell + Vector2i(dx, dy)
+					if _farm_controller.get_plot(c) != null:
+						_farm_controller.try_untill(c)
+						cleaned = true
+			if cleaned:
+				island_instance.farm_plots = _farm_controller.export_plots_dict()
+		if TimeManager.current_weather == TimeManager.WeatherType.RAIN:
+			_farm_controller.water_all_tilled_plots()
+			island_instance.farm_plots = _farm_controller.export_plots_dict()
+		_tile_targeter.set_farm_controller(_farm_controller)
+	else:
+		_tile_targeter.set_farm_controller(null)
+
+
+func _save_farm_plots() -> void:
+	if island_instance != null and _farm_controller != null:
+		island_instance.farm_plots = _farm_controller.export_plots_dict()
 
 
 func _refresh_pedestal_prompt() -> void:
@@ -441,8 +490,24 @@ func _refresh_pedestal_prompt() -> void:
 
 
 func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
-	if _nodes_by_cell.has(cell):
+	if _is_cell_blocked_by_resource_or_prop(cell):
 		return true
+	if _farm_controller != null:
+		var plot: FarmPlotData = _farm_controller.get_plot(cell)
+		if plot != null and plot.tilled:
+			return true
+	return false
+
+
+func _is_cell_blocked_by_resource_or_prop(cell: Vector2i) -> bool:
+	if _anchor_pedestal != null and is_instance_valid(_anchor_pedestal):
+		var ped_cell: Vector2i = GridConstants.world_to_cell(_anchor_pedestal.position)
+		if absi(cell.x - ped_cell.x) <= 1 and absi(cell.y - ped_cell.y) <= 1:
+			return true
+	for raw_node in _nodes_by_cell.values():
+		var rn: ResourceNode = raw_node as ResourceNode
+		if rn != null and is_instance_valid(rn) and rn.covers_cell(cell):
+			return true
 	for node in get_tree().get_nodes_in_group("interactable"):
 		var prop: InteractableProp = node as InteractableProp
 		if prop != null and prop.covers_cell(cell):
@@ -752,7 +817,7 @@ func _try_activate_sky_anchor() -> void:
 	if island_instance == null:
 		return
 	if island_instance.state == IslandInstance.IslandState.ANCHORED:
-		_emit_feedback("Hòn đảo này đã được Neo Trời vĩnh viễn! Bạn có thể đặt công trình & trang trí tại đây.")
+		_emit_feedback("Hòn đảo này đã được Neo Trời vĩnh viễn! Bạn có thể trồng trọt, đặt công trình & trang trí tại đây.")
 		return
 	if island_data == null or not island_data.can_anchor:
 		_emit_feedback("Đảo thường không hỗ trợ Neo trời.")
@@ -768,13 +833,14 @@ func _try_activate_sky_anchor() -> void:
 
 	InventoryManager.remove_item(&"sky_anchor", 1)
 	AudioManager.play_sfx(&"anchor")
+	_sync_anchored_farming()
 	_refresh_pedestal_prompt()
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
 	fx.accent_color = Color(0.84, 0.64, 1.0)
 	fx.global_position = _anchor_pedestal.global_position if _anchor_pedestal != null else _player.global_position
 	add_child(fx)
 	var items: Array[StringName] = [&"sky_anchor"]
-	_emit_feedback("Đã kích hoạt Neo Trời! %s giờ đã neo vĩnh viễn — có thể xây dựng & trang trí!" % island_data.display_name, items)
+	_emit_feedback("Đã kích hoạt Neo Trời! %s giờ đã neo vĩnh viễn — có thể trồng trọt, xây dựng & trang trí!" % island_data.display_name, items)
 
 
 func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
@@ -802,9 +868,84 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 		_emit_feedback(String(res.get("message", "")))
 		return
 
+	if _is_anchored() and _farm_controller != null:
+		if tool_id == &"tool_hoe":
+			if _is_cell_blocked_by_resource_or_prop(target_cell) or (_placement_controller != null and _placement_controller.has_placed_at(target_cell)):
+				_emit_feedback("Ô này đang có vật cản, không thể cuốc đất.")
+				return
+			var till_res: Dictionary = _farm_controller.try_till(target_cell)
+			if bool(till_res.get("ok", false)):
+				if TimeManager.current_weather == TimeManager.WeatherType.RAIN:
+					_farm_controller.try_water(target_cell)
+				_save_farm_plots()
+				var fx_t: ToolFeedbackEffect = ToolFeedbackEffect.new()
+				fx_t.accent_color = Color(0.76, 0.56, 0.36)
+				fx_t.global_position = GridConstants.cell_to_world_center(target_cell)
+				add_child(fx_t)
+			_emit_feedback(String(till_res.get("message", "")))
+			return
+		elif tool_id == &"tool_watering_can":
+			var w_res: Dictionary = _farm_controller.try_water(target_cell)
+			if bool(w_res.get("ok", false)):
+				_save_farm_plots()
+				var fx_w: ToolFeedbackEffect = ToolFeedbackEffect.new()
+				fx_w.accent_color = Color(0.45, 0.78, 0.96)
+				fx_w.global_position = GridConstants.cell_to_world_center(target_cell)
+				add_child(fx_w)
+			_emit_feedback(String(w_res.get("message", "")))
+			return
+		elif tool_id == &"tool_pickaxe":
+			var u_res: Dictionary = _farm_controller.try_untill(target_cell)
+			if bool(u_res.get("ok", false)):
+				_save_farm_plots()
+				var fx_u: ToolFeedbackEffect = ToolFeedbackEffect.new()
+				fx_u.accent_color = Color(0.78, 0.84, 0.90)
+				fx_u.global_position = GridConstants.cell_to_world_center(target_cell)
+				add_child(fx_u)
+				_emit_feedback(String(u_res.get("message", "")))
+				return
+
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
 	fx.global_position = GridConstants.cell_to_world_center(target_cell)
 	add_child(fx)
+
+
+func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
+	if not _is_anchored() or _farm_controller == null:
+		_emit_feedback("Cần Neo Trời hòn đảo này trước khi trồng trọt!")
+		return
+	var res: Dictionary = _farm_controller.try_plant(target_cell, seed_item_id, slot_index)
+	if bool(res.get("ok", false)):
+		AudioManager.play_sfx(&"plant")
+		_save_farm_plots()
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.54, 0.86, 0.44)
+		fx.global_position = GridConstants.cell_to_world_center(target_cell)
+		add_child(fx)
+		var items: Array[StringName] = [seed_item_id]
+		_emit_feedback(String(res["message"]), items)
+	else:
+		_emit_feedback(String(res.get("message", "")))
+
+
+func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
+	if not _is_anchored() or _farm_controller == null:
+		return
+	var res: Dictionary = _farm_controller.try_harvest(target_cell)
+	if bool(res.get("ok", false)):
+		AudioManager.play_sfx(&"harvest")
+		_save_farm_plots()
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.98, 0.84, 0.36)
+		fx.global_position = GridConstants.cell_to_world_center(target_cell)
+		add_child(fx)
+		var out_id: StringName = StringName(res.get("item_id", &""))
+		var items: Array[StringName] = []
+		if out_id != &"":
+			items.append(out_id)
+		_emit_feedback(String(res["message"]), items)
+	else:
+		_emit_feedback(String(res.get("message", "")))
 
 
 func _on_resource_interact_requested(node: ResourceNode) -> void:

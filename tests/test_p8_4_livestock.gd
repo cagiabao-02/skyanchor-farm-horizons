@@ -66,6 +66,27 @@ func run() -> Dictionary:
 	var col_res: Dictionary = ism.call("interact_animal", chicken_uid) as Dictionary
 	_assert(bool(col_res.get("ok", false)) and bool(col_res.get("collected", false)), "Interacting with ready chicken should collect Egg")
 	_assert(int(inv.call("count_item", &"animal_egg")) == 1, "Bag should contain 1 animal_egg")
+	var chicken_post_collect: Dictionary = (ism.get("home_animals") as Array)[0] as Dictionary
+	_assert(not bool(chicken_post_collect.get("petted_today", true)), "Collecting product should NOT auto-pet")
+	_assert(int(chicken_post_collect.get("hearts", 0)) == 2, "Collecting product should NOT auto-add hearts")
+	_assert(int(cow_after.get("hearts", 1)) == 0, "Unpetted cow should lose 1 heart next morning (1 -> 0)")
+
+	# 3b. Petting increases hearts up to 10; 10-heart animals can yield x2 products
+	var arr_ref: Array = ism.get("home_animals") as Array
+	var ch_max: Dictionary = arr_ref[0] as Dictionary
+	ch_max["hearts"] = 10
+	ch_max["has_product"] = true
+	arr_ref[0] = ch_max
+	var saw_double: bool = false
+	for _trial in range(25):
+		var c_d: Dictionary = arr_ref[0] as Dictionary
+		c_d["has_product"] = true
+		arr_ref[0] = c_d
+		var tr: Dictionary = ism.call("interact_animal", chicken_uid) as Dictionary
+		if int(tr.get("quantity", 1)) == 2:
+			saw_double = true
+			break
+	_assert(saw_double, "10-heart animal should be able to yield x2 product")
 
 	# 4. Capacity limit (max 6)
 	ism.call("buy_animal", "chicken")

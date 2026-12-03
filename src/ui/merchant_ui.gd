@@ -9,7 +9,7 @@ signal feedback_emitted(message: String)
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
 const TAB_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
 const TAB_TEX_INACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
-const MERCHANT_TEX: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
+const MERCHANT_PORTRAIT_TEX: Texture2D = preload("res://assets/sprites/npc/sky_merchant_portrait.png")
 const COIN_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_coin.png")
 
 @onready var _dimmer: ColorRect = $Dimmer
@@ -35,10 +35,7 @@ func _ready() -> void:
 	_sb_tab_active = _make_box(TAB_TEX_ACTIVE, 5.0, 5.0, 4.0, 3.0)
 	_sb_tab_inactive = _make_box(TAB_TEX_INACTIVE, 5.0, 5.0, 5.0, 3.0)
 
-	var atlas: AtlasTexture = AtlasTexture.new()
-	atlas.atlas = MERCHANT_TEX
-	atlas.region = Rect2(0, 0, 32, 32)
-	_portrait.texture = atlas
+	_portrait.texture = MERCHANT_PORTRAIT_TEX
 
 	_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Center.mouse_filter = Control.MOUSE_FILTER_IGNORE

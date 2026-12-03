@@ -14,6 +14,12 @@ const MAX_NOTIFICATION_LOG: int = 30
 const MERCHANT_INTERVAL_DAYS: int = 3
 const MERCHANT_ORDER_MULTIPLIER: float = 1.6
 const MAX_HOME_ANIMALS: int = 6
+const MAX_ANIMAL_HEARTS: int = 10
+const ANIMAL_DOUBLE_DROP_CHANCE: float = 0.50
+const HELPER_UNLOCK_DAY: int = 8 # Summer Day 1 (Year 1)
+const HELPER_UNLOCK_BALLOON_TIER: int = 2
+const HELPER_WAGE_NORMAL: int = 250
+const HELPER_WAGE_SNOW: int = 350
 
 const ANIMAL_SPECS: Dictionary = {
 	"chicken": {
@@ -66,6 +72,7 @@ signal notification_logged(entry: Dictionary)
 signal merchant_arrived(day: int)
 signal merchant_state_changed()
 signal animals_changed()
+signal watering_helper_changed()
 
 var world_seed: int = 20261129
 var last_spawned_day: int = 0
@@ -80,6 +87,7 @@ var merchant_day: int = 0
 var merchant_offers: Array[Dictionary] = []
 var merchant_orders: Array[Dictionary] = []
 var home_animals: Array[Dictionary] = []
+var watering_helper_state: Dictionary = { "hired": false, "paid_day": 0 }
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 
@@ -221,9 +229,11 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	merchant_offers.clear()
 	merchant_orders.clear()
 	home_animals.clear()
+	watering_helper_state = { "hired": false, "paid_day": 0 }
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
 	animals_changed.emit()
+	watering_helper_changed.emit()
 
 
 func _ensure_home_instance() -> void:
@@ -241,6 +251,9 @@ func _ensure_home_instance() -> void:
 func _on_day_started(new_day: int) -> void:
 	_advance_unloaded_island_crops()
 	advance_animals_new_day()
+	var helper_msg: String = process_watering_helper_new_day(new_day, TimeManager.current_weather)
+	if not helper_msg.is_empty():
+		_log_notification(new_day, TimeManager.START_HOUR, "helper", helper_msg)
 	update_lifecycles(new_day, TimeManager.START_HOUR)
 	try_spawn_daily_island(new_day)
 	if is_merchant_present(new_day):
@@ -260,7 +273,7 @@ func _advance_unloaded_island_crops() -> void:
 		var inst: IslandInstance = inst_v as IslandInstance
 		if inst == null or inst.instance_id == current_id or inst.farm_plots.is_empty():
 			continue
-		for k in inst.farm_plots.keys():
+		for k in inst.farm_plots.keys().duplicate():
 			var raw: Variant = inst.farm_plots[k]
 			if not (raw is Dictionary):
 				continue
@@ -269,6 +282,9 @@ func _advance_unloaded_island_crops() -> void:
 			if plot.has_crop() and inv != null:
 				crop_data = inv.call("get_crop_data", plot.crop_id) as CropData
 			plot.advance_day(crop_data)
+			if not plot.tilled:
+				inst.farm_plots.erase(k)
+				continue
 			if is_raining and plot.tilled:
 				plot.watered = true
 			inst.farm_plots[k] = plot.to_dict()
@@ -729,38 +745,44 @@ func interact_animal(uid: String) -> Dictionary:
 		var prod_name: String = String(spec["product_name"])
 
 		if bool(animal.get("has_product", false)):
-			if not InventoryManager.can_add_item(prod_id, 1):
-				InventoryManager.inventory_full.emit(prod_id)
-				return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu %s." % prod_name }
-			InventoryManager.add_item(prod_id, 1)
+			var hearts: int = int(animal.get("hearts", 1))
+			var qty: int = 1
+			if hearts >= MAX_ANIMAL_HEARTS and randf() < ANIMAL_DOUBLE_DROP_CHANCE:
+				qty = 2
+			if not InventoryManager.can_add_item(prod_id, qty):
+				if qty > 1 and InventoryManager.can_add_item(prod_id, 1):
+					qty = 1
+				else:
+					InventoryManager.inventory_full.emit(prod_id)
+					return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu %s." % prod_name }
+			InventoryManager.add_item(prod_id, qty)
 			animal["has_product"] = false
-			if not bool(animal.get("petted_today", false)):
-				animal["petted_today"] = true
-				animal["hearts"] = mini(5, int(animal.get("hearts", 1)) + 1)
 			home_animals[i] = animal
 			animals_changed.emit()
+			var col_msg: String = "Thu được x2 %s từ %s (♥ %d thưởng gấp đôi)!" % [prod_name, aname, hearts] if qty == 2 else "Thu được +1 %s từ %s!" % [prod_name, aname]
 			return {
 				"ok": true,
 				"collected": true,
+				"quantity": qty,
 				"item_id": prod_id,
-				"message": "Thu được +1 %s từ %s!" % [prod_name, aname],
+				"message": col_msg,
 			}
 
 		if not bool(animal.get("petted_today", false)):
 			animal["petted_today"] = true
-			animal["hearts"] = mini(5, int(animal.get("hearts", 1)) + 1)
+			animal["hearts"] = mini(MAX_ANIMAL_HEARTS, int(animal.get("hearts", 1)) + 1)
 			home_animals[i] = animal
 			animals_changed.emit()
 			return {
 				"ok": true,
 				"petted": true,
-				"message": "Đã vuốt ve %s (♥ %d)! Sáng mai sẽ có %s." % [aname, int(animal["hearts"]), prod_name],
+				"message": "Đã vuốt ve %s (♥ %d/%d)! Sáng mai sẽ có %s." % [aname, int(animal["hearts"]), MAX_ANIMAL_HEARTS, prod_name],
 			}
 
 		return {
 			"ok": true,
 			"already_petted": true,
-			"message": "%s đang rất vui vẻ (♥ %d)! Sáng mai sẽ có %s." % [aname, int(animal.get("hearts", 1)), prod_name],
+			"message": "%s đang rất vui vẻ (♥ %d/%d)! Sáng mai sẽ có %s." % [aname, int(animal.get("hearts", 1)), MAX_ANIMAL_HEARTS, prod_name],
 		}
 	return { "ok": false, "message": "Không tìm thấy vật nuôi." }
 
@@ -772,6 +794,83 @@ func advance_animals_new_day() -> void:
 		var animal: Dictionary = home_animals[i]
 		if bool(animal.get("petted_today", false)):
 			animal["has_product"] = true
+		else:
+			animal["hearts"] = maxi(0, int(animal.get("hearts", 1)) - 1)
 		animal["petted_today"] = false
 		home_animals[i] = animal
 	animals_changed.emit()
+
+
+func is_watering_helper_unlocked(day: int = -1) -> bool:
+	var d: int = day if day > 0 else TimeManager.day
+	return d >= HELPER_UNLOCK_DAY and balloon_tier >= HELPER_UNLOCK_BALLOON_TIER
+
+
+func get_watering_helper_daily_wage(weather: int = -1) -> int:
+	var w: int = weather if weather >= 0 else TimeManager.current_weather
+	if w == TimeManager.WeatherType.SNOW:
+		return HELPER_WAGE_SNOW
+	return HELPER_WAGE_NORMAL
+
+
+func is_watering_helper_hired() -> bool:
+	return bool(watering_helper_state.get("hired", false))
+
+
+func hire_watering_helper(day: int = -1, weather: int = -1) -> Dictionary:
+	var d: int = day if day > 0 else TimeManager.day
+	var w: int = weather if weather >= 0 else TimeManager.current_weather
+	if not is_watering_helper_unlocked(d):
+		return { "ok": false, "message": "Tí Mây chỉ xuất hiện từ Mùa Hạ Năm 1 khi đã nâng Khinh khí cầu Cấp 2." }
+	if is_watering_helper_hired():
+		return { "ok": false, "message": "Bạn đang thuê Tí Mây tưới cây rồi." }
+
+	var wage: int = get_watering_helper_daily_wage(w)
+	var already_paid_today: bool = int(watering_helper_state.get("paid_day", 0)) >= d
+	if not already_paid_today:
+		if InventoryManager.coins < wage:
+			return { "ok": false, "message": "Không đủ Xu để thuê Tí Mây (cần %d Xu)." % wage }
+		InventoryManager.add_coins(-wage)
+		watering_helper_state["paid_day"] = d
+
+	watering_helper_state["hired"] = true
+	watering_helper_changed.emit()
+	if already_paid_today:
+		return { "ok": true, "message": "Đã nối lại hợp đồng thuê Tí Mây hôm nay (không trừ thêm Xu)." }
+	if w == TimeManager.WeatherType.RAIN:
+		return { "ok": true, "message": "Đã thuê Tí Mây (-%d Xu)! Trời đang mưa nên bé sẽ che ô cười thầm nhé~" % wage }
+	if w == TimeManager.WeatherType.SNOW:
+		return { "ok": true, "message": "Đã thuê Tí Mây (-%d Xu, phụ phí ngày tuyết)! Bé sẽ tưới vườn mỗi 10–20 phút." % wage }
+	return { "ok": true, "message": "Đã thuê Tí Mây tưới cây (-%d Xu/ngày)! Bé sẽ tự đi tưới mỗi 10–20 phút." % wage }
+
+
+func dismiss_watering_helper() -> Dictionary:
+	if not is_watering_helper_hired():
+		return { "ok": false, "message": "Hiện chưa thuê Tí Mây." }
+	watering_helper_state["hired"] = false
+	watering_helper_changed.emit()
+	return { "ok": true, "message": "Đã dừng thuê Tí Mây (sáng mai sẽ không tự trừ Xu nữa)." }
+
+
+func process_watering_helper_new_day(day: int, weather: int) -> String:
+	if not is_watering_helper_hired():
+		return ""
+	if not is_watering_helper_unlocked(day):
+		return ""
+	if int(watering_helper_state.get("paid_day", 0)) >= day:
+		return ""
+
+	var wage: int = get_watering_helper_daily_wage(weather)
+	if InventoryManager.coins < wage:
+		watering_helper_state["hired"] = false
+		watering_helper_changed.emit()
+		return "Không đủ %d Xu gia hạn thuê Tí Mây hôm nay — hợp đồng đã tự tạm dừng." % wage
+
+	InventoryManager.add_coins(-wage)
+	watering_helper_state["paid_day"] = day
+	watering_helper_changed.emit()
+	if weather == TimeManager.WeatherType.RAIN:
+		return "Trời mưa nhưng Tí Mây vẫn nhận %d Xu tiền công hôm nay (đang che ô cười thầm)!" % wage
+	if weather == TimeManager.WeatherType.SNOW:
+		return "Đã trừ %d Xu (phụ phí ngày tuyết) tiền thuê Tí Mây tưới cây hôm nay." % wage
+	return "Đã trừ %d Xu tiền thuê Tí Mây tưới cây hôm nay." % wage

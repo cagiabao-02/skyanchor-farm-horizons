@@ -210,6 +210,36 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
 - **P8.2 — Mùa vụ nhẹ (Xuân / Hạ / Thu / Đông):** Đổi bảng màu lá/cỏ, tỉ lệ thời tiết theo mùa và 1–2 giống cây đặc trưng mỗi mùa.
 - **P8.3 — Câu cá trên mây (Sky Fishing) hoặc Nuôi thú nhỏ trên đảo nhà.**
 
+---
+
+## Lộ Trình Post-v1.2.0 (`P9 → P12`, `v1.3.0 → v1.6.0`)
+
+### Mốc P9 (`v1.3.0`) — NPC Tưới Cây, Máy Chế Biến & Hệ Thống Nhiệm Vụ 3 Tầng
+- **P9.1 — NPC Thuê Tưới Cây (`HelperNPC`):**
+  - Mở khóa khi đạt **Mùa Hạ Năm 1 (`day >= 8`) VÀ Khinh khí cầu Cấp 2 (`balloon_tier >= 2`)**.
+  - Giá thuê cố định **`250 Xu/ngày`** (tăng lên **`350 Xu/ngày`** vào ngày thời tiết **Tuyết**). Tự động trừ đầu ngày nếu hợp đồng còn bật (không đủ tiền → tự tạm ngưng + thông báo, không âm tiền).
+  - Ngày thường: tự tìm ô đất đã xới/gieo chưa tưới trên Đảo Nhà và tưới mỗi **10–20 phút game** (ngẫu nhiên).
+  - Ngày **Mưa**: vẫn trừ tiền bình thường (`250 Xu`), nhưng NPC đứng yên **che ô và cười thầm** kèm thoại trêu nhẹ!
+- **P9.2 — Máy Chế Biến Nông Sản & Nấu Ăn Mở Rộng:**
+  - Máy làm Phô mai (`Sữa Bò → Phô Mai Mây`), Máy làm Mayonnaise (`Trứng Gà → Sốt Mayonnaise Mây`), + 3 món nấu từ Cá Mây.
+- **P9.3 — Hệ Thống Nhiệm Vụ 3 Tầng (`QuestManager`):**
+  - Nhiệm vụ Ngày (Daily, không reroll cùng ngày), Nhiệm vụ Tiến trình (Story), và Nhiệm vụ Vĩnh Viễn (Permanent Endgame nhiều điều kiện khó).
+
+### Mốc P10 (`v1.4.0`) — QoL Túi/Kho, Sự Kiện Mùa & Đánh Bóng
+- **P10.1:** Nút Sắp xếp tự động (Sort) & Cất nhanh (Quick Stack) cho Túi/Rương kho + ghim tiến độ nhiệm vụ lên HUD.
+- **P10.2:** Sự kiện cuối mùa (Ngày 7 mỗi mùa: Phiên Chợ Mây & Mưa Sao Băng rơi Bụi Sao) + đặt tên & mở rộng sức chứa chuồng thú.
+- **P10.3:** Nhạc nền theo mùa/ban đêm & đánh bóng hiệu ứng thị giác.
+
+### Mốc P11 (`v1.5.0`) — Cơ Chế Chiến Đấu Cozy & 3 Đảo Khinh Khí Cầu Cấp 3
+- **P11.1:** Thanh HP nhân vật, Vũ khí (Kiếm Gỗ / Sắt / Tinh Thể), chém vòng cung theo chuột + knockback + i-frames. **Bảo vệ người chơi:** Hết HP tự về bến Đảo Nhà an toàn, trừ **`20% Xu`**, **không bao giờ mất vật phẩm**.
+- **P11.2:** 3 loài quái vật đảo bay (`Slime Mây`, `Golem Đá Cổ`, `Bóng Ma Tinh Thể`) sinh theo `seed`, lưu trạng thái đã hạ gục trong ngày.
+- **P11.3:** 3 đảo yêu cầu **KKC Cấp 3** (`Đảo Tàn Tích Cổ`, `Đảo Đỉnh Băng Tinh`, `Đảo Thánh Địa Anh Đào` neo được) + tài nguyên quý & vật phẩm đặc biệt.
+
+### Mốc P12 (`v1.6.0`) — Endgame, Tay Cầm & Phát Hành Web (HTML5)
+- **P12.1:** Nhiệm vụ vĩnh viễn gắn Chiến đấu & Đảo KKC Cấp 3 + Cúp kỷ niệm trang trí.
+- **P12.2:** Hỗ trợ Tay cầm (Gamepad/Controller).
+- **P12.3:** Xuất bản bản Web (HTML5) song song Windows `.exe` / Linux qua `release.yml`.
+
 ### Nguyên Tắc Giữ Hướng (Anti-Scope-Creep Guardrails)
 1. **Mỗi lát cắt P6.x / P7.x = 1 nhánh `feat/...` + 1 PR nhỏ gọn**, có unit test đi kèm và qua sạch **GitHub Actions CI**.
 2. **Không phá vỡ 8 Bất Biến Thiết Kế** trong `AGENTS.md` (1 đảo/ngày không reroll, KKC tự động, không xóa đồ khi đầy túi/01:00, tách `Resource` dữ liệu tĩnh khỏi `IslandInstance`).

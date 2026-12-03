@@ -303,6 +303,7 @@ static func build_snapshot_from_managers(
 				"orders": (island_mgr.merchant_orders as Array).duplicate(true) if island_mgr.get("merchant_orders") is Array else [],
 			},
 			"home_animals": (island_mgr.home_animals as Array).duplicate(true) if island_mgr.get("home_animals") is Array else [],
+			"watering_helper_state": (island_mgr.watering_helper_state as Dictionary).duplicate(true) if island_mgr.get("watering_helper_state") is Dictionary else { "hired": false, "paid_day": 0 },
 		},
 		"inventory": {
 			"coins": int(inv_mgr.coins),
@@ -410,6 +411,19 @@ static func apply_snapshot_to_managers(
 					island_mgr.home_animals.append(Dictionary(a).duplicate(true))
 		if island_mgr.has_signal("animals_changed"):
 			island_mgr.animals_changed.emit()
+
+	if island_mgr.get("watering_helper_state") is Dictionary:
+		var raw_helper: Variant = world_d.get("watering_helper_state", {})
+		if raw_helper is Dictionary:
+			var hd: Dictionary = raw_helper as Dictionary
+			island_mgr.watering_helper_state = {
+				"hired": bool(hd.get("hired", false)),
+				"paid_day": int(hd.get("paid_day", 0)),
+			}
+		else:
+			island_mgr.watering_helper_state = { "hired": false, "paid_day": 0 }
+		if island_mgr.has_signal("watering_helper_changed"):
+			island_mgr.watering_helper_changed.emit()
 
 	island_mgr.active_instances.clear()
 	for k in islands_d.keys():

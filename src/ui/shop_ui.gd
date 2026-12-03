@@ -7,6 +7,8 @@ signal feedback_emitted(message: String, item_ids: Array[StringName])
 
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
 const SLOT_TEX_HOVER: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
+const TAB_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
+const TAB_TEX_INACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
 const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _dimmer: ColorRect = $Dimmer
@@ -14,6 +16,9 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _confirm_panel: PanelContainer = $ConfirmOverlay/ConfirmCenter/ConfirmPanel
 @onready var _header_label: Label = $Center/Panel/VBox/TopBar/Header
 @onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
+@onready var _tab_shop_btn: Button = $Center/Panel/VBox/Columns/BuyCol/BuyTabRow/TabShopBtn
+@onready var _tab_ranch_btn: Button = $Center/Panel/VBox/Columns/BuyCol/BuyTabRow/TabRanchBtn
+@onready var _buy_scroll: ScrollContainer = $Center/Panel/VBox/Columns/BuyCol/BuyScroll
 @onready var _buy_list: VBoxContainer = $Center/Panel/VBox/Columns/BuyCol/BuyScroll/BuyList
 @onready var _bag_grid: GridContainer = $Center/Panel/VBox/Columns/SellCol/BagGrid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
@@ -30,6 +35,9 @@ var _bag_locks: Array[Label] = []
 var _sb_normal: StyleBoxTexture = null
 var _sb_hover: StyleBoxTexture = null
 var _sb_row: StyleBoxTexture = null
+var _sb_tab_active: StyleBoxTexture = null
+var _sb_tab_inactive: StyleBoxTexture = null
+var _current_left_tab: int = 0 # 0 = Shop goods, 1 = Ranch / Livestock
 var _pending_mode: String = "" # "sell", "buy", or "buy_animal"
 var _pending_sell_index: int = -1
 var _pending_buy_item_id: StringName = &""
@@ -78,8 +86,23 @@ func _ready() -> void:
 	_sb_row.content_margin_right = 5.0
 	_sb_row.content_margin_top = 3.0
 	_sb_row.content_margin_bottom = 3.0
+	_sb_tab_active = _make_slot_style(TAB_TEX_ACTIVE)
+	_sb_tab_active.content_margin_top = 2.0
+	_sb_tab_active.content_margin_bottom = 2.0
+	_sb_tab_inactive = _make_slot_style(TAB_TEX_INACTIVE)
+	_sb_tab_inactive.content_margin_top = 2.0
+	_sb_tab_inactive.content_margin_bottom = 2.0
 
 	_close_btn.pressed.connect(close_shop)
+	_tab_shop_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx(&"ui_click")
+		_select_left_tab(0)
+	)
+	_tab_ranch_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx(&"ui_click")
+		_select_left_tab(1)
+	)
+	_apply_left_tab_styles()
 	gui_input.connect(_on_backdrop_gui_input)
 	_dimmer.gui_input.connect(_on_backdrop_gui_input)
 	_confirm_overlay.gui_input.connect(_on_confirm_backdrop_gui_input)
@@ -294,39 +317,92 @@ func _add_buy_item_row(data: ItemData) -> void:
 	_buy_list.add_child(row_panel)
 
 
+func _select_left_tab(tab_idx: int) -> void:
+	_current_left_tab = clampi(tab_idx, 0, 1)
+	_apply_left_tab_styles()
+	if _buy_scroll != null:
+		_buy_scroll.scroll_vertical = 0
+	_refresh_buy_list()
+
+
+func _apply_left_tab_styles() -> void:
+	var btns: Array[Button] = [_tab_shop_btn, _tab_ranch_btn]
+	for i in range(btns.size()):
+		var active: bool = (i == _current_left_tab)
+		btns[i].button_pressed = active
+		var sb: StyleBoxTexture = _sb_tab_active if active else _sb_tab_inactive
+		btns[i].add_theme_stylebox_override("normal", sb)
+		btns[i].add_theme_stylebox_override("hover", sb)
+		btns[i].add_theme_stylebox_override("pressed", sb)
+		btns[i].add_theme_stylebox_override("hover_pressed", sb)
+		btns[i].modulate = Color.WHITE if active else Color(0.90, 0.86, 0.82, 1.0)
+
+
 func _refresh_buy_list() -> void:
 	for child in _buy_list.get_children():
 		child.queue_free()
 
-	var items: Array[ItemData] = InventoryManager.get_buyable_items()
-	var seeds: Array[ItemData] = []
-	var tools: Array[ItemData] = []
-	var others: Array[ItemData] = []
-	for data in items:
-		if data.category == ItemData.ItemCategory.SEED:
-			seeds.append(data)
-		elif data.category == ItemData.ItemCategory.TOOL:
-			tools.append(data)
-		else:
-			others.append(data)
+	var max_animals: int = IslandManager.get_max_home_animals()
+	_tab_ranch_btn.text = "Thú nuôi (%d/%d)" % [IslandManager.home_animals.size(), max_animals]
 
-	if not seeds.is_empty():
-		_add_buy_section_header("— Hạt giống —")
-		for data in seeds:
-			_add_buy_item_row(data)
+	if _current_left_tab == 0:
+		var items: Array[ItemData] = InventoryManager.get_buyable_items()
+		var seeds: Array[ItemData] = []
+		var tools: Array[ItemData] = []
+		var others: Array[ItemData] = []
+		for data in items:
+			if data.category == ItemData.ItemCategory.SEED:
+				seeds.append(data)
+			elif data.category == ItemData.ItemCategory.TOOL:
+				tools.append(data)
+			else:
+				others.append(data)
 
-	if not tools.is_empty():
-		_add_buy_section_header("— Công cụ —")
-		for data in tools:
-			_add_buy_item_row(data)
+		if not seeds.is_empty():
+			_add_buy_section_header("— Hạt giống —")
+			for data in seeds:
+				_add_buy_item_row(data)
 
-	if not others.is_empty():
-		_add_buy_section_header("— Vật phẩm khác —")
-		for data in others:
-			_add_buy_item_row(data)
+		if not tools.is_empty():
+			_add_buy_section_header("— Công cụ —")
+			for data in tools:
+				_add_buy_item_row(data)
 
-	# Livestock section (Chicken, Cow)
-	_add_buy_section_header("— Chăn nuôi Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), IslandManager.MAX_HOME_ANIMALS])
+		if not others.is_empty():
+			_add_buy_section_header("— Vật phẩm khác —")
+			for data in others:
+				_add_buy_item_row(data)
+		return
+
+	# Tab 1: Livestock section (Coop Expansion, Buy Chicken/Cow, Rename Owned Animals)
+	_add_buy_section_header("— Chuồng Thú Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), max_animals])
+
+	if not IslandManager.is_coop_expanded():
+		var exp_card: PanelContainer = PanelContainer.new()
+		exp_card.add_theme_stylebox_override("panel", _sb_row)
+		var exp_row: HBoxContainer = HBoxContainer.new()
+		exp_row.add_theme_constant_override("separation", 5)
+		exp_card.add_child(exp_row)
+		var exp_lbl: Label = Label.new()
+		exp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		exp_lbl.add_theme_font_size_override("font_size", 9)
+		exp_lbl.add_theme_color_override("font_color", Color(0.55, 0.34, 0.12, 1.0))
+		exp_lbl.text = "★ Mở rộng Chuồng (6→10 bé) • %d Xu" % IslandManager.COOP_EXPANSION_COST
+		exp_row.add_child(exp_lbl)
+		var exp_btn: Button = Button.new()
+		exp_btn.custom_minimum_size = Vector2(54, 18)
+		exp_btn.focus_mode = Control.FOCUS_NONE
+		exp_btn.add_theme_font_size_override("font_size", 8)
+		exp_btn.text = "Nâng cấp"
+		exp_btn.disabled = InventoryManager.coins < IslandManager.COOP_EXPANSION_COST
+		exp_btn.pressed.connect(func() -> void:
+			var res: Dictionary = IslandManager.buy_coop_expansion()
+			_info_label.text = String(res.get("message", ""))
+			AudioManager.play_sfx(&"coin" if bool(res.get("ok", false)) else &"error")
+			_refresh()
+		)
+		exp_row.add_child(exp_btn)
+		_buy_list.add_child(exp_card)
 
 	var animal_icons: Dictionary = {
 		"chicken": preload("res://assets/sprites/animals/animal_chicken.png"),
@@ -339,7 +415,7 @@ func _refresh_buy_list() -> void:
 	for sp in ["chicken", "cow"]:
 		var spec: Dictionary = IslandManager.ANIMAL_SPECS[sp]
 		var price: int = int(spec["price"])
-		var full_animals: bool = IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS
+		var full_animals: bool = IslandManager.home_animals.size() >= max_animals
 
 		var a_card: PanelContainer = PanelContainer.new()
 		a_card.add_theme_stylebox_override("panel", _sb_row)
@@ -378,6 +454,60 @@ func _refresh_buy_list() -> void:
 		)
 		a_row.add_child(a_btn)
 		_buy_list.add_child(a_card)
+
+	if not IslandManager.home_animals.is_empty():
+		_add_buy_section_header("— Đặt tên vật nuôi —")
+		for a_v in IslandManager.home_animals:
+			if not (a_v is Dictionary):
+				continue
+			var ad: Dictionary = a_v as Dictionary
+			var a_uid: String = String(ad.get("uid", ""))
+			var cur_nm: String = String(ad.get("name", ""))
+			var h_val: float = float(ad.get("hearts", 1.0))
+			var h_str: String = IslandManager._format_hearts(h_val)
+
+			var r_card: PanelContainer = PanelContainer.new()
+			r_card.add_theme_stylebox_override("panel", _sb_row)
+			var r_row: HBoxContainer = HBoxContainer.new()
+			r_row.add_theme_constant_override("separation", 4)
+			r_card.add_child(r_row)
+
+			var h_lbl: Label = Label.new()
+			h_lbl.add_theme_font_size_override("font_size", 8)
+			h_lbl.add_theme_color_override("font_color", Color(0.72, 0.25, 0.36, 1.0))
+			h_lbl.text = "♥%s" % h_str
+			r_row.add_child(h_lbl)
+
+			var name_edit: LineEdit = LineEdit.new()
+			name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			name_edit.max_length = 18
+			name_edit.text = cur_nm
+			name_edit.add_theme_font_size_override("font_size", 8)
+			name_edit.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+			name_edit.add_theme_color_override("caret_color", Color(0.32, 0.20, 0.16, 1.0))
+			var edit_sb: StyleBoxFlat = StyleBoxFlat.new()
+			edit_sb.bg_color = Color(0.95, 0.90, 0.76, 1.0)
+			edit_sb.border_color = Color(0.56, 0.38, 0.36, 0.85)
+			edit_sb.set_border_width_all(1)
+			edit_sb.set_corner_radius_all(2)
+			edit_sb.content_margin_left = 4.0
+			edit_sb.content_margin_right = 4.0
+			name_edit.add_theme_stylebox_override("normal", edit_sb)
+			name_edit.add_theme_stylebox_override("focus", edit_sb)
+			r_row.add_child(name_edit)
+
+			var save_nm_btn: Button = Button.new()
+			save_nm_btn.custom_minimum_size = Vector2(44, 18)
+			save_nm_btn.focus_mode = Control.FOCUS_NONE
+			save_nm_btn.add_theme_font_size_override("font_size", 8)
+			save_nm_btn.text = "Lưu tên"
+			save_nm_btn.pressed.connect(func() -> void:
+				var rres: Dictionary = IslandManager.rename_animal(a_uid, name_edit.text)
+				_info_label.text = String(rres.get("message", ""))
+				AudioManager.play_sfx(&"ui_click" if bool(rres.get("ok", false)) else &"error")
+			)
+			r_row.add_child(save_nm_btn)
+			_buy_list.add_child(r_card)
 
 
 func _refresh_bag_grid() -> void:
@@ -430,8 +560,9 @@ func _on_buy_animal_pressed(species_key: String, icon_tex: Texture2D) -> void:
 		return
 	var spec: Dictionary = IslandManager.ANIMAL_SPECS[species_key]
 	var price: int = int(spec["price"])
-	if IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS:
-		var full_msg: String = "Đảo Nhà đã đủ %d vật nuôi rồi!" % IslandManager.MAX_HOME_ANIMALS
+	var max_animals: int = IslandManager.get_max_home_animals()
+	if IslandManager.home_animals.size() >= max_animals:
+		var full_msg: String = "Đảo Nhà đã đủ %d vật nuôi rồi!" % max_animals
 		_info_label.text = full_msg
 		var no_items: Array[StringName] = []
 		feedback_emitted.emit(full_msg, no_items)

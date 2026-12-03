@@ -38,7 +38,8 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _bag_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/BagPage
 @onready var _bag_grid: GridContainer = $Center/MenuShell/MainPanel/Pages/BagPage/BagGrid
-@onready var _bag_info_label: Label = $Center/MenuShell/MainPanel/Pages/BagPage/BagInfoLabel
+@onready var _bag_info_label: Label = $Center/MenuShell/MainPanel/Pages/BagPage/BagToolbar/BagInfoLabel
+@onready var _sort_bag_btn: Button = $Center/MenuShell/MainPanel/Pages/BagPage/BagToolbar/SortBagButton
 @onready var _portrait_tex: TextureRect = $Center/MenuShell/MainPanel/Pages/BagPage/ProfileRow/PortraitFrame/PortraitSprite
 @onready var _farm_title_label: Label = $Center/MenuShell/MainPanel/Pages/BagPage/ProfileRow/StatsVBox/FarmTitleLabel
 @onready var _day_weather_label: Label = $Center/MenuShell/MainPanel/Pages/BagPage/ProfileRow/StatsVBox/DayWeatherLabel
@@ -175,6 +176,14 @@ func _ready() -> void:
 		action_btn.add_theme_constant_override("h_separation", 8)
 
 	_close_btn.pressed.connect(close_menu)
+	_sort_bag_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx(&"ui_click")
+		if InventoryManager.sort_bag():
+			_bag_info_label.text = "Đã gộp & sắp xếp gọn Túi đồ!"
+		else:
+			_bag_info_label.text = "Túi đồ đã gọn gàng sẵn rồi."
+		_refresh_bag_and_profile()
+	)
 	_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gui_input.connect(_on_backdrop_gui_input)
@@ -415,9 +424,13 @@ func _refresh_quests_page() -> void:
 		rew_lbl.text = "Thưởng: " + ", ".join(rew_parts)
 		info_col.add_child(rew_lbl)
 
+		var actions_col: VBoxContainer = VBoxContainer.new()
+		actions_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		actions_col.add_theme_constant_override("separation", 2)
+		hbox.add_child(actions_col)
+
 		var btn: Button = Button.new()
-		btn.custom_minimum_size = Vector2(64, 22)
-		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.custom_minimum_size = Vector2(64, 18)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.add_theme_font_size_override("font_size", 8)
 		var qid: StringName = q["id"] as StringName
@@ -439,7 +452,25 @@ func _refresh_quests_page() -> void:
 		else:
 			btn.text = "Đang làm"
 			btn.disabled = true
-		hbox.add_child(btn)
+		actions_col.add_child(btn)
+
+		if not bool(q["claimed"]):
+			var is_pinned: bool = (QuestManager.pinned_quest_id == qid)
+			var pin_btn: Button = Button.new()
+			pin_btn.custom_minimum_size = Vector2(64, 16)
+			pin_btn.focus_mode = Control.FOCUS_NONE
+			pin_btn.add_theme_font_size_override("font_size", 8)
+			pin_btn.text = "★ Bỏ ghim" if is_pinned else "☆ Ghim HUD"
+			pin_btn.pressed.connect(func() -> void:
+				AudioManager.play_sfx(&"ui_click")
+				QuestManager.pin_quest(qid)
+				if QuestManager.pinned_quest_id == qid:
+					_quests_status_label.text = "Đã ghim '%s' lên màn hình chính!" % String(q["title"])
+				else:
+					_quests_status_label.text = "Đã bỏ ghim nhiệm vụ."
+				_refresh_quests_page()
+			)
+			actions_col.add_child(pin_btn)
 		_quests_list.add_child(card)
 
 

@@ -287,6 +287,151 @@ func transfer_storage_to_bag(storage_index: int, chest_id: String = DEFAULT_CHES
 	return true
 
 
+func _category_sort_rank(cat: ItemData.ItemCategory) -> int:
+	match cat:
+		ItemData.ItemCategory.TOOL:
+			return 0
+		ItemData.ItemCategory.ANCHOR:
+			return 1
+		ItemData.ItemCategory.SEED:
+			return 2
+		ItemData.ItemCategory.CROP:
+			return 3
+		ItemData.ItemCategory.FISH:
+			return 4
+		ItemData.ItemCategory.FOOD:
+			return 5
+		ItemData.ItemCategory.ORE:
+			return 6
+		ItemData.ItemCategory.BAR:
+			return 7
+		ItemData.ItemCategory.RARE:
+			return 8
+		ItemData.ItemCategory.MATERIAL:
+			return 9
+	return 10
+
+
+func _sort_container(container: Array[Dictionary]) -> bool:
+	var totals: Dictionary = {} # StringName -> int
+	var before_snapshot: Array[Dictionary] = []
+	for s in container:
+		before_snapshot.append(s.duplicate(true))
+		if s.is_empty():
+			continue
+		var iid: StringName = StringName(s.get("item_id", ""))
+		var cnt: int = int(s.get("count", 0))
+		if iid != &"" and cnt > 0:
+			totals[iid] = int(totals.get(iid, 0)) + cnt
+
+	var keys: Array[StringName] = []
+	for k in totals.keys():
+		keys.append(k as StringName)
+	keys.sort_custom(func(a: StringName, b: StringName) -> bool:
+		var da: ItemData = get_item_data(a)
+		var db: ItemData = get_item_data(b)
+		var ra: int = _category_sort_rank(da.category) if da != null else 99
+		var rb: int = _category_sort_rank(db.category) if db != null else 99
+		if ra != rb:
+			return ra < rb
+		var na: String = da.display_name if da != null else String(a)
+		var nb: String = db.display_name if db != null else String(b)
+		if na != nb:
+			return na < nb
+		return String(a) < String(b)
+	)
+
+	var packed: Array[Dictionary] = []
+	for iid in keys:
+		var rem: int = int(totals[iid])
+		var ms: int = maxi(1, get_max_stack_for(iid))
+		var id_str: String = String(iid)
+		while rem > 0 and packed.size() < container.size():
+			var take: int = mini(ms, rem)
+			packed.append({ "item_id": id_str, "count": take })
+			rem -= take
+
+	while packed.size() < container.size():
+		packed.append({})
+
+	var changed: bool = false
+	for i in range(container.size()):
+		if container[i] != packed[i]:
+			changed = true
+		container[i] = packed[i]
+	return changed
+
+
+func sort_bag() -> bool:
+	var changed: bool = _sort_container(bag_slots)
+	if changed:
+		inventory_changed.emit()
+	return changed
+
+
+func sort_storage(chest_id: String = DEFAULT_CHEST_ID) -> bool:
+	var target_storage: Array[Dictionary] = get_chest_slots(chest_id)
+	var changed: bool = _sort_container(target_storage)
+	if changed:
+		storage_changed.emit()
+	return changed
+
+
+func quick_stack_bag_to_storage(chest_id: String = DEFAULT_CHEST_ID) -> Dictionary:
+	var target_storage: Array[Dictionary] = get_chest_slots(chest_id)
+	var chest_item_ids: Dictionary = {} # StringName -> true
+	for s in target_storage:
+		if s.is_empty():
+			continue
+		var sid: StringName = StringName(s.get("item_id", ""))
+		if sid != &"" and int(s.get("count", 0)) > 0:
+			chest_item_ids[sid] = true
+
+	if chest_item_ids.is_empty():
+		return {
+			"moved_count": 0,
+			"moved_types": 0,
+			"message": "Rương đang trống — hãy cất sẵn ít nhất 1 món làm mẫu trước khi Cất nhanh!",
+		}
+
+	var moved_count: int = 0
+	var moved_types_set: Dictionary = {}
+	for i in range(bag_slots.size()):
+		var slot: Dictionary = bag_slots[i]
+		if slot.is_empty():
+			continue
+		var iid: StringName = StringName(slot.get("item_id", ""))
+		var cnt: int = int(slot.get("count", 0))
+		if iid == &"" or cnt <= 0 or not chest_item_ids.has(iid):
+			continue
+		var d: ItemData = get_item_data(iid)
+		if d != null and (d.category == ItemData.ItemCategory.TOOL or d.category == ItemData.ItemCategory.ANCHOR):
+			continue
+		var leftover: int = _add_to_container(target_storage, iid, cnt)
+		var moved_here: int = cnt - leftover
+		if moved_here > 0:
+			moved_count += moved_here
+			moved_types_set[iid] = true
+			if leftover <= 0:
+				bag_slots[i] = {}
+			else:
+				slot["count"] = leftover
+
+	if moved_count > 0:
+		inventory_changed.emit()
+		storage_changed.emit()
+		return {
+			"moved_count": moved_count,
+			"moved_types": moved_types_set.size(),
+			"message": "Đã cất nhanh %d vật phẩm (%d loại) vào rương!" % [moved_count, moved_types_set.size()],
+		}
+	return {
+		"moved_count": 0,
+		"moved_types": 0,
+		"message": "Không có vật phẩm nào trong túi khớp với đồ trong rương (hoặc rương đã đầy).",
+	}
+
+
 func swap_or_merge_bag_slots(from_index: int, to_index: int) -> bool:
 	if from_index < 0 or from_index >= bag_slots.size():
 		return false

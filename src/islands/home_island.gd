@@ -62,6 +62,13 @@ const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/
 const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
 const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
 const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
+const STARDUST_TEX: Texture2D = preload("res://assets/sprites/items/rare_stardust.png")
+const STARDUST_CELLS: Array[Vector2i] = [
+	Vector2i(5, 13),
+	Vector2i(13, 14),
+	Vector2i(20, 12),
+	Vector2i(10, 6),
+]
 
 const TOOL_COLORS: Dictionary = {
 	&"tool_hoe": Color(0.76, 0.56, 0.36),
@@ -91,6 +98,7 @@ var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
 var _bridge_blockers: Dictionary = {} # StringName -> StaticBody2D
 var _bridge_props: Dictionary = {} # StringName -> InteractableProp
+var _stardust_props: Array[InteractableProp] = []
 
 
 func _ready() -> void:
@@ -101,6 +109,9 @@ func _ready() -> void:
 	_build_props_and_interactables()
 	_build_placement_controller()
 	_build_expansion_bridges()
+	_refresh_meteor_stardust()
+	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_events):
+		TimeManager.hour_changed.connect(_on_hour_changed_for_events)
 
 	_player.global_position = _arrival_point.global_position
 	_player.tool_action_triggered.connect(_on_player_tool_action)
@@ -869,6 +880,56 @@ func _on_weather_changed_for_helper(_w: int) -> void:
 
 func _on_day_started_for_helper(_d: int) -> void:
 	_refresh_helper_presence()
+	_refresh_meteor_stardust()
+
+
+func _on_hour_changed_for_events(day: int, hour: int) -> void:
+	if IslandManager.is_season_festival_day(day) and hour == IslandManager.METEOR_SHOWER_START_HOUR:
+		_refresh_meteor_stardust()
+		_emit_feedback("★ Mưa Sao Băng đang rơi! Hãy đi nhặt Bụi Sao Băng lấp lánh trên bãi cỏ Đảo Nhà!")
+
+
+func _refresh_meteor_stardust() -> void:
+	for p in _stardust_props:
+		if is_instance_valid(p):
+			p.queue_free()
+	_stardust_props.clear()
+
+	var cur_day: int = TimeManager.day
+	var cur_hour: int = TimeManager.get_hour()
+	if not IslandManager.is_meteor_shower_active(cur_day, cur_hour):
+		return
+
+	for i in range(STARDUST_CELLS.size()):
+		if IslandManager.is_stardust_collected(cur_day, i):
+			continue
+		var cell: Vector2i = STARDUST_CELLS[i]
+		var prop: InteractableProp = InteractableProp.new()
+		prop.name = "Stardust_%d_%d" % [cur_day, i]
+		prop.position = GridConstants.cell_to_world_center(cell)
+		prop.prompt_text = "[Chuột phải] Nhặt Bụi Sao Băng ★"
+		prop.interact_cells = [cell]
+		var spr: Sprite2D = Sprite2D.new()
+		spr.texture = STARDUST_TEX
+		spr.z_index = 2
+		prop.add_child(spr)
+		var sd_idx: int = i
+		prop.interacted.connect(func() -> void:
+			var res: Dictionary = IslandManager.collect_stardust(cur_day, sd_idx)
+			var msg: String = String(res.get("message", ""))
+			if bool(res.get("ok", false)):
+				AudioManager.play_sfx(&"pickup")
+				_spawn_fx(cell, Color(1.0, 0.92, 0.48))
+				var ids: Array[StringName] = [&"rare_stardust"]
+				_emit_feedback(msg, ids)
+				if is_instance_valid(prop):
+					prop.queue_free()
+			else:
+				AudioManager.play_sfx(&"error")
+				_emit_feedback(msg)
+		)
+		_entities.add_child(prop)
+		_stardust_props.append(prop)
 
 
 func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:

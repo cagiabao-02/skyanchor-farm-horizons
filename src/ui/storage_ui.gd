@@ -12,6 +12,9 @@ const SLOT_SIZE: Vector2 = Vector2(26, 26)
 @onready var _storage_grid: GridContainer = $Center/Panel/VBox/Columns/StorageCol/StorageGrid
 @onready var _info_label: Label = $Center/Panel/VBox/InfoLabel
 @onready var _close_btn: Button = $Center/Panel/VBox/TopBar/CloseButton
+@onready var _sort_bag_btn: Button = $Center/Panel/VBox/ActionBar/SortBagButton
+@onready var _quick_stack_btn: Button = $Center/Panel/VBox/ActionBar/QuickStackButton
+@onready var _sort_storage_btn: Button = $Center/Panel/VBox/ActionBar/SortStorageButton
 
 var _bag_icons: Array[TextureRect] = []
 var _bag_counts: Array[Label] = []
@@ -63,6 +66,9 @@ func _ready() -> void:
 	_sb_normal = _make_slot_style(SLOT_TEX_NORMAL)
 	_sb_hover = _make_slot_style(SLOT_TEX_HOVER)
 	_close_btn.pressed.connect(func() -> void: close_storage())
+	_sort_bag_btn.pressed.connect(_on_sort_bag_pressed)
+	_quick_stack_btn.pressed.connect(_on_quick_stack_pressed)
+	_sort_storage_btn.pressed.connect(_on_sort_storage_pressed)
 	gui_input.connect(_on_backdrop_gui_input)
 	_dimmer.gui_input.connect(_on_backdrop_gui_input)
 	_build_grid(_bag_grid, InventoryManager.BAG_SLOT_COUNT, _bag_icons, _bag_counts, true)
@@ -121,6 +127,33 @@ func close_storage() -> void:
 func _refresh_if_open() -> void:
 	if visible:
 		_refresh()
+
+
+func _on_sort_bag_pressed() -> void:
+	if InventoryManager.sort_bag():
+		AudioManager.play_sfx(&"ui_click")
+		_info_label.text = "Đã gộp & sắp xếp gọn Túi đồ!"
+	else:
+		AudioManager.play_sfx(&"ui_click")
+		_info_label.text = "Túi đồ đã gọn gàng sẵn rồi."
+
+
+func _on_sort_storage_pressed() -> void:
+	if InventoryManager.sort_storage(_active_chest_id):
+		AudioManager.play_sfx(&"ui_click")
+		_info_label.text = "Đã gộp & sắp xếp gọn Rương gỗ!"
+	else:
+		AudioManager.play_sfx(&"ui_click")
+		_info_label.text = "Rương gỗ đã gọn gàng sẵn rồi."
+
+
+func _on_quick_stack_pressed() -> void:
+	var res: Dictionary = InventoryManager.quick_stack_bag_to_storage(_active_chest_id)
+	_info_label.text = String(res.get("message", ""))
+	if int(res.get("moved_count", 0)) > 0:
+		AudioManager.play_sfx(&"pickup")
+	else:
+		AudioManager.play_sfx(&"error")
 
 
 func _build_grid(

@@ -240,6 +240,22 @@ static func _parse_and_validate_file(path: String) -> Dictionary:
 	return { "ok": true, "data": parsed as Dictionary }
 
 
+static func _export_quest_state(anchor_node: Node) -> Dictionary:
+	var tree: SceneTree = anchor_node.get_tree() if (anchor_node != null and anchor_node.is_inside_tree()) else (Engine.get_main_loop() as SceneTree)
+	var qm: Node = tree.root.get_node_or_null("QuestManager") if (tree != null and tree.root != null) else null
+	if qm != null and qm.has_method("export_state"):
+		return qm.call("export_state") as Dictionary
+	return {}
+
+
+static func _import_quest_state(anchor_node: Node, raw_state: Variant, fallback_day: int) -> void:
+	var tree: SceneTree = anchor_node.get_tree() if (anchor_node != null and anchor_node.is_inside_tree()) else (Engine.get_main_loop() as SceneTree)
+	var qm: Node = tree.root.get_node_or_null("QuestManager") if (tree != null and tree.root != null) else null
+	if qm != null and qm.has_method("import_state"):
+		var d: Dictionary = raw_state as Dictionary if raw_state is Dictionary else {}
+		qm.call("import_state", d, fallback_day)
+
+
 static func build_snapshot_from_managers(
 	time_mgr: Node,
 	inv_mgr: Node,
@@ -304,6 +320,7 @@ static func build_snapshot_from_managers(
 			},
 			"home_animals": (island_mgr.home_animals as Array).duplicate(true) if island_mgr.get("home_animals") is Array else [],
 			"watering_helper_state": (island_mgr.watering_helper_state as Dictionary).duplicate(true) if island_mgr.get("watering_helper_state") is Dictionary else { "hired": false, "paid_day": 0 },
+			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
 			"coins": int(inv_mgr.coins),
@@ -424,6 +441,8 @@ static func apply_snapshot_to_managers(
 			island_mgr.watering_helper_state = { "hired": false, "paid_day": 0 }
 		if island_mgr.has_signal("watering_helper_changed"):
 			island_mgr.watering_helper_changed.emit()
+
+	_import_quest_state(island_mgr, world_d.get("quest_state", {}), time_mgr.day)
 
 	island_mgr.active_instances.clear()
 	for k in islands_d.keys():

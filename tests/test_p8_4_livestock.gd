@@ -68,8 +68,8 @@ func run() -> Dictionary:
 	_assert(int(inv.call("count_item", &"animal_egg")) == 1, "Bag should contain 1 animal_egg")
 	var chicken_post_collect: Dictionary = (ism.get("home_animals") as Array)[0] as Dictionary
 	_assert(not bool(chicken_post_collect.get("petted_today", true)), "Collecting product should NOT auto-pet")
-	_assert(int(chicken_post_collect.get("hearts", 0)) == 2, "Collecting product should NOT auto-add hearts")
-	_assert(int(cow_after.get("hearts", 1)) == 0, "Unpetted cow should lose 1 heart next morning (1 -> 0)")
+	_assert(is_equal_approx(float(chicken_post_collect.get("hearts", 0.0)), 1.5), "Petting should add +0.5 heart (1.0 -> 1.5) and collecting should NOT auto-add hearts")
+	_assert(is_equal_approx(float(cow_after.get("hearts", 1.0)), 0.0), "Unpetted cow should lose 1 heart next morning (1.0 -> 0.0)")
 
 	# 3b. Petting increases hearts up to 10; 10-heart animals can yield x2 products
 	var arr_ref: Array = ism.get("home_animals") as Array

@@ -118,6 +118,12 @@ func _ready() -> void:
 		_on_feedback_emitted("Câu được %s!" % nm, fish_ids)
 	)
 	_fishing_ui.fishing_missed.connect(_on_feedback_emitted)
+	_fishing_ui.fishing_ended.connect(func() -> void:
+		if _current_island_node != null:
+			var p: PlayerController = _current_island_node.get_node_or_null("YSortEntities/Player") as PlayerController
+			if p != null:
+				p.end_fishing()
+	)
 	_bridge_confirm_overlay.visible = false
 	_bridge_confirm_ok_btn.pressed.connect(_on_bridge_confirm_ok)
 	_bridge_confirm_cancel_btn.pressed.connect(_close_bridge_confirm)
@@ -189,7 +195,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 		home.merchant_requested.connect(func() -> void: _merchant_ui.open_merchant())
 		home.helper_interact_requested.connect(_on_helper_interact_requested)
-		home.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
+		home.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing(false))
 		home.bridge_repair_requested.connect(_on_bridge_repair_requested)
 		home.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = home
@@ -206,7 +212,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		expansion.feedback_emitted.connect(_on_feedback_emitted)
 		expansion.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 		expansion.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
-		expansion.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
+		expansion.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing(false))
 		expansion.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = expansion
 		GameManager.current_island_id = instance_id
@@ -231,7 +237,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 	visit.dock_map_requested.connect(func() -> void: _world_map_ui.open_map(true))
 	visit.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
 	visit.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
-	visit.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
+	visit.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing(false))
 	_current_island_node = visit
 	GameManager.current_island_id = instance_id
 	_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(visit.island_width * GridConstants.TILE_SIZE), float(visit.island_height * GridConstants.TILE_SIZE)))

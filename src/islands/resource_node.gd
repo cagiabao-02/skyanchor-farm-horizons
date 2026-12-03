@@ -211,6 +211,9 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ hoặc về đảo chính." }
 
 	InventoryManager.add_item(drop_item_id, qty)
+	var qm_res: Node = get_node_or_null("/root/QuestManager")
+	if qm_res != null:
+		qm_res.call("record_action", "chopped" if required_tool_id == &"tool_axe" else "mined", 1)
 	var audio_drop: Node = get_node_or_null("/root/AudioManager")
 	if audio_drop != null:
 		audio_drop.call("play_sfx", &"pickup")
@@ -261,6 +264,9 @@ func open_chest() -> Dictionary:
 	var gained_items: Array[StringName] = []
 	if drop_item_id != &"" and qty > 0:
 		InventoryManager.add_item(drop_item_id, qty)
+	var qm_res: Node = get_node_or_null("/root/QuestManager")
+	if qm_res != null:
+		qm_res.call("record_action", "chopped" if required_tool_id == &"tool_axe" else "mined", 1)
 	var audio_drop: Node = get_node_or_null("/root/AudioManager")
 	if audio_drop != null:
 		audio_drop.call("play_sfx", &"pickup")

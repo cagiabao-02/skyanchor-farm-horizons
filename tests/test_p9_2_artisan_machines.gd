@@ -85,8 +85,16 @@ func run() -> Dictionary:
 	var no_milk: Dictionary = pc.interact_artisan(cell, 1, 480)
 	_assert(not bool(no_milk.get("ok", true)), "Starting cheese press without milk should fail")
 
-	# Add milk -> start processing at Day 1 08:00 (480), ready at 11:00 (660)
+	# Add milk to bag, but player is NOT holding it -> must be rejected (no accidental consumption)
 	inv.call("add_item", &"animal_milk", 1)
+	var milk_slot: int = _find_slot(inv, &"animal_milk")
+	inv.call("select_hotbar_slot", 0 if milk_slot != 0 else 1)
+	var not_held: Dictionary = pc.interact_artisan(cell, 1, 480)
+	_assert(not bool(not_held.get("ok", true)), "Starting cheese press when milk is not held in hand should fail")
+	_assert(int(inv.call("count_item", &"animal_milk")) == 1, "Milk must not be consumed if not held in hand")
+
+	# Hold milk in active hotbar slot -> start processing at Day 1 08:00 (480), ready at 11:00 (660)
+	inv.call("select_hotbar_slot", milk_slot)
 	var start_res: Dictionary = pc.interact_artisan(cell, 1, 480)
 	_assert(bool(start_res.get("ok", false)) and bool(start_res.get("started", false)), "Loading milk should start cheese press")
 	_assert(int(inv.call("count_item", &"animal_milk")) == 0, "Milk should be consumed on load")

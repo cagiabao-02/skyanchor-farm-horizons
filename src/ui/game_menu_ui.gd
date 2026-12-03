@@ -33,6 +33,7 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _tab_save_btn: Button = $Center/MenuShell/TabStrip/TabSaveButton
 @onready var _tab_audio_btn: Button = $Center/MenuShell/TabStrip/TabAudioButton
 @onready var _tab_controls_btn: Button = $Center/MenuShell/TabStrip/TabControlsButton
+@onready var _tab_quests_btn: Button = $Center/MenuShell/TabStrip/TabQuestsButton
 @onready var _close_btn: Button = $Center/MenuShell/TabStrip/CloseButton
 
 @onready var _bag_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/BagPage
@@ -50,6 +51,7 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 
 @onready var _collection_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/CollectionPage
 @onready var _cat_crops_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatCropsBtn
+@onready var _cat_food_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatFoodBtn
 @onready var _cat_materials_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatMaterialsBtn
 @onready var _cat_islands_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatIslandsBtn
 @onready var _cat_recipes_btn: Button = $Center/MenuShell/MainPanel/Pages/CollectionPage/CollectionTopBar/CatRecipesBtn
@@ -76,8 +78,18 @@ const SLOT_SIZE: Vector2 = Vector2(28, 28)
 @onready var _keybind_grid: GridContainer = $Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent/KeybindGrid
 @onready var _reset_keys_btn: Button = $Center/MenuShell/MainPanel/Pages/ControlsPage/ControlsScroll/ControlsContent/ResetKeysButton
 
+@onready var _quests_page: VBoxContainer = $Center/MenuShell/MainPanel/Pages/QuestsPage
+@onready var _tier_daily_btn: Button = $Center/MenuShell/MainPanel/Pages/QuestsPage/QuestsTopBar/TierDailyBtn
+@onready var _tier_story_btn: Button = $Center/MenuShell/MainPanel/Pages/QuestsPage/QuestsTopBar/TierStoryBtn
+@onready var _tier_perm_btn: Button = $Center/MenuShell/MainPanel/Pages/QuestsPage/QuestsTopBar/TierPermBtn
+@onready var _quests_summary_label: Label = $Center/MenuShell/MainPanel/Pages/QuestsPage/QuestsTopBar/QuestsSummaryLabel
+@onready var _quests_list: VBoxContainer = $Center/MenuShell/MainPanel/Pages/QuestsPage/QuestsScroll/QuestsList
+@onready var _quests_status_label: Label = $Center/MenuShell/MainPanel/Pages/QuestsPage/QuestsStatusLabel
+
 var _current_tab: int = 0
 var _current_collection_cat: int = 0
+var _current_quest_tier: int = 0
+var _quest_tier_buttons: Array[Button] = []
 var _capturing_action: StringName = &""
 var _keybind_buttons: Dictionary = {}
 var _tab_buttons: Array[Button] = []
@@ -131,9 +143,16 @@ func _ready() -> void:
 	_sb_tab_active = _make_box(TAB_TEX_ACTIVE, 5.0, 5.0, 4.0, 2.0)
 	_sb_tab_inactive = _make_box(TAB_TEX_INACTIVE, 5.0, 5.0, 5.0, 2.0)
 
-	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_collection_btn, _tab_save_btn, _tab_audio_btn, _tab_controls_btn]
-	_pages = [_bag_page, _map_page, _collection_page, _save_page, _audio_page, _controls_page]
-	_collection_cat_buttons = [_cat_crops_btn, _cat_materials_btn, _cat_islands_btn, _cat_recipes_btn]
+	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_collection_btn, _tab_save_btn, _tab_audio_btn, _tab_controls_btn, _tab_quests_btn]
+	_pages = [_bag_page, _map_page, _collection_page, _save_page, _audio_page, _controls_page, _quests_page]
+	_collection_cat_buttons = [_cat_crops_btn, _cat_food_btn, _cat_materials_btn, _cat_islands_btn, _cat_recipes_btn]
+	_quest_tier_buttons = [_tier_daily_btn, _tier_story_btn, _tier_perm_btn]
+
+	for q_idx in range(_quest_tier_buttons.size()):
+		_quest_tier_buttons[q_idx].pressed.connect(func() -> void:
+			AudioManager.play_sfx(&"ui_click")
+			_select_quest_tier(q_idx)
+		)
 
 	for idx in range(_tab_buttons.size()):
 		_tab_buttons[idx].pressed.connect(func() -> void:
@@ -194,7 +213,10 @@ func _ready() -> void:
 	InventoryManager.collection_updated.connect(_refresh_if_open)
 	InventoryManager.coins_changed.connect(func(_c: int) -> void: _refresh_if_open())
 	GameManager.energy_changed.connect(func(_cur: int, _m: int) -> void: _refresh_if_open())
+	if QuestManager != null and not QuestManager.quests_changed.is_connected(_refresh_if_open):
+		QuestManager.quests_changed.connect(_refresh_if_open)
 	_select_collection_category(0)
+	_select_quest_tier(0)
 	select_tab(0)
 
 
@@ -321,6 +343,104 @@ func _refresh() -> void:
 		_refresh_collection_page()
 	elif _current_tab == 5:
 		_refresh_keybind_labels()
+	elif _current_tab == 6:
+		_refresh_quests_page()
+
+
+func _select_quest_tier(tier_idx: int) -> void:
+	_current_quest_tier = clampi(tier_idx, 0, _quest_tier_buttons.size() - 1)
+	for i in range(_quest_tier_buttons.size()):
+		var active: bool = (i == _current_quest_tier)
+		_quest_tier_buttons[i].button_pressed = active
+		var sb: StyleBoxTexture = _sb_tab_active if active else _sb_tab_inactive
+		_quest_tier_buttons[i].add_theme_stylebox_override("normal", sb)
+		_quest_tier_buttons[i].add_theme_stylebox_override("hover", sb)
+		_quest_tier_buttons[i].add_theme_stylebox_override("pressed", sb)
+		_quest_tier_buttons[i].add_theme_stylebox_override("hover_pressed", sb)
+	_refresh_quests_page()
+
+
+func _refresh_quests_page() -> void:
+	if _quests_list == null or QuestManager == null:
+		return
+	for child in _quests_list.get_children():
+		child.queue_free()
+
+	var tier_enum: int = _current_quest_tier
+	var quests: Array[Dictionary] = QuestManager.get_quests_for_tier(tier_enum as QuestManager.QuestTier)
+	var ready_cnt: int = QuestManager.count_claimable_quests()
+	_quests_summary_label.text = "Sẵn sàng: %d" % ready_cnt if ready_cnt > 0 else "Ngày %d" % TimeManager.day
+
+	for q in quests:
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _sb_normal)
+		var hbox: HBoxContainer = HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 6)
+		card.add_child(hbox)
+
+		var info_col: VBoxContainer = VBoxContainer.new()
+		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_col.add_theme_constant_override("separation", 1)
+		hbox.add_child(info_col)
+
+		var title_lbl: Label = Label.new()
+		title_lbl.add_theme_font_size_override("font_size", 10)
+		title_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+		title_lbl.text = String(q["title"])
+		info_col.add_child(title_lbl)
+
+		var cond_parts: Array[String] = []
+		for cv in (q["conditions_view"] as Array):
+			var cd: Dictionary = cv as Dictionary
+			var mark: String = "✓ " if bool(cd["done"]) else ""
+			cond_parts.append("%s%s: %d/%d" % [mark, String(cd["label"]), int(cd["cur"]), int(cd["target"])])
+		var cond_lbl: Label = Label.new()
+		cond_lbl.add_theme_font_size_override("font_size", 8)
+		cond_lbl.add_theme_color_override("font_color", Color(0.20, 0.48, 0.24, 1.0) if bool(q["completed"]) else Color(0.45, 0.30, 0.22, 1.0))
+		cond_lbl.text = " • ".join(cond_parts)
+		cond_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_col.add_child(cond_lbl)
+
+		var rew_parts: Array[String] = []
+		if int(q["reward_coins"]) > 0:
+			rew_parts.append("+%d Xu" % int(q["reward_coins"]))
+		var r_items: Dictionary = q["reward_items"] as Dictionary
+		for iid_v in r_items.keys():
+			var d: ItemData = InventoryManager.get_item_data(StringName(iid_v))
+			var nm: String = d.display_name if d != null else String(iid_v)
+			rew_parts.append("+%d %s" % [int(r_items[iid_v]), nm])
+		var rew_lbl: Label = Label.new()
+		rew_lbl.add_theme_font_size_override("font_size", 8)
+		rew_lbl.add_theme_color_override("font_color", Color(0.58, 0.36, 0.10, 1.0))
+		rew_lbl.text = "Thưởng: " + ", ".join(rew_parts)
+		info_col.add_child(rew_lbl)
+
+		var btn: Button = Button.new()
+		btn.custom_minimum_size = Vector2(64, 22)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 8)
+		var qid: StringName = q["id"] as StringName
+		if bool(q["claimed"]):
+			btn.text = "Đã nhận ✓"
+			btn.disabled = true
+		elif bool(q["completed"]):
+			btn.text = "Nhận thưởng"
+			btn.disabled = false
+			btn.pressed.connect(func() -> void:
+				var res: Dictionary = QuestManager.claim_quest(qid)
+				_quests_status_label.text = String(res.get("message", ""))
+				if bool(res.get("ok", false)):
+					AudioManager.play_sfx(&"coin")
+				else:
+					AudioManager.play_sfx(&"error")
+				_refresh_quests_page()
+			)
+		else:
+			btn.text = "Đang làm"
+			btn.disabled = true
+		hbox.add_child(btn)
+		_quests_list.add_child(card)
 
 
 func _build_keybind_grid() -> void:
@@ -544,7 +664,7 @@ func _refresh_collection_page() -> void:
 
 	_collection_info_label.text = "Rê chuột vào ô để xem thông tin chi tiết"
 
-	if _current_collection_cat == 2:
+	if _current_collection_cat == 3:
 		_collection_grid.visible = false
 		_collection_island_list.visible = true
 		_refresh_collection_islands()
@@ -556,11 +676,15 @@ func _refresh_collection_page() -> void:
 	var discovered_cnt: int = 0
 	var total_cnt: int = 0
 
-	if _current_collection_cat == 3:
-		# Recipes collection
+	if _current_collection_cat == 4:
+		# Recipes collection: Workbench craftables only (excludes upgrades, cooked dishes & smelted bars)
 		var recipes: Array[RecipeData] = InventoryManager.get_all_registered_recipes()
-		total_cnt = recipes.size()
 		for r in recipes:
+			if r.effect_type != RecipeData.RecipeEffect.ITEM:
+				continue
+			if r.station != RecipeData.StationType.WORKBENCH:
+				continue
+			total_cnt += 1
 			var times: int = int(InventoryManager.crafted_recipes.get(r.recipe_id, 0))
 			var unlocked: bool = times > 0
 			if unlocked:
@@ -576,16 +700,22 @@ func _refresh_collection_page() -> void:
 			)
 			_add_collection_slot(tex, unlocked, times, info)
 	else:
-		# Items collection (0 = Crops & Food, 1 = Ores, Bars, Materials, Rare & Anchor)
+		# Items collection (mutually exclusive):
+		# 0 = Nông sản (Crops, raw livestock produce & Sky Fish)
+		# 1 = Món ăn (Cooked dishes & Artisan food products)
+		# 2 = Khoáng sản (Ores, Bars, Rare crystals & Stone)
 		var items: Array[ItemData] = InventoryManager.get_all_registered_items()
 		for d in items:
+			var is_raw_livestock: bool = (d.item_id == &"animal_egg" or d.item_id == &"animal_milk")
 			var match_cat: bool = false
 			if _current_collection_cat == 0:
 				match_cat = (
 					d.category == ItemData.ItemCategory.CROP
-					or d.category == ItemData.ItemCategory.FOOD
 					or d.category == ItemData.ItemCategory.FISH
+					or is_raw_livestock
 				)
+			elif _current_collection_cat == 1:
+				match_cat = (d.category == ItemData.ItemCategory.FOOD and not is_raw_livestock)
 			else:
 				match_cat = (
 					d.category == ItemData.ItemCategory.ORE

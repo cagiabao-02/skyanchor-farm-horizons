@@ -203,6 +203,9 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hoạch." }
 
 	InventoryManager.add_item(crop_data.harvest_item_id, yield_count)
+	var qm_harv: Node = get_node_or_null("/root/QuestManager")
+	if qm_harv != null:
+		qm_harv.call("record_action", "harvested", yield_count)
 	plot.clear_crop()
 	_refresh_cell_visual(cell)
 	var bonus_tag: String = " (Thưởng mùa %s!)" % TimeManager.get_season_name() if is_favored else ""

@@ -24,6 +24,7 @@ IslandManager="*res://src/autoload/island_manager.gd"
 InventoryManager="*res://src/autoload/inventory_manager.gd"
 SaveManager="*res://src/autoload/save_manager.gd"
 AudioManager="*res://src/autoload/audio_manager.gd"
+QuestManager="*res://src/autoload/quest_manager.gd"
 
 [display]
 

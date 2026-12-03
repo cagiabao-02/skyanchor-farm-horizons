@@ -9,7 +9,17 @@ enum Facing {
 	RIGHT = 3,
 }
 
+enum FishingPhase {
+	NONE = 0,
+	CASTING = 1,
+	WAITING = 2,
+	BITE = 3,
+	REELING = 4,
+}
+
 signal tool_action_triggered(tool_id: StringName, target_cell: Vector2i)
+signal fishing_bite_ready()
+signal fishing_status_message(msg: String)
 
 const TOOL_ROW_OFFSET: Dictionary = {
 	&"tool_hoe": 0,
@@ -30,6 +40,9 @@ const IDLE_FPS: float = 2.4
 const WALK_FPS: float = 8.0
 const ACTION_WINDUP_SEC: float = 0.11
 const ACTION_STRIKE_SEC: float = 0.14
+const FISHING_CAST_SEC: float = 0.22
+const FISHING_BITE_ALERT_SEC: float = 0.32
+const FISHING_ENERGY_COST: int = 4
 
 @export var move_speed: float = 84.0
 
@@ -44,16 +57,26 @@ var _active_tool_id: StringName = &""
 var _pending_target_cell: Vector2i = Vector2i.ZERO
 var _is_passing_out: bool = false
 var _is_eating: bool = false
+var _fishing_phase: FishingPhase = FishingPhase.NONE
+var _fishing_timer: float = 0.0
+var _fishing_target_total_mins: int = 0
+var _bobber_local_target: Vector2 = Vector2(0.0, 26.0)
+var _bite_label: Label = null
+var _fish_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 @onready var _walk_sprite: Sprite2D = $WalkSprite
 @onready var _action_sprite: Sprite2D = $ActionSprite
 @onready var _eat_sprite: Sprite2D = $EatSprite
+@onready var _fish_sprite: Sprite2D = get_node_or_null("FishSprite") as Sprite2D
 
 
 func _ready() -> void:
+	_fish_rng.randomize()
 	_action_sprite.visible = false
 	if _eat_sprite != null:
 		_eat_sprite.visible = false
+	if _fish_sprite != null:
+		_fish_sprite.visible = false
 	_walk_sprite.visible = true
 	_update_walk_frame()
 
@@ -62,6 +85,12 @@ func _physics_process(delta: float) -> void:
 	if _is_passing_out or _is_eating:
 		velocity = Vector2.ZERO
 		move_and_slide()
+		return
+
+	if _fishing_phase != FishingPhase.NONE:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_update_fishing_state(delta)
 		return
 
 	if GameManager.is_control_locked():
@@ -92,7 +121,205 @@ func get_feet_cell() -> Vector2i:
 
 
 func is_performing_action() -> bool:
-	return _is_performing_action or _is_eating
+	return _is_performing_action or _is_eating or _fishing_phase != FishingPhase.NONE
+
+
+func is_fishing() -> bool:
+	return _fishing_phase != FishingPhase.NONE
+
+
+func start_fishing_cast(target_cell: Vector2i) -> bool:
+	if _is_performing_action or _is_eating or _is_passing_out or _fishing_phase != FishingPhase.NONE:
+		return false
+	if GameManager.is_control_locked():
+		return false
+	if not GameManager.consume_energy(FISHING_ENERGY_COST):
+		var audio_err: Node = get_node_or_null("/root/AudioManager")
+		if audio_err != null:
+			audio_err.call("play_sfx", &"error")
+		return false
+
+	var target_world: Vector2 = GridConstants.cell_to_world_center(target_cell)
+	var delta_vec: Vector2 = target_world - global_position
+	if delta_vec.length_squared() > 1.0:
+		_update_facing_from_vector(delta_vec)
+
+	match facing:
+		Facing.DOWN:
+			_bobber_local_target = Vector2(3.0, 26.0)
+		Facing.UP:
+			_bobber_local_target = Vector2(3.0, -34.0)
+		Facing.LEFT:
+			_bobber_local_target = Vector2(-28.0, -4.0)
+		Facing.RIGHT:
+			_bobber_local_target = Vector2(28.0, -4.0)
+
+	var wait_mins: int = FishingUI.roll_bite_wait_minutes(_fish_rng)
+	_fishing_target_total_mins = TimeManager.day * 1440 + TimeManager.minutes_in_day + wait_mins
+	_fishing_phase = FishingPhase.CASTING
+	_fishing_timer = 0.0
+
+	_walk_sprite.visible = false
+	_action_sprite.visible = false
+	if _fish_sprite != null:
+		_fish_sprite.visible = true
+		_fish_sprite.frame_coords = Vector2i(0, int(facing))
+		_fish_sprite.scale = Vector2(0.95, 1.06)
+
+	var audio_node: Node = get_node_or_null("/root/AudioManager")
+	if audio_node != null:
+		audio_node.call("play_sfx", &"swing")
+	fishing_status_message.emit("Quăng cần câu... Đang chờ cá mây cắn câu (Esc để thu cần)")
+	queue_redraw()
+	return true
+
+
+func end_fishing() -> void:
+	if _fishing_phase == FishingPhase.NONE:
+		return
+	_fishing_phase = FishingPhase.NONE
+	_fishing_timer = 0.0
+	if _bite_label != null and is_instance_valid(_bite_label):
+		_bite_label.queue_free()
+	_bite_label = null
+	if _fish_sprite != null:
+		_fish_sprite.visible = false
+		_fish_sprite.scale = Vector2.ONE
+	if not _is_passing_out and not _is_eating:
+		_walk_sprite.visible = true
+		_update_walk_frame()
+	queue_redraw()
+
+
+func _update_fishing_state(delta: float) -> void:
+	_fishing_timer += delta
+	if _fish_sprite != null:
+		_fish_sprite.scale = _fish_sprite.scale.lerp(Vector2.ONE, clampf(delta * 14.0, 0.0, 1.0))
+
+	if _fishing_phase == FishingPhase.CASTING:
+		if _fishing_timer >= FISHING_CAST_SEC:
+			_fishing_phase = FishingPhase.WAITING
+			_fishing_timer = 0.0
+			if _fish_sprite != null:
+				_fish_sprite.frame_coords = Vector2i(1, int(facing))
+				_fish_sprite.scale = Vector2(1.06, 0.94)
+			var audio_w: Node = get_node_or_null("/root/AudioManager")
+			if audio_w != null:
+				audio_w.call("play_sfx", &"water")
+		queue_redraw()
+		return
+
+	if _fishing_phase == FishingPhase.WAITING:
+		if Input.is_action_just_pressed("interact"):
+			end_fishing()
+			var audio_c: Node = get_node_or_null("/root/AudioManager")
+			if audio_c != null:
+				audio_c.call("play_sfx", &"swing")
+			fishing_status_message.emit("Đã thu cần câu.")
+			return
+		var now_total: int = TimeManager.day * 1440 + TimeManager.minutes_in_day
+		if now_total >= _fishing_target_total_mins:
+			_fishing_phase = FishingPhase.BITE
+			_fishing_timer = 0.0
+			_spawn_bite_alert()
+			var audio_b: Node = get_node_or_null("/root/AudioManager")
+			if audio_b != null:
+				audio_b.call("play_sfx", &"pickup")
+			fishing_status_message.emit("Cá cắn câu rồi!! Chuẩn bị kéo cần!")
+		queue_redraw()
+		return
+
+	if _fishing_phase == FishingPhase.BITE:
+		if _fishing_timer >= FISHING_BITE_ALERT_SEC:
+			_fishing_phase = FishingPhase.REELING
+			_fishing_timer = 0.0
+			if _bite_label != null and is_instance_valid(_bite_label):
+				_bite_label.queue_free()
+				_bite_label = null
+			fishing_bite_ready.emit()
+		queue_redraw()
+		return
+
+	# REELING phase: keep drawing lively bobber while FishingUI is active
+	queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if _fishing_phase == FishingPhase.WAITING and event.is_action_pressed("pause"):
+		end_fishing()
+		var audio_c: Node = get_node_or_null("/root/AudioManager")
+		if audio_c != null:
+			audio_c.call("play_sfx", &"swing")
+		fishing_status_message.emit("Đã thu cần câu.")
+		get_viewport().set_input_as_handled()
+
+
+func _spawn_bite_alert() -> void:
+	if _bite_label != null and is_instance_valid(_bite_label):
+		_bite_label.queue_free()
+	var lbl: Label = Label.new()
+	lbl.text = "!"
+	lbl.position = Vector2(-4.0, -32.0)
+	lbl.z_index = 35
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30, 1.0))
+	lbl.add_theme_color_override("font_shadow_color", Color(0.55, 0.16, 0.22, 1.0))
+	lbl.add_theme_constant_override("shadow_offset_x", 1)
+	lbl.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(lbl)
+	_bite_label = lbl
+
+
+func _get_rod_tip_local() -> Vector2:
+	if _fishing_phase == FishingPhase.CASTING:
+		match facing:
+			Facing.DOWN:
+				return Vector2(12.0, -23.0)
+			Facing.UP:
+				return Vector2(12.0, 0.0)
+			Facing.LEFT:
+				return Vector2(12.0, -21.0)
+			Facing.RIGHT:
+				return Vector2(-13.0, -21.0)
+	match facing:
+		Facing.DOWN:
+			return Vector2(3.0, 8.0)
+		Facing.UP:
+			return Vector2(3.0, -26.0)
+		Facing.LEFT:
+			return Vector2(-16.0, -9.0)
+		Facing.RIGHT:
+			return Vector2(15.0, -9.0)
+	return Vector2(3.0, 8.0)
+
+
+func _draw() -> void:
+	if _fishing_phase == FishingPhase.NONE:
+		return
+	var tip: Vector2 = _get_rod_tip_local()
+	var bobber_pos: Vector2 = _bobber_local_target
+	if _fishing_phase == FishingPhase.CASTING:
+		var t: float = clampf(_fishing_timer / FISHING_CAST_SEC, 0.0, 1.0)
+		bobber_pos = tip.lerp(_bobber_local_target, t) + Vector2(0.0, -sin(t * PI) * 14.0)
+	elif _fishing_phase == FishingPhase.WAITING:
+		bobber_pos.y += sin(_fishing_timer * 4.2) * 1.4
+	else:
+		# BITE or REELING: vigorous tugging
+		bobber_pos += Vector2(sin(_fishing_timer * 26.0) * 1.8, cos(_fishing_timer * 22.0) * 2.2)
+
+	# Fishing line (Sprout Lands cream-white)
+	draw_line(tip, bobber_pos, Color(0.95, 0.96, 0.91, 0.90), 1.0)
+
+	# Soft cloud ripple around bobber once landed
+	if _fishing_phase != FishingPhase.CASTING:
+		var ripple_r: float = 3.5 + fmod(_fishing_timer * 5.0, 4.5)
+		var ripple_a: float = clampf(1.0 - (ripple_r - 3.5) / 4.5, 0.0, 0.55)
+		draw_arc(bobber_pos + Vector2(0.0, 1.0), ripple_r, 0.0, TAU, 16, Color(0.95, 0.96, 0.91, ripple_a), 1.0)
+
+	# Sprout Lands bobber (rose-berry top + cream bottom + plum outline)
+	draw_circle(bobber_pos, 2.6, Color(0.54, 0.29, 0.44, 1.0))
+	draw_circle(bobber_pos, 1.8, Color(0.95, 0.90, 0.76, 1.0))
+	draw_rect(Rect2(bobber_pos.x - 1.5, bobber_pos.y - 1.8, 3.0, 1.7), Color(0.74, 0.46, 0.49, 1.0))
 
 
 func play_tool_action(tool_id: StringName, target_cell: Vector2i) -> bool:
@@ -186,6 +413,7 @@ func _update_walk_frame() -> void:
 
 ## Stardew-style 01:00 nodding-off & slumping animation with floating "Zzz...".
 func play_pass_out_animation() -> void:
+	end_fishing()
 	_is_passing_out = true
 	_is_performing_action = false
 	velocity = Vector2.ZERO
@@ -339,6 +567,7 @@ func play_eat_animation(food_texture: Texture2D, energy_gained: int = 0) -> void
 
 
 func reset_posture() -> void:
+	end_fishing()
 	_is_passing_out = false
 	_is_performing_action = false
 	_is_eating = false

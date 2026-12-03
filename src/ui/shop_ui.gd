@@ -483,6 +483,17 @@ func _refresh_buy_list() -> void:
 			name_edit.max_length = 18
 			name_edit.text = cur_nm
 			name_edit.add_theme_font_size_override("font_size", 8)
+			name_edit.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
+			name_edit.add_theme_color_override("caret_color", Color(0.32, 0.20, 0.16, 1.0))
+			var edit_sb: StyleBoxFlat = StyleBoxFlat.new()
+			edit_sb.bg_color = Color(0.95, 0.90, 0.76, 1.0)
+			edit_sb.border_color = Color(0.56, 0.38, 0.36, 0.85)
+			edit_sb.set_border_width_all(1)
+			edit_sb.set_corner_radius_all(2)
+			edit_sb.content_margin_left = 4.0
+			edit_sb.content_margin_right = 4.0
+			name_edit.add_theme_stylebox_override("normal", edit_sb)
+			name_edit.add_theme_stylebox_override("focus", edit_sb)
 			r_row.add_child(name_edit)
 
 			var save_nm_btn: Button = Button.new()
@@ -549,8 +560,9 @@ func _on_buy_animal_pressed(species_key: String, icon_tex: Texture2D) -> void:
 		return
 	var spec: Dictionary = IslandManager.ANIMAL_SPECS[species_key]
 	var price: int = int(spec["price"])
-	if IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS:
-		var full_msg: String = "Đảo Nhà đã đủ %d vật nuôi rồi!" % IslandManager.MAX_HOME_ANIMALS
+	var max_animals: int = IslandManager.get_max_home_animals()
+	if IslandManager.home_animals.size() >= max_animals:
+		var full_msg: String = "Đảo Nhà đã đủ %d vật nuôi rồi!" % max_animals
 		_info_label.text = full_msg
 		var no_items: Array[StringName] = []
 		feedback_emitted.emit(full_msg, no_items)

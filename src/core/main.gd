@@ -24,6 +24,9 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _coins_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow/CoinsLabel
 @onready var _energy_bar: ProgressBar = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyBar
 @onready var _energy_label: Label = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyLabel
+@onready var _pinned_quest_panel: PanelContainer = $UI/HUD/PinnedQuestPanel
+@onready var _pinned_quest_title: Label = $UI/HUD/PinnedQuestPanel/PinnedQuestVBox/PinnedQuestTitle
+@onready var _pinned_quest_progress: Label = $UI/HUD/PinnedQuestPanel/PinnedQuestVBox/PinnedQuestProgress
 @onready var _prompt_label: Label = $UI/HUD/PromptLabel
 @onready var _toast_row: HBoxContainer = $UI/HUD/ToastRow
 @onready var _toast_icons: HBoxContainer = $UI/HUD/ToastRow/ToastIcons
@@ -107,6 +110,9 @@ func _ready() -> void:
 	IslandManager.merchant_arrived.connect(func(_d: int) -> void:
 		_on_feedback_emitted("Thương nhân Khinh khí cầu Pip đã ghé bến Đảo Nhà!")
 	)
+	if QuestManager != null:
+		QuestManager.quests_changed.connect(_refresh_pinned_quest_hud)
+	_refresh_pinned_quest_hud()
 	_world_map_ui.travel_requested.connect(_on_travel_requested)
 	_shop_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_crafting_ui.feedback_emitted.connect(_on_feedback_emitted)
@@ -253,10 +259,35 @@ func _apply_restored_player_pos_if_needed(restore_saved_pos: bool) -> void:
 
 
 func _refresh_status_hud() -> void:
+	_refresh_pinned_quest_hud()
 	_clock_label.text = "%s N%d • %s" % [TimeManager.get_season_name(), TimeManager.get_day_in_season(), TimeManager.format_time()]
 	_coins_label.text = "%d" % InventoryManager.coins
 	_update_weather_icon()
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)
+
+
+func _refresh_pinned_quest_hud() -> void:
+	if _pinned_quest_panel == null or QuestManager == null:
+		return
+	var pq: Dictionary = QuestManager.get_pinned_quest()
+	if pq.is_empty():
+		_pinned_quest_panel.visible = false
+		return
+	_pinned_quest_panel.visible = true
+	var is_done: bool = bool(pq.get("completed", false))
+	_pinned_quest_title.text = "★ %s" % String(pq.get("title", ""))
+	if is_done:
+		var inv_key: String = AudioManager.get_action_key_label(&"toggle_inventory")
+		_pinned_quest_progress.text = "✓ Hoàn thành! Mở [%s] nhận thưởng" % inv_key
+		_pinned_quest_progress.add_theme_color_override("font_color", Color(0.20, 0.50, 0.24, 1.0))
+	else:
+		var parts: Array[String] = []
+		for cv in (pq.get("conditions_view", []) as Array):
+			var cd: Dictionary = cv as Dictionary
+			var mark: String = "✓ " if bool(cd["done"]) else ""
+			parts.append("%s%s: %d/%d" % [mark, String(cd["label"]), int(cd["cur"]), int(cd["target"])])
+		_pinned_quest_progress.text = "\n".join(parts)
+		_pinned_quest_progress.add_theme_color_override("font_color", Color(0.45, 0.30, 0.22, 1.0))
 
 
 func _setup_energy_bar_style() -> void:

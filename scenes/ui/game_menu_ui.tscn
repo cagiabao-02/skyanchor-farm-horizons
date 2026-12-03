@@ -143,12 +143,26 @@ theme_override_constants/h_separation = 3
 theme_override_constants/v_separation = 3
 columns = 10
 
-[node name="BagInfoLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/BagPage"]
+[node name="BagToolbar" type="HBoxContainer" parent="Center/MenuShell/MainPanel/Pages/BagPage"]
 layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="BagInfoLabel" type="Label" parent="Center/MenuShell/MainPanel/Pages/BagPage/BagToolbar"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.42, 0.27, 0.2, 1)
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "Kéo thả để sắp xếp • Ô 1–9 là thanh Hotbar"
 horizontal_alignment = 1
+clip_text = true
+
+[node name="SortBagButton" type="Button" parent="Center/MenuShell/MainPanel/Pages/BagPage/BagToolbar"]
+custom_minimum_size = Vector2(74, 18)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 8
+text = "Sắp xếp Túi"
 
 [node name="Divider" type="ColorRect" parent="Center/MenuShell/MainPanel/Pages/BagPage"]
 custom_minimum_size = Vector2(0, 2)

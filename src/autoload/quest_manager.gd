@@ -272,6 +272,7 @@ var daily_ids: Array[StringName] = []
 var daily_progress: Dictionary = {} # StringName -> int
 var daily_claimed: Array[StringName] = []
 var claimed_ids: Array[StringName] = [] # Story + Permanent claimed IDs
+var pinned_quest_id: StringName = &""
 var stats: Dictionary = {} # String -> int
 var _last_seen_coins: int = 0
 
@@ -296,6 +297,7 @@ func reset_quests() -> void:
 	daily_progress.clear()
 	daily_claimed.clear()
 	claimed_ids.clear()
+	pinned_quest_id = &""
 	stats = {
 		"harvested": 0,
 		"chopped": 0,
@@ -355,6 +357,36 @@ func ensure_daily_quests_for_day(day: int) -> void:
 		var qid: StringName = picked["id"] as StringName
 		daily_ids.append(qid)
 		daily_progress[qid] = 0
+
+	# If an expired daily quest was pinned, unpin it cleanly
+	if pinned_quest_id != &"" and String(pinned_quest_id).begins_with("daily_") and not daily_ids.has(pinned_quest_id):
+		pinned_quest_id = &""
+
+
+func pin_quest(quest_id: StringName) -> void:
+	if pinned_quest_id == quest_id:
+		pinned_quest_id = &""
+	else:
+		pinned_quest_id = quest_id
+	quests_changed.emit()
+
+
+func unpin_quest() -> void:
+	if pinned_quest_id != &"":
+		pinned_quest_id = &""
+		quests_changed.emit()
+
+
+func get_pinned_quest() -> Dictionary:
+	if pinned_quest_id == &"":
+		return {}
+	for t in [QuestTier.DAILY, QuestTier.STORY, QuestTier.PERMANENT]:
+		for q in get_quests_for_tier(t):
+			if (q["id"] as StringName) == pinned_quest_id:
+				if bool(q["claimed"]):
+					return {}
+				return q
+	return {}
 
 
 func get_quests_for_tier(tier: QuestTier) -> Array[Dictionary]:
@@ -429,6 +461,8 @@ func claim_quest(quest_id: StringName) -> Dictionary:
 				if not claimed_ids.has(quest_id):
 					claimed_ids.append(quest_id)
 
+			if pinned_quest_id == quest_id:
+				pinned_quest_id = &""
 			quest_claimed.emit(quest_id, r_coins)
 			quests_changed.emit()
 			return {
@@ -458,6 +492,7 @@ func export_state() -> Dictionary:
 		"daily_progress": d_prog,
 		"daily_claimed": d_cl,
 		"claimed_ids": cl,
+		"pinned_quest_id": String(pinned_quest_id),
 		"stats": stats.duplicate(true),
 	}
 
@@ -497,6 +532,9 @@ func import_state(data: Dictionary, fallback_day: int = 1) -> void:
 				daily_claimed.append(StringName(String(q)))
 	else:
 		ensure_daily_quests_for_day(fallback_day)
+	pinned_quest_id = StringName(String(data.get("pinned_quest_id", "")))
+	if pinned_quest_id != &"" and String(pinned_quest_id).begins_with("daily_") and not daily_ids.has(pinned_quest_id):
+		pinned_quest_id = &""
 	_last_seen_coins = InventoryManager.coins if InventoryManager != null else 0
 	quests_changed.emit()
 

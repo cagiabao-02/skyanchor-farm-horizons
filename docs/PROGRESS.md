@@ -18,10 +18,11 @@
 | **P6** | Post-MVP: Content Expansion (Food, Tier 3, Collection, Decor) | 🟢 Done | 4/4 | Hoàn thành toàn bộ P6 (P6.1 → P6.4) |
 | **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | 🟢 Done | 3/3 | Hoàn thành TitleScreen, 3 Save Slots, Keybinding, `export_presets.cfg` & `release.yml` |
 | **P8** | Post-MVP: Mở Rộng Cozy (Thương nhân, Mùa vụ, Câu cá mây & Chăn nuôi) | 🟢 Done | 4/4 | Hoàn thành trọn bộ P8 & phát hành `v1.2.0` |
-| **P9** | Post-v1.2.0: NPC Tưới Cây, Máy Chế Biến & Nhiệm Vụ 3 Tầng | 🟢 Done | 3/3 | Hoàn thành trọn bộ P9 (Tí Mây, Máy Phô mai/Mayonnaise & Nhiệm vụ 3 tầng) |
+| **P9** | Post-v1.2.0: NPC Tưới Cây, Máy Chế Biến & Nhiệm Vụ 3 Tầng | 🟢 Done | 3/3 | Hoàn thành trọn bộ P9 & phát hành `v1.3.0` |
 | **P10** | Post-v1.2.0: QoL Túi/Kho, Sự Kiện Mùa & Đánh Bóng | ⚪ Todo | 0/3 | Chờ sau P9 |
 | **P11** | Post-v1.2.0: Chiến Đấu Cozy & 3 Đảo KKC Cấp 3 | ⚪ Todo | 0/3 | Chờ sau P10 (hết HP trừ 20% Xu, giữ đồ) |
 | **P12** | Post-v1.2.0: Endgame, Tay Cầm & Web HTML5 | ⚪ Todo | 0/3 | Chờ sau P11 |
+| **P13** | Post-v1.2.0: Di Động (Touch UI, Android `.apk`/`.aab` & iOS) | ⚪ Todo | 0/3 | Có thể ưu tiên sớm bất kỳ lúc nào (dùng `GL Compatibility`) |
 
 ---
 
@@ -100,6 +101,7 @@
 | 2026-11-30 | Bổ sung trọn bộ hoàn thiện **P5 Alpha MVP**: Thời tiết ngày (Nắng/Mưa/Gió/Tuyết), Năng lượng (`100/100`, hồi `+2/giờ`), Menu tab kiểu Stardew Valley, 3 trạm chế tạo đặt/nhặt tự do, Đảo Bí Ẩn khám phá lần đầu, ngủ gật `01:00` (mất 10% xu, giữ nguyên đồ), nhạc nền `.ogg` & 18 SFX riêng | Hoàn thiện cảm giác chơi mượt mà, có chiều sâu quản lý năng lượng–khám phá và đồng nhất thẩm mỹ pixel art Sprout Lands trước khi chốt bản Alpha MVP. |
 
 | 2026-11-30 | Thiết lập **GitHub Actions CI (`ci.yml`)** & nâng cấp `tests/test_runner.tscn` chạy đủ 10/10 test suite có Autoloads (151/151 pass), đồng thời chốt lộ trình **Post-MVP P6 → P8** trong `PLAN.md` | Đảm bảo mọi PR sau MVP đều được kiểm thử tự động trên Godot 4.7.2 và phát triển tiếp có lộ trình rõ ràng, tránh phình scope. |
+| 2026-12-04 | Bổ sung **Mốc P13 (`v1.7.0`) — Hỗ trợ Di động (Android & iOS)** vào `PLAN.md` & `PROGRESS.md` | Tận dụng renderer `GL Compatibility` sẵn có để hỗ trợ điều khiển cảm ứng, Safe Area, auto-save khi vào nền và xuất bản tự động Android `.apk`/`.aab` + iOS Xcode project qua `release.yml`. |
 
 ---
 

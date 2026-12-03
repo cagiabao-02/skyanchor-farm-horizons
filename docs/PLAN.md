@@ -212,7 +212,7 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
 
 ---
 
-## Lộ Trình Post-v1.2.0 (`P9 → P12`, `v1.3.0 → v1.6.0`)
+## Lộ Trình Post-v1.2.0 (`P9 → P13`, `v1.3.0 → v1.7.0`)
 
 ### Mốc P9 (`v1.3.0`) — NPC Tưới Cây, Máy Chế Biến & Hệ Thống Nhiệm Vụ 3 Tầng
 - **P9.1 — NPC Thuê Tưới Cây (`HelperNPC`):**
@@ -239,6 +239,21 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
 - **P12.1:** Nhiệm vụ vĩnh viễn gắn Chiến đấu & Đảo KKC Cấp 3 + Cúp kỷ niệm trang trí.
 - **P12.2:** Hỗ trợ Tay cầm (Gamepad/Controller).
 - **P12.3:** Xuất bản bản Web (HTML5) song song Windows `.exe` / Linux qua `release.yml`.
+
+### Mốc P13 (`v1.7.0`) — Hỗ Trợ Di Động & Đóng Gói Android / iOS (Mobile Release)
+> Có thể kéo lên ưu tiên sớm hơn bất cứ lúc nào sau P9/P10 vì game đã dùng `GL Compatibility` (tương thích tốt OpenGL ES 3.0 / Metal-ANGLE trên Mobile).
+- **P13.1 — Điều khiển Cảm ứng & Giao diện Responsive (`TouchControlsOverlay`):**
+  - Tự động bật khi phát hiện màn hình cảm ứng (`DisplayServer.is_touchscreen_available()`) kèm công tắc bật/tắt trong Tab Cài đặt để test trực tiếp trên PC.
+  - **Virtual Joystick** (bên trái) di chuyển 8 hướng + 2 nút hành động lớn (bên phải): **Dùng công cụ / Gieo hạt** (Left-Click) và **Tương tác / Ăn** (Right-Click / `E`); hỗ trợ **Chạm trực tiếp vào ô đất / NPC / máy / thú nuôi** xung quanh nhân vật và nút chạm cho minigame câu cá (`FishingUI`).
+  - Xử lý **Safe Area** (tai thỏ / Dynamic Island / thanh home bar trên iOS & Android) qua `DisplayServer.get_display_safe_area()`, phóng vùng chạm đủ thoải mái cho Hotbar, Menu Tab, Cửa hàng, Bản đồ và Rương kho ở chế độ màn hình ngang (`landscape`).
+  - **Tự động lưu khi vào nền (`NOTIFICATION_APPLICATION_PAUSED`)** và xử lý nút Back trên Android (`NOTIFICATION_WM_GO_BACK_REQUEST`) để không bao giờ mất tiến độ khi người chơi chuyển ứng dụng.
+- **P13.2 — Đóng gói Android (`.apk` / `.aab`) & CI/CD Tự động (`release.yml`):**
+  - Thêm preset **Android** vào `export_presets.cfg` (`arm64-v8a` + `armeabi-v7a`, icon & adaptive icon Sprout Lands, quyền lưu trữ nội bộ `user://`).
+  - Tích hợp job build **Android `.apk`** (ký bằng debug/release keystore qua GitHub Secrets) vào `.github/workflows/release.yml` để mỗi tag `v*.*.*` tự động đăng kèm file cài đặt Android lên GitHub Releases (hỗ trợ xuất `.aab` khi phát hành Google Play).
+- **P13.3 — Đóng gói iOS (Unsigned `.ipa`) & Hỗ trợ PWA trên Safari:**
+  - Thêm preset **iOS** vào `export_presets.cfg` (Bundle ID, bộ icon App Store, khóa hướng ngang Landscape, cấu hình `GL Compatibility`).
+  - Thêm job chạy trên runner `macos-latest` trong `.github/workflows/release.yml` để tự động build & đóng gói **unsigned `.ipa`** (`xcodebuild` với `CODE_SIGNING_ALLOWED=NO`, đóng gói `Payload/*.app` → `.ipa`) đăng trực tiếp lên GitHub Releases để người dùng iPhone cài miễn phí qua **AltStore / Sideloadly / SideStore** (và sẵn sàng bật ký tự động **TestFlight / App Store** khi gắn Apple Developer Certificate + Provisioning Profile vào GitHub Secrets).
+  - Bật metadata **PWA (Thêm vào Màn hình chính)** cho bản Web HTML5 (P12.3) kết hợp Touch Controls (P13.1) để người chơi iOS có thể mở chơi toàn màn hình miễn phí trên Safari mà không bị giới hạn 7 ngày.
 
 ### Nguyên Tắc Giữ Hướng (Anti-Scope-Creep Guardrails)
 1. **Mỗi lát cắt P6.x / P7.x = 1 nhánh `feat/...` + 1 PR nhỏ gọn**, có unit test đi kèm và qua sạch **GitHub Actions CI**.

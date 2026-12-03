@@ -15,6 +15,7 @@ const MERCHANT_INTERVAL_DAYS: int = 3
 const MERCHANT_ORDER_MULTIPLIER: float = 1.6
 const MAX_HOME_ANIMALS: int = 6
 const MAX_ANIMAL_HEARTS: int = 10
+const ANIMAL_PET_HEART_GAIN: float = 0.5
 const ANIMAL_DOUBLE_DROP_CHANCE: float = 0.50
 const HELPER_UNLOCK_DAY: int = 8 # Summer Day 1 (Year 1)
 const HELPER_UNLOCK_BALLOON_TIER: int = 2
@@ -242,6 +243,10 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	ensure_merchant_stock_for_day(1)
 	animals_changed.emit()
 	watering_helper_changed.emit()
+	if is_inside_tree():
+		var qm_rst: Node = get_node_or_null("/root/QuestManager")
+		if qm_rst != null and qm_rst.has_method("reset_quests"):
+			qm_rst.call("reset_quests")
 
 
 func _ensure_home_instance() -> void:
@@ -724,7 +729,7 @@ func buy_animal(species: String) -> Dictionary:
 		"name": String(spec["name"]),
 		"petted_today": false,
 		"has_product": false,
-		"hearts": 1,
+		"hearts": 1.0,
 		"x": spawn_pos.x,
 		"y": spawn_pos.y,
 	})
@@ -754,9 +759,9 @@ func interact_animal(uid: String) -> Dictionary:
 		var prod_name: String = String(spec["product_name"])
 
 		if bool(animal.get("has_product", false)):
-			var hearts: int = int(animal.get("hearts", 1))
+			var hearts: float = float(animal.get("hearts", 1.0))
 			var qty: int = 1
-			if hearts >= MAX_ANIMAL_HEARTS and randf() < ANIMAL_DOUBLE_DROP_CHANCE:
+			if hearts >= float(MAX_ANIMAL_HEARTS) and randf() < ANIMAL_DOUBLE_DROP_CHANCE:
 				qty = 2
 			if not InventoryManager.can_add_item(prod_id, qty):
 				if qty > 1 and InventoryManager.can_add_item(prod_id, 1):
@@ -768,7 +773,7 @@ func interact_animal(uid: String) -> Dictionary:
 			animal["has_product"] = false
 			home_animals[i] = animal
 			animals_changed.emit()
-			var col_msg: String = "Thu được x2 %s từ %s (♥ %d thưởng gấp đôi)!" % [prod_name, aname, hearts] if qty == 2 else "Thu được +1 %s từ %s!" % [prod_name, aname]
+			var col_msg: String = "Thu được x2 %s từ %s (♥ %s thưởng gấp đôi)!" % [prod_name, aname, _format_hearts(hearts)] if qty == 2 else "Thu được +1 %s từ %s!" % [prod_name, aname]
 			return {
 				"ok": true,
 				"collected": true,
@@ -779,21 +784,31 @@ func interact_animal(uid: String) -> Dictionary:
 
 		if not bool(animal.get("petted_today", false)):
 			animal["petted_today"] = true
-			animal["hearts"] = mini(MAX_ANIMAL_HEARTS, int(animal.get("hearts", 1)) + 1)
+			animal["hearts"] = minf(float(MAX_ANIMAL_HEARTS), float(animal.get("hearts", 1.0)) + ANIMAL_PET_HEART_GAIN)
 			home_animals[i] = animal
 			animals_changed.emit()
+			if is_inside_tree():
+				var qm_pet: Node = get_node_or_null("/root/QuestManager")
+				if qm_pet != null:
+					qm_pet.call("record_action", "petted", 1)
 			return {
 				"ok": true,
 				"petted": true,
-				"message": "Đã vuốt ve %s (♥ %d/%d)! Sáng mai sẽ có %s." % [aname, int(animal["hearts"]), MAX_ANIMAL_HEARTS, prod_name],
+				"message": "Đã vuốt ve %s (♥ %s/%d)! Sáng mai sẽ có %s." % [aname, _format_hearts(float(animal["hearts"])), MAX_ANIMAL_HEARTS, prod_name],
 			}
 
 		return {
 			"ok": true,
 			"already_petted": true,
-			"message": "%s đang rất vui vẻ (♥ %d/%d)! Sáng mai sẽ có %s." % [aname, int(animal.get("hearts", 1)), MAX_ANIMAL_HEARTS, prod_name],
+			"message": "%s đang rất vui vẻ (♥ %s/%d)! Sáng mai sẽ có %s." % [aname, _format_hearts(float(animal.get("hearts", 1.0))), MAX_ANIMAL_HEARTS, prod_name],
 		}
 	return { "ok": false, "message": "Không tìm thấy vật nuôi." }
+
+
+static func _format_hearts(h: float) -> String:
+	if is_equal_approx(h, round(h)):
+		return str(int(round(h)))
+	return "%.1f" % h
 
 
 func advance_animals_new_day() -> void:
@@ -804,7 +819,7 @@ func advance_animals_new_day() -> void:
 		if bool(animal.get("petted_today", false)):
 			animal["has_product"] = true
 		else:
-			animal["hearts"] = maxi(0, int(animal.get("hearts", 1)) - 1)
+			animal["hearts"] = maxf(0.0, float(animal.get("hearts", 1.0)) - 1.0)
 		animal["petted_today"] = false
 		home_animals[i] = animal
 	animals_changed.emit()

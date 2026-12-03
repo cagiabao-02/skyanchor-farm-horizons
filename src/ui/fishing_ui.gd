@@ -5,8 +5,12 @@ extends Control
 
 signal fish_caught(fish_id: StringName)
 signal fishing_missed(reason: String)
+signal fishing_ended()
 
 const FISHING_ENERGY_COST: int = 4
+const BITE_WAIT_MIN_MINUTES: int = 10
+const BITE_WAIT_MAX_MINUTES: int = 20
+const LINE_SNAP_CHANCE: float = 0.10
 const BAR_WIDTH: float = 200.0
 const SWEET_SPOT_WIDTH: float = 46.0
 const BOBBER_SPEED: float = 195.0
@@ -42,6 +46,48 @@ static func roll_reel_gain(rng: RandomNumberGenerator = null) -> int:
 	return r.randi_range(0, 100)
 
 
+static func roll_bite_wait_minutes(rng: RandomNumberGenerator = null) -> int:
+	var r: RandomNumberGenerator = rng if rng != null else RandomNumberGenerator.new()
+	if rng == null:
+		r.randomize()
+	return r.randi_range(BITE_WAIT_MIN_MINUTES, BITE_WAIT_MAX_MINUTES)
+
+
+static func roll_line_snapped(rng: RandomNumberGenerator = null) -> bool:
+	var r: RandomNumberGenerator = rng if rng != null else RandomNumberGenerator.new()
+	if rng == null:
+		r.randomize()
+	return r.randf() < LINE_SNAP_CHANCE
+
+
+## Returns true only if the player is standing near an island edge AND casting outward
+## toward the sky/clouds (never inward onto land).
+static func is_valid_cloud_cast(
+	player_cell: Vector2i,
+	target_cell: Vector2i,
+	island_width: int,
+	island_height: int,
+	player_facing: int = 0
+) -> bool:
+	var dir: Vector2i = target_cell - player_cell
+	var cast_facing: int = player_facing
+	if dir != Vector2i.ZERO:
+		if absi(dir.x) > absi(dir.y):
+			cast_facing = 3 if dir.x > 0 else 2 # RIGHT=3, LEFT=2
+		else:
+			cast_facing = 0 if dir.y > 0 else 1 # DOWN=0, UP=1
+	match cast_facing:
+		2: # LEFT -> must be on/near left edge
+			return player_cell.x <= 1
+		3: # RIGHT -> must be on/near right edge
+			return player_cell.x >= island_width - 2
+		1: # UP -> must be on/near top edge
+			return player_cell.y <= 1
+		0: # DOWN -> must be on/near bottom edge
+			return player_cell.y >= island_height - 2
+	return false
+
+
 func _ready() -> void:
 	visible = false
 	_rng.randomize()
@@ -71,10 +117,10 @@ static func roll_sky_fish(season: int, weather: int, hour: int, rng: RandomNumbe
 	return &"fish_cloud_minnow"
 
 
-func start_fishing() -> void:
+func start_fishing(consume_energy_now: bool = true) -> void:
 	if _active or GameManager.is_control_locked():
 		return
-	if not GameManager.consume_energy(FISHING_ENERGY_COST):
+	if consume_energy_now and not GameManager.consume_energy(FISHING_ENERGY_COST):
 		return
 	AudioManager.play_sfx(&"water")
 	_active = true
@@ -110,6 +156,7 @@ func cancel_fishing() -> void:
 	_active = false
 	visible = false
 	GameManager.pop_control_lock()
+	fishing_ended.emit()
 
 
 func _process(delta: float) -> void:
@@ -163,6 +210,10 @@ func _resolve_catch() -> void:
 		return
 
 	cancel_fishing()
+	if roll_line_snapped(_rng):
+		AudioManager.play_sfx(&"error")
+		fishing_missed.emit("Tách! Dây câu bị đứt ngay lúc kéo lên — cá mây đã thoát mất!")
+		return
 	var caught_id: StringName = roll_sky_fish(
 		int(TimeManager.get_season()),
 		int(TimeManager.current_weather),
@@ -176,5 +227,8 @@ func _resolve_catch() -> void:
 		return
 
 	InventoryManager.add_item(caught_id, 1)
+	var qm_fish: Node = get_node_or_null("/root/QuestManager")
+	if qm_fish != null:
+		qm_fish.call("record_action", "fished", 1)
 	AudioManager.play_sfx(&"pickup")
 	fish_caught.emit(caught_id)

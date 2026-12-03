@@ -96,11 +96,16 @@ func _ready() -> void:
 	_tile_targeter.sky_anchor_use_requested.connect(_on_sky_anchor_use_requested)
 	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
 	_tile_targeter.fishing_requested.connect(func(cell: Vector2i) -> void:
-		if cell.x <= 1 or cell.x >= ISLAND_WIDTH - 2 or cell.y <= 1 or cell.y >= ISLAND_HEIGHT - 2:
-			fishing_requested.emit()
+		if FishingUI.is_valid_cloud_cast(_player.get_feet_cell(), cell, ISLAND_WIDTH, ISLAND_HEIGHT, int(_player.facing)):
+			_player.start_fishing_cast(cell)
 		else:
 			var empty_ids: Array[StringName] = []
-			feedback_emitted.emit("Hãy đứng gần bờ vực mây (rìa đảo) để quăng cần câu!", empty_ids)
+			feedback_emitted.emit("Hãy đứng sát rìa đảo và hướng cần câu ra ngoài biển mây!", empty_ids)
+	)
+	_player.fishing_bite_ready.connect(func() -> void: fishing_requested.emit())
+	_player.fishing_status_message.connect(func(msg: String) -> void:
+		var empty_ids: Array[StringName] = []
+		feedback_emitted.emit(msg, empty_ids)
 	)
 
 
@@ -901,7 +906,9 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 			AudioManager.play_sfx(&"pickup")
 			_spawn_fx(target_cell, Color(1.0, 0.90, 0.44))
 			var out_id: StringName = StringName(a_res.get("item_id", &""))
-			var ids: Array[StringName] = [out_id] if out_id != &"" else []
+			var ids: Array[StringName] = []
+			if out_id != &"":
+				ids.append(out_id)
 			_emit_feedback(a_msg, ids)
 		elif bool(a_res.get("started", false)):
 			AudioManager.play_sfx(&"ui_click")

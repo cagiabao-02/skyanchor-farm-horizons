@@ -740,6 +740,10 @@ func craft_recipe(recipe_id: StringName, current_balloon_tier: int = 1) -> Dicti
 
 	record_recipe_crafted(recipe_id)
 	recipe_crafted.emit(recipe_id)
+	if is_inside_tree():
+		var qm_cr: Node = get_node_or_null("/root/QuestManager")
+		if qm_cr != null:
+			qm_cr.call("record_action", "crafted", 1)
 	return {
 		"ok": true,
 		"message": msg,

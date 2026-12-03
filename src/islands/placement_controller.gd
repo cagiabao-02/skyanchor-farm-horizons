@@ -400,16 +400,29 @@ func interact_artisan(cell: Vector2i, day: int = -1, mins: int = -1) -> Dictiona
 				return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu %s." % out_name }
 			InventoryManager.add_item(ready_out, 1)
 			b.erase("processing")
+			if is_inside_tree():
+				var qm_art: Node = get_node_or_null("/root/QuestManager")
+				if qm_art != null:
+					qm_art.call("record_action", "artisan_collected", 1)
 			return { "ok": true, "collected": true, "item_id": ready_out, "message": "Thu được +1 %s!" % out_name }
 		var rem_mins: int = maxi(5, int(pd.get("ready_minute", m)) - m)
 		if int(pd.get("ready_day", d)) > d:
 			return { "ok": true, "busy": true, "message": "%s đang ủ %s (xong vào sáng mai)..." % [machine_name, out_name] }
 		return { "ok": true, "busy": true, "message": "%s đang ủ %s (còn ~%d phút)..." % [machine_name, out_name, rem_mins] }
 
-	if InventoryManager.count_item(in_id) < 1:
-		return { "ok": false, "message": "Cần 1 %s trong túi để cho vào %s." % [in_name, machine_name] }
+	var held_idx: int = InventoryManager.selected_hotbar_index
+	var held_slot: Dictionary = (
+		InventoryManager.bag_slots[held_idx]
+		if (held_idx >= 0 and held_idx < InventoryManager.bag_slots.size())
+		else {}
+	)
+	var held_id: StringName = StringName(held_slot.get("item_id", ""))
+	var held_count: int = int(held_slot.get("count", 0))
+	if held_id != in_id or held_count < 1:
+		return { "ok": false, "message": "Hãy cầm %s trên tay để cho vào %s." % [in_name, machine_name] }
 
-	InventoryManager.remove_item(in_id, 1)
+	if not InventoryManager.consume_from_slot(held_idx, 1):
+		return { "ok": false, "message": "Hãy cầm %s trên tay để cho vào %s." % [in_name, machine_name] }
 	var ready_day: int = d
 	var ready_min: int = m + dur_mins
 	if ready_min >= TimeManager.DAY_LIMIT_MINUTES:
@@ -520,7 +533,7 @@ func get_cell_prompt(cell: Vector2i) -> String:
 			if is_artisan_ready(cell):
 				return "[Chuột phải] Thu %s từ %s!" % [out_nm, label]
 			return "%s đang ủ %s..." % [label, out_nm]
-		return "[Chuột phải] Cho %s vào %s • [Rìu/Cuốc chim] Thu hồi" % [in_nm, label]
+		return "[Cầm %s + Chuột phải] Cho vào %s • [Rìu/Cuốc chim] Thu hồi" % [in_nm, label]
 	if is_placed_chest_at(cell) or get_placed_station_type(cell) >= 0:
 		return "[Chuột phải] Mở %s • [Rìu/Cuốc chim] Thu hồi" % label
 	return "[Chuột phải] Thu hồi %s" % label

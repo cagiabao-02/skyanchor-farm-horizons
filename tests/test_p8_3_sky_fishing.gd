@@ -84,4 +84,31 @@ func run() -> Dictionary:
 			all_in_range = false
 	_assert(all_in_range, "roll_reel_gain should always return 0..100")
 
+	# 6. Bite wait duration rolls strictly within 10..20 in-game minutes
+	var w_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	w_rng.seed = 20261204
+	var wait_ok: bool = true
+	for _w in range(50):
+		var wm: int = int(fishing_script.call("roll_bite_wait_minutes", w_rng))
+		if wm < 10 or wm > 20:
+			wait_ok = false
+	_assert(wait_ok, "roll_bite_wait_minutes should always return 10..20 minutes")
+
+	# 7. 10% line-snap chance at 100% energy triggers ~10% over 1000 rolls
+	var s_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	s_rng.seed = 20261205
+	var snaps: int = 0
+	for _s in range(1000):
+		if bool(fishing_script.call("roll_line_snapped", s_rng)):
+			snaps += 1
+	_assert(snaps >= 60 and snaps <= 140, "roll_line_snapped should average ~10%% (got %d/1000)" % snaps)
+
+	# 8. Directional cloud-cast validation: must cast outward off island edge, never inward onto land
+	_assert(bool(fishing_script.call("is_valid_cloud_cast", Vector2i(0, 8), Vector2i(-1, 8), 24, 16, 2)), "Standing on left edge casting left should be valid")
+	_assert(not bool(fishing_script.call("is_valid_cloud_cast", Vector2i(0, 8), Vector2i(1, 8), 24, 16, 3)), "Standing on left edge casting inward right onto grass must be rejected")
+	_assert(bool(fishing_script.call("is_valid_cloud_cast", Vector2i(23, 8), Vector2i(24, 8), 24, 16, 3)), "Standing on right edge casting right should be valid")
+	_assert(not bool(fishing_script.call("is_valid_cloud_cast", Vector2i(23, 8), Vector2i(22, 8), 24, 16, 2)), "Standing on right edge casting inward left must be rejected")
+	_assert(bool(fishing_script.call("is_valid_cloud_cast", Vector2i(10, 15), Vector2i(10, 16), 24, 16, 0)), "Standing on bottom edge casting down should be valid")
+	_assert(not bool(fishing_script.call("is_valid_cloud_cast", Vector2i(10, 15), Vector2i(10, 14), 24, 16, 1)), "Standing on bottom edge casting inward up must be rejected")
+
 	return { "passed": passed, "failed": failed, "errors": errors }

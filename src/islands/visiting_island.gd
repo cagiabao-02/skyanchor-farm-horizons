@@ -977,6 +977,30 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 	if _placement_controller.is_placed_chest_at(target_cell):
 		storage_requested.emit(_placement_controller.get_chest_id_at(target_cell))
 		return
+	if _placement_controller.is_artisan_machine_at(target_cell):
+		var a_res: Dictionary = _placement_controller.interact_artisan(target_cell)
+		var a_msg: String = String(a_res.get("message", ""))
+		if bool(a_res.get("collected", false)):
+			AudioManager.play_sfx(&"pickup")
+			var fx_a: ToolFeedbackEffect = ToolFeedbackEffect.new()
+			fx_a.accent_color = Color(1.0, 0.90, 0.44)
+			fx_a.global_position = GridConstants.cell_to_world_center(target_cell)
+			add_child(fx_a)
+			var out_id: StringName = StringName(a_res.get("item_id", &""))
+			var ids: Array[StringName] = [out_id] if out_id != &"" else []
+			_emit_feedback(a_msg, ids)
+		elif bool(a_res.get("started", false)):
+			AudioManager.play_sfx(&"ui_click")
+			var fx_s: ToolFeedbackEffect = ToolFeedbackEffect.new()
+			fx_s.accent_color = Color(0.86, 0.94, 0.68)
+			fx_s.global_position = GridConstants.cell_to_world_center(target_cell)
+			add_child(fx_s)
+			_emit_feedback(a_msg)
+		else:
+			if not bool(a_res.get("ok", false)):
+				AudioManager.play_sfx(&"error")
+			_emit_feedback(a_msg)
+		return
 	var st_type: int = _placement_controller.get_placed_station_type(target_cell)
 	if st_type >= 0:
 		crafting_requested.emit(st_type as RecipeData.StationType)

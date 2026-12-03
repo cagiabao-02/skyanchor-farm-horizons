@@ -89,7 +89,40 @@ func run() -> Dictionary:
 	_assert(bool(ism.call("is_watering_helper_hired")), "Restored snapshot recovers watering_helper_state.hired")
 	_assert(int((ism.get("watering_helper_state") as Dictionary).get("paid_day", 0)) == 11, "Restored snapshot recovers paid_day=11")
 
-	# 7. NPC script & texture load cleanly
+	# 7. Off-island background watering works when player visits expansion or flying islands
+	tm.set("day", 11)
+	tm.set("current_weather", TimeManager.WeatherType.SUNNY)
+	var home_inst: IslandInstance = ism.call("get_instance", IslandManager.HOME_INSTANCE_ID) as IslandInstance
+	home_inst.farm_plots = {
+		"4,4": { "tilled": true, "watered": false, "crop_id": "turnip", "stage": 0, "days_in_stage": 0, "empty_days": 0 },
+		"5,4": { "tilled": true, "watered": false, "crop_id": "", "stage": 0, "days_in_stage": 0, "empty_days": 0 },
+	}
+	# On Home Island: background ticker should NOT double-water
+	gm.set("current_island_id", IslandManager.HOME_INSTANCE_ID)
+	var bg_home: bool = bool(ism.call("tick_watering_helper_background", 25.0))
+	_assert(not bg_home, "Background watering should not run while player is on Home Island")
+
+	# On expansion island (e.g. home_west_workshop): Tí Mây keeps watering Home Island plots!
+	gm.set("current_island_id", "home_west_workshop")
+	var bg_exp: bool = bool(ism.call("tick_watering_helper_background", 25.0))
+	_assert(bg_exp, "Background watering should water a Home Island plot while player is on expansion island")
+	_assert(bool((home_inst.farm_plots["4,4"] as Dictionary).get("watered", false)), "Planted plot 4,4 should be watered in background")
+
+	# On a flying/visiting island: Tí Mây waters remaining plot 5,4
+	gm.set("current_island_id", "inst_forest_day11")
+	var bg_fly: bool = bool(ism.call("tick_watering_helper_background", 25.0))
+	_assert(bg_fly, "Background watering should also run while player is on a flying island")
+	_assert(bool((home_inst.farm_plots["5,4"] as Dictionary).get("watered", false)), "Tilled plot 5,4 should be watered in background")
+
+	# On rainy day: background watering skips (rainy umbrella idle!)
+	home_inst.farm_plots["6,4"] = { "tilled": true, "watered": false, "crop_id": "", "stage": 0, "days_in_stage": 0, "empty_days": 0 }
+	tm.set("current_weather", TimeManager.WeatherType.RAIN)
+	var bg_rain: bool = bool(ism.call("tick_watering_helper_background", 25.0))
+	_assert(not bg_rain, "Background watering should not run on rainy days")
+	tm.set("current_weather", TimeManager.WeatherType.SUNNY)
+	gm.set("current_island_id", IslandManager.HOME_INSTANCE_ID)
+
+	# 8. NPC script & texture load cleanly
 	var npc_script: Script = load("res://src/islands/watering_helper_npc.gd") as Script
 	var npc_tex: Texture2D = load("res://assets/sprites/npc/watering_helper.png") as Texture2D
 	_assert(npc_script != null and npc_tex != null, "watering_helper_npc.gd and watering_helper.png should load cleanly")

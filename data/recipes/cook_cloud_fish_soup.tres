@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"cook_cloud_fish_soup"
+display_name = "Canh Cá Mây"
+description = "Nấu từ Cá Mây Nhỏ và Củ cải. Ăn trực tiếp để hồi 65 Năng lượng."
+station = 3
+effect_type = 0
+ingredients = {
+&"fish_cloud_minnow": 1,
+&"crop_turnip": 1,
+&"material_wood": 1
+}
+coin_cost = 0
+output_item_id = &"food_cloud_fish_soup"
+output_count = 1
+target_tool_id = &""
+target_tier = 1

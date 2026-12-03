@@ -71,11 +71,28 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 3
 
-[node name="BuyTitle" type="Label" parent="Center/Panel/VBox/Columns/BuyCol"]
+[node name="BuyTabRow" type="HBoxContainer" parent="Center/Panel/VBox/Columns/BuyCol"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_constants/separation = 4
+
+[node name="TabShopBtn" type="Button" parent="Center/Panel/VBox/Columns/BuyCol/BuyTabRow"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
 text = "Cửa hàng"
-horizontal_alignment = 1
+
+[node name="TabRanchBtn" type="Button" parent="Center/Panel/VBox/Columns/BuyCol/BuyTabRow"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+text = "Thú nuôi (0/6)"
 
 [node name="BuyScroll" type="ScrollContainer" parent="Center/Panel/VBox/Columns/BuyCol"]
 layout_mode = 2

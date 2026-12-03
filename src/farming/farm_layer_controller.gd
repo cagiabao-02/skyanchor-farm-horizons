@@ -233,12 +233,17 @@ func get_cell_prompt(cell: Vector2i) -> String:
 
 func _on_day_started(_new_day: int) -> void:
 	var is_raining: bool = TimeManager.current_weather == TimeManager.WeatherType.RAIN
-	for cell in plots.keys():
+	for cell in plots.keys().duplicate():
 		var plot: FarmPlotData = plots[cell] as FarmPlotData
 		if plot == null:
+			plots.erase(cell)
 			continue
 		var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id) if plot.has_crop() else null
 		plot.advance_day(crop_data)
+		if not plot.tilled:
+			plots.erase(cell)
+			_refresh_cell_visual(cell)
+			continue
 		if is_raining and plot.tilled:
 			plot.watered = true
 		_refresh_cell_visual(cell)

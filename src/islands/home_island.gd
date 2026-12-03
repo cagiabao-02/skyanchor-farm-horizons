@@ -11,6 +11,7 @@ signal storage_requested(chest_id: String)
 signal shop_requested()
 signal crafting_requested(station: RecipeData.StationType)
 signal merchant_requested()
+signal helper_interact_requested()
 signal fishing_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
@@ -84,6 +85,7 @@ var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
 var _merchant_prop: InteractableProp = null
 var _merchant_sprite: Sprite2D = null
+var _helper_npc: WateringHelperNPC = null
 var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
@@ -490,6 +492,23 @@ func _build_props_and_interactables() -> void:
 	if not IslandManager.animals_changed.is_connected(_sync_home_animals):
 		IslandManager.animals_changed.connect(_sync_home_animals)
 
+	# 2c. Hired Watering Helper NPC ("Tí Mây", unlocks Summer Day 1 + Balloon Tier 2)
+	_helper_npc = WateringHelperNPC.new()
+	_helper_npc.setup_helper(_farm_controller)
+	_helper_npc.interacted.connect(_on_prop_interacted)
+	_helper_npc.plot_watered.connect(func(_cell: Vector2i) -> void:
+		var inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+		if inst != null and _farm_controller != null:
+			inst.farm_plots = _farm_controller.export_plots_dict()
+	)
+	_entities.add_child(_helper_npc)
+	if not IslandManager.watering_helper_changed.is_connected(_refresh_helper_presence):
+		IslandManager.watering_helper_changed.connect(_refresh_helper_presence)
+	if not TimeManager.weather_changed.is_connected(_on_weather_changed_for_helper):
+		TimeManager.weather_changed.connect(_on_weather_changed_for_helper)
+	if not TimeManager.day_started.is_connected(_on_day_started_for_helper):
+		TimeManager.day_started.connect(_on_day_started_for_helper)
+
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
@@ -837,6 +856,19 @@ func _refresh_merchant_presence() -> void:
 			_merchant_prop.remove_from_group("interactable")
 
 
+func _refresh_helper_presence() -> void:
+	if _helper_npc != null and is_instance_valid(_helper_npc):
+		_helper_npc.refresh_presence()
+
+
+func _on_weather_changed_for_helper(_w: int) -> void:
+	_refresh_helper_presence()
+
+
+func _on_day_started_for_helper(_d: int) -> void:
+	_refresh_helper_presence()
+
+
 func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
 	if not message.is_empty():
 		feedback_emitted.emit(message, item_ids)
@@ -866,6 +898,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"sky_merchant":
 		merchant_requested.emit()
+		return
+	if prop_id == &"watering_helper":
+		helper_interact_requested.emit()
 		return
 	if prop_id == &"broken_bridge_west":
 		_request_bridge_repair(&"west_workshop")

@@ -77,6 +77,7 @@ var _is_traveling: bool = false
 var _pending_bridge_key: StringName = &""
 var _pending_bridge_travel_id: String = ""
 var _pending_bridge_travel_name: String = ""
+var _pending_helper_action: String = "" # "hire" or "dismiss"
 var _pending_pause_action: StringName = &""
 
 
@@ -187,6 +188,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.shop_requested.connect(func() -> void: _shop_ui.open_shop())
 		home.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 		home.merchant_requested.connect(func() -> void: _merchant_ui.open_merchant())
+		home.helper_interact_requested.connect(_on_helper_interact_requested)
 		home.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing())
 		home.bridge_repair_requested.connect(_on_bridge_repair_requested)
 		home.bridge_travel_requested.connect(_on_bridge_travel_requested)
@@ -915,16 +917,98 @@ func _close_bridge_confirm() -> void:
 	_pending_bridge_key = &""
 	_pending_bridge_travel_id = ""
 	_pending_bridge_travel_name = ""
+	_pending_helper_action = ""
 	if _bridge_confirm_overlay.visible:
 		_bridge_confirm_overlay.visible = false
 		GameManager.pop_control_lock()
+
+
+func _on_helper_interact_requested() -> void:
+	if _bridge_confirm_overlay.visible or _is_traveling or _is_sleeping:
+		return
+	_pending_bridge_key = &""
+	_pending_bridge_travel_id = ""
+	_pending_bridge_travel_name = ""
+
+	for child in _bridge_cost_box.get_children():
+		child.queue_free()
+
+	var hired: bool = IslandManager.is_watering_helper_hired()
+	var wage: int = IslandManager.get_watering_helper_daily_wage(TimeManager.current_weather)
+	var is_rain: bool = TimeManager.current_weather == TimeManager.WeatherType.RAIN
+	var is_snow: bool = TimeManager.current_weather == TimeManager.WeatherType.SNOW
+
+	var desc: Label = Label.new()
+	desc.add_theme_font_size_override("font_size", 10)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(240, 0)
+	desc.add_theme_color_override("font_color", Color(0.32, 0.20, 0.16, 1.0))
+
+	if not hired:
+		_pending_helper_action = "hire"
+		_bridge_confirm_label.text = "Thuê Tí Mây tưới cây?"
+		var weather_note: String = " (Hôm nay thời tiết đặc biệt: %d Xu/ngày)" % wage if is_snow else " (có thể tăng giá vào thời tiết đặc biệt)"
+		desc.text = "Tí Mây sẽ tự tìm ô đất đã xới để tưới mỗi 10–20 phút.\nPhí tự trừ mỗi sáng%s." % weather_note
+		_bridge_cost_box.add_child(desc)
+
+		var already_paid: bool = int(IslandManager.watering_helper_state.get("paid_day", 0)) >= TimeManager.day
+		var can_afford: bool = already_paid or InventoryManager.coins >= wage
+		var coin_row: HBoxContainer = HBoxContainer.new()
+		coin_row.add_theme_constant_override("separation", 5)
+		var coin_icon: TextureRect = TextureRect.new()
+		coin_icon.texture = COIN_ICON_TEX
+		coin_icon.custom_minimum_size = Vector2(14, 14)
+		coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		coin_row.add_child(coin_icon)
+		var coin_lbl: Label = Label.new()
+		coin_lbl.add_theme_font_size_override("font_size", 11)
+		coin_lbl.text = "Đã trả công hôm nay (0 Xu)" if already_paid else "%d / %d Xu" % [InventoryManager.coins, wage]
+		coin_lbl.add_theme_color_override("font_color", Color(0.20, 0.48, 0.26, 1.0) if can_afford else Color(0.72, 0.22, 0.20, 1.0))
+		coin_row.add_child(coin_lbl)
+		_bridge_cost_box.add_child(coin_row)
+
+		_bridge_confirm_ok_btn.disabled = not can_afford
+		_bridge_confirm_ok_btn.text = "Thuê ngay" if can_afford else "Chưa đủ Xu"
+	else:
+		_pending_helper_action = "dismiss"
+		_bridge_confirm_label.text = "Hợp đồng Tí Mây (%d Xu/ngày)" % wage
+		if is_rain:
+			desc.text = "\"Trời mưa rồi nhưng hợp đồng vẫn tính lương theo ngày nha, hihi~\"\nBạn có muốn dừng thuê từ ngày mai không?"
+		else:
+			desc.text = "Tí Mây đang tự tưới vườn mỗi 10–20 phút.\nBạn có muốn dừng thuê từ ngày mai không?"
+		_bridge_cost_box.add_child(desc)
+		_bridge_confirm_ok_btn.disabled = false
+		_bridge_confirm_ok_btn.text = "Dừng thuê"
+
+	_bridge_confirm_overlay.visible = true
+	GameManager.push_control_lock()
 
 
 func _on_bridge_confirm_ok() -> void:
 	var key: StringName = _pending_bridge_key
 	var travel_id: String = _pending_bridge_travel_id
 	var travel_name: String = _pending_bridge_travel_name
+	var helper_action: String = _pending_helper_action
 	_close_bridge_confirm()
+
+	if helper_action == "hire":
+		var h_res: Dictionary = IslandManager.hire_watering_helper(TimeManager.day, TimeManager.current_weather)
+		var h_msg: String = String(h_res.get("message", ""))
+		if bool(h_res.get("ok", false)):
+			AudioManager.play_sfx(&"coin")
+		else:
+			AudioManager.play_sfx(&"error")
+		var no_items: Array[StringName] = []
+		_on_feedback_emitted(h_msg, no_items)
+		return
+
+	if helper_action == "dismiss":
+		var d_res: Dictionary = IslandManager.dismiss_watering_helper()
+		AudioManager.play_sfx(&"ui_click")
+		var no_items: Array[StringName] = []
+		_on_feedback_emitted(String(d_res.get("message", "")), no_items)
+		return
 
 	if not travel_id.is_empty():
 		_cross_bridge_to(travel_id, travel_name)

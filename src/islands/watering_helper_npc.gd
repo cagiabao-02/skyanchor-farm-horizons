@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 			_state = "idle"
 			if _sprite != null:
 				_sprite.flip_h = false
-				_sprite.frame = 0
+				_apply_idle_frame()
 			_update_ambient_chatter(delta, false)
 		return
 
@@ -172,7 +172,7 @@ func _process(delta: float) -> void:
 	match _state:
 		"idle":
 			if _sprite != null:
-				_sprite.frame = 0
+				_apply_idle_frame()
 			_update_ambient_chatter(delta, true)
 			var mins_per_sec: float = float(TimeManager.minutes_per_tick) / maxf(0.05, TimeManager.seconds_per_tick)
 			var mins_elapsed: float = delta * mins_per_sec
@@ -225,7 +225,7 @@ func _process(delta: float) -> void:
 					_state = "idle"
 		"resting":
 			if _sprite != null:
-				_sprite.frame = 0
+				_apply_idle_frame()
 			_show_bubble(_rest_text, -22.0 + sin(_anim_time * 2.5) * 1.0)
 			var r_mins_per_sec: float = float(TimeManager.minutes_per_tick) / maxf(0.05, TimeManager.seconds_per_tick)
 			_rest_minutes_left -= delta * r_mins_per_sec
@@ -242,6 +242,13 @@ func _process(delta: float) -> void:
 				if _sprite != null:
 					_sprite.flip_h = false
 					_sprite.frame = 0
+
+
+func _apply_idle_frame() -> void:
+	if _sprite == null:
+		return
+	const IDLE_SEQ: Array[int] = [0, 0, 6, 6, 0, 7, 6, 0]
+	_sprite.frame = IDLE_SEQ[int(_anim_time * 2.4) % IDLE_SEQ.size()]
 
 
 func _step_toward(dest: Vector2, delta: float) -> bool:

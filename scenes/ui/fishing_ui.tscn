@@ -21,7 +21,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(236, 66)
+custom_minimum_size = Vector2(236, 92)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel"]
@@ -57,6 +57,27 @@ offset_top = 1.0
 offset_right = 10.0
 offset_bottom = 13.0
 color = Color(0.95, 0.34, 0.3, 1)
+
+[node name="ProgressLabel" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.2, 0.16, 1)
+theme_override_font_sizes/font_size = 8
+text = "Năng lượng kéo cần: 0%"
+horizontal_alignment = 1
+
+[node name="ProgressTrack" type="ColorRect" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(200, 10)
+layout_mode = 2
+size_flags_horizontal = 4
+color = Color(0.36, 0.26, 0.22, 1)
+
+[node name="ProgressFill" type="ColorRect" parent="Center/Panel/VBox/ProgressTrack"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 1.0
+offset_bottom = 9.0
+color = Color(0.92, 0.78, 0.34, 1)
 
 [node name="HintLabel" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2

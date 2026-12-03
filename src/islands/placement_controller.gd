@@ -148,6 +148,30 @@ const PLACEABLE_SPECS: Dictionary = {
 		"is_chest": false,
 		"station_type": RecipeData.StationType.UPGRADE_BENCH,
 	},
+	&"station_cheese_press": {
+		"tex": "res://assets/sprites/buildings/station_cheese_press.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -5),
+		"solid": true,
+		"col_size": Vector2(14, 10),
+		"z_index": 0,
+		"is_chest": false,
+		"artisan_input": &"animal_milk",
+		"artisan_output": &"artisan_cheese",
+		"artisan_minutes": 180,
+	},
+	&"station_mayo_maker": {
+		"tex": "res://assets/sprites/buildings/station_mayo_maker.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -5),
+		"solid": true,
+		"col_size": Vector2(14, 10),
+		"z_index": 0,
+		"is_chest": false,
+		"artisan_input": &"animal_egg",
+		"artisan_output": &"artisan_mayo",
+		"artisan_minutes": 120,
+	},
 }
 
 var buildable_rect: Rect2i = Rect2i(1, 1, 18, 10)
@@ -158,6 +182,7 @@ var _island_instance: IslandInstance = null
 var _placed_nodes: Dictionary = {} # Vector2i -> Node2D
 var _placed_sprites: Dictionary = {} # Vector2i -> Sprite2D
 var _placed_ids: Dictionary = {} # Vector2i -> StringName
+var _artisan_badges: Dictionary = {} # Vector2i -> Label
 var _glow_entries: Array[Dictionary] = [] # { "sprite": Sprite2D, "color": Color, "base_scale": float, "phase": float }
 var _glow_time: float = 0.0
 var _blocked_checker: Callable
@@ -207,28 +232,57 @@ static func _get_add_material() -> CanvasItemMaterial:
 
 
 func _process(delta: float) -> void:
-	if _glow_entries.is_empty():
-		return
 	_glow_time += delta
 	var tm: Node = get_node_or_null("/root/TimeManager")
+	var cur_day: int = int(tm.get("day")) if (tm != null and tm.get("day") != null) else 1
 	var mins: int = int(tm.get("minutes_in_day")) if (tm != null and tm.get("minutes_in_day") != null) else 720
-	var night_alpha: float = compute_night_glow_alpha(mins)
-	for i in range(_glow_entries.size() - 1, -1, -1):
-		var entry: Dictionary = _glow_entries[i]
-		var g_spr: Sprite2D = entry["sprite"] as Sprite2D
-		if g_spr == null or not is_instance_valid(g_spr):
-			_glow_entries.remove_at(i)
+	if not _glow_entries.is_empty():
+		var night_alpha: float = compute_night_glow_alpha(mins)
+		for i in range(_glow_entries.size() - 1, -1, -1):
+			var entry: Dictionary = _glow_entries[i]
+			var g_spr: Sprite2D = entry["sprite"] as Sprite2D
+			if g_spr == null or not is_instance_valid(g_spr):
+				_glow_entries.remove_at(i)
+				continue
+			if night_alpha <= 0.01:
+				g_spr.visible = false
+				continue
+			g_spr.visible = true
+			var phase: float = float(entry["phase"])
+			var flicker: float = 1.0 + sin(_glow_time * 5.2 + phase) * 0.06 + sin(_glow_time * 11.7 + phase * 1.7) * 0.03
+			var base_s: float = float(entry["base_scale"])
+			g_spr.scale = Vector2(base_s * flicker, base_s * flicker)
+			var col: Color = entry["color"] as Color
+			g_spr.modulate = Color(col.r, col.g, col.b, clampf(night_alpha * 0.68 * flicker, 0.0, 0.85))
+
+	# Update Artisan Machine wobble & ready star badges
+	for cell_v in _artisan_badges.keys():
+		var cell: Vector2i = cell_v as Vector2i
+		var badge: Label = _artisan_badges[cell] as Label
+		var spr: Sprite2D = _placed_sprites.get(cell, null) as Sprite2D
+		if badge == null or not is_instance_valid(badge):
 			continue
-		if night_alpha <= 0.01:
-			g_spr.visible = false
-			continue
-		g_spr.visible = true
-		var phase: float = float(entry["phase"])
-		var flicker: float = 1.0 + sin(_glow_time * 5.2 + phase) * 0.06 + sin(_glow_time * 11.7 + phase * 1.7) * 0.03
-		var base_s: float = float(entry["base_scale"])
-		g_spr.scale = Vector2(base_s * flicker, base_s * flicker)
-		var col: Color = entry["color"] as Color
-		g_spr.modulate = Color(col.r, col.g, col.b, clampf(night_alpha * 0.68 * flicker, 0.0, 0.85))
+		var b_entry: Dictionary = _get_building_entry(cell)
+		var proc: Variant = b_entry.get("processing", null)
+		if not (proc is Dictionary) or (proc as Dictionary).is_empty():
+			badge.visible = false
+			if spr != null and is_instance_valid(spr):
+				spr.scale = Vector2.ONE
+		elif is_artisan_ready(cell, cur_day, mins):
+			badge.text = "★"
+			badge.add_theme_color_override("font_color", Color(1.0, 0.90, 0.34, 1.0))
+			badge.position.y = -24.0 + sin(_glow_time * 4.0) * 1.5
+			badge.visible = true
+			if spr != null and is_instance_valid(spr):
+				spr.scale = Vector2.ONE
+		else:
+			badge.text = "…"
+			badge.add_theme_color_override("font_color", Color(0.95, 0.92, 0.82, 0.95))
+			badge.position.y = -22.0
+			badge.visible = true
+			if spr != null and is_instance_valid(spr):
+				var wob: float = sin(_glow_time * 9.0 + float(cell.x)) * 0.06
+				spr.scale = Vector2(1.0 + wob, 1.0 - wob)
 
 
 static func is_placeable_item(item_id: StringName) -> bool:
@@ -286,6 +340,95 @@ func get_placed_station_type(cell: Vector2i) -> int:
 	return -1
 
 
+func is_artisan_machine_at(cell: Vector2i) -> bool:
+	var item_id: StringName = get_placed_item_id(cell)
+	if item_id == &"" or not PLACEABLE_SPECS.has(item_id):
+		return false
+	return PLACEABLE_SPECS[item_id].has("artisan_input")
+
+
+func _get_building_entry(cell: Vector2i) -> Dictionary:
+	if _island_instance == null:
+		return {}
+	for b in _island_instance.buildings:
+		if b is Dictionary and int((b as Dictionary).get("x", -9999)) == cell.x and int((b as Dictionary).get("y", -9999)) == cell.y:
+			return b as Dictionary
+	return {}
+
+
+func is_artisan_ready(cell: Vector2i, day: int = -1, mins: int = -1) -> bool:
+	var b: Dictionary = _get_building_entry(cell)
+	var proc: Variant = b.get("processing", null)
+	if not (proc is Dictionary) or (proc as Dictionary).is_empty():
+		return false
+	var pd: Dictionary = proc as Dictionary
+	var d: int = day if day > 0 else TimeManager.day
+	var m: int = mins if mins >= 0 else TimeManager.minutes_in_day
+	var r_day: int = int(pd.get("ready_day", 1))
+	var r_min: int = int(pd.get("ready_minute", 0))
+	return d > r_day or (d == r_day and m >= r_min)
+
+
+func interact_artisan(cell: Vector2i, day: int = -1, mins: int = -1) -> Dictionary:
+	if not is_artisan_machine_at(cell):
+		return { "ok": false, "message": "" }
+	var item_id: StringName = get_placed_item_id(cell)
+	var spec: Dictionary = PLACEABLE_SPECS[item_id]
+	var in_id: StringName = spec["artisan_input"] as StringName
+	var out_id: StringName = spec["artisan_output"] as StringName
+	var dur_mins: int = int(spec.get("artisan_minutes", 120))
+	var machine_data: ItemData = InventoryManager.get_item_data(item_id)
+	var in_data: ItemData = InventoryManager.get_item_data(in_id)
+	var out_data: ItemData = InventoryManager.get_item_data(out_id)
+	var machine_name: String = machine_data.display_name if machine_data != null else String(item_id)
+	var in_name: String = in_data.display_name if in_data != null else String(in_id)
+	var out_name: String = out_data.display_name if out_data != null else String(out_id)
+
+	var d: int = day if day > 0 else TimeManager.day
+	var m: int = mins if mins >= 0 else TimeManager.minutes_in_day
+	var b: Dictionary = _get_building_entry(cell)
+	if b.is_empty():
+		return { "ok": false, "message": "" }
+
+	var proc: Variant = b.get("processing", null)
+	if proc is Dictionary and not (proc as Dictionary).is_empty():
+		var pd: Dictionary = proc as Dictionary
+		if is_artisan_ready(cell, d, m):
+			var ready_out: StringName = StringName(pd.get("output_id", String(out_id)))
+			if not InventoryManager.can_add_item(ready_out, 1):
+				InventoryManager.inventory_full.emit(ready_out)
+				return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu %s." % out_name }
+			InventoryManager.add_item(ready_out, 1)
+			b.erase("processing")
+			return { "ok": true, "collected": true, "item_id": ready_out, "message": "Thu được +1 %s!" % out_name }
+		var rem_mins: int = maxi(5, int(pd.get("ready_minute", m)) - m)
+		if int(pd.get("ready_day", d)) > d:
+			return { "ok": true, "busy": true, "message": "%s đang ủ %s (xong vào sáng mai)..." % [machine_name, out_name] }
+		return { "ok": true, "busy": true, "message": "%s đang ủ %s (còn ~%d phút)..." % [machine_name, out_name, rem_mins] }
+
+	if InventoryManager.count_item(in_id) < 1:
+		return { "ok": false, "message": "Cần 1 %s trong túi để cho vào %s." % [in_name, machine_name] }
+
+	InventoryManager.remove_item(in_id, 1)
+	var ready_day: int = d
+	var ready_min: int = m + dur_mins
+	if ready_min >= TimeManager.DAY_LIMIT_MINUTES:
+		ready_day = d + 1
+		ready_min = TimeManager.START_MINUTES
+	b["processing"] = {
+		"output_id": String(out_id),
+		"ready_day": ready_day,
+		"ready_minute": ready_min,
+	}
+	var hrs: int = maxi(1, int(dur_mins / 60))
+	return {
+		"ok": true,
+		"started": true,
+		"item_id": in_id,
+		"message": "Đã cho %s vào %s! Xong sau %d giờ." % [in_name, machine_name, hrs],
+	}
+
+
 func add_buildable_rect(rect: Rect2i) -> void:
 	if not extra_buildable_rects.has(rect):
 		extra_buildable_rects.append(rect)
@@ -340,6 +483,11 @@ func try_remove(cell: Vector2i) -> Dictionary:
 	var chest_id: String = get_chest_id_at(cell) if removing_chest else ""
 	if removing_chest and not InventoryManager.is_chest_empty(chest_id):
 		return { "ok": false, "message": "Rương vẫn còn vật phẩm bên trong! Hãy lấy hết đồ ra trước khi thu hồi." }
+	if is_artisan_machine_at(cell):
+		var b_chk: Dictionary = _get_building_entry(cell)
+		var p_chk: Variant = b_chk.get("processing", null)
+		if p_chk is Dictionary and not (p_chk as Dictionary).is_empty():
+			return { "ok": false, "message": "Máy đang chế biến hoặc còn thành phẩm! Hãy thu hoạch xong trước khi thu hồi." }
 	if not InventoryManager.can_add_item(item_id, 1):
 		InventoryManager.inventory_full.emit(item_id)
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hồi." }
@@ -360,6 +508,19 @@ func get_cell_prompt(cell: Vector2i) -> String:
 	var item_id: StringName = _placed_ids[cell] as StringName
 	var data: ItemData = InventoryManager.get_item_data(item_id)
 	var label: String = data.display_name if data != null else String(item_id)
+	if is_artisan_machine_at(cell):
+		var spec: Dictionary = PLACEABLE_SPECS[item_id]
+		var in_d: ItemData = InventoryManager.get_item_data(spec["artisan_input"] as StringName)
+		var out_d: ItemData = InventoryManager.get_item_data(spec["artisan_output"] as StringName)
+		var in_nm: String = in_d.display_name if in_d != null else String(spec["artisan_input"])
+		var out_nm: String = out_d.display_name if out_d != null else String(spec["artisan_output"])
+		var b: Dictionary = _get_building_entry(cell)
+		var proc: Variant = b.get("processing", null)
+		if proc is Dictionary and not (proc as Dictionary).is_empty():
+			if is_artisan_ready(cell):
+				return "[Chuột phải] Thu %s từ %s!" % [out_nm, label]
+			return "%s đang ủ %s..." % [label, out_nm]
+		return "[Chuột phải] Cho %s vào %s • [Rìu/Cuốc chim] Thu hồi" % [in_nm, label]
 	if is_placed_chest_at(cell) or get_placed_station_type(cell) >= 0:
 		return "[Chuột phải] Mở %s • [Rìu/Cuốc chim] Thu hồi" % label
 	return "[Chuột phải] Thu hồi %s" % label
@@ -373,6 +534,7 @@ func load_from_instance(instance: IslandInstance) -> void:
 	_placed_nodes.clear()
 	_placed_sprites.clear()
 	_placed_ids.clear()
+	_artisan_badges.clear()
 	_glow_entries.clear()
 
 	_island_instance = instance
@@ -425,6 +587,20 @@ func _spawn_placed_node(cell: Vector2i, item_id: StringName) -> void:
 			"phase": float(cell.x * 1.37 + cell.y * 2.19),
 		})
 
+	if spec.has("artisan_input"):
+		var badge: Label = Label.new()
+		badge.name = "ArtisanBadge"
+		badge.position = Vector2(-10.0, -24.0)
+		badge.size = Vector2(20.0, 12.0)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.add_theme_font_size_override("font_size", 10)
+		badge.add_theme_color_override("font_shadow_color", Color(0.15, 0.10, 0.10, 0.9))
+		badge.add_theme_constant_override("shadow_offset_x", 1)
+		badge.add_theme_constant_override("shadow_offset_y", 1)
+		badge.visible = false
+		node.add_child(badge)
+		_artisan_badges[cell] = badge
+
 	if is_solid:
 		var col: CollisionShape2D = CollisionShape2D.new()
 		var shp: RectangleShape2D = RectangleShape2D.new()
@@ -453,6 +629,7 @@ func _despawn_placed_node(cell: Vector2i) -> void:
 		_placed_nodes.erase(cell)
 	_placed_sprites.erase(cell)
 	_placed_ids.erase(cell)
+	_artisan_badges.erase(cell)
 	if was_fence:
 		_refresh_fence_and_neighbors(cell)
 

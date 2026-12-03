@@ -74,4 +74,14 @@ func run() -> Dictionary:
 		if inst != null:
 			inst.free()
 
+	# 5. FishingUI reel energy gain rolls strictly within 0..100%
+	var g_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	g_rng.seed = 20261203
+	var all_in_range: bool = true
+	for _k in range(50):
+		var g: int = int(fishing_script.call("roll_reel_gain", g_rng))
+		if g < 0 or g > 100:
+			all_in_range = false
+	_assert(all_in_range, "roll_reel_gain should always return 0..100")
+
 	return { "passed": passed, "failed": failed, "errors": errors }

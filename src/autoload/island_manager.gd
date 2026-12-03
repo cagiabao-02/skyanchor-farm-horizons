@@ -90,12 +90,19 @@ var home_animals: Array[Dictionary] = []
 var watering_helper_state: Dictionary = { "hired": false, "paid_day": 0 }
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
+var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _helper_bg_minutes_left: float = 12.0
+var _helper_bg_plots_since_rest: int = 0
+var _helper_bg_rest_minutes_left: float = 0.0
 
 
 func _ready() -> void:
+	_helper_bg_rng.randomize()
 	load_island_registry()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(TimeManager.day)
+	if not TimeManager.time_changed.is_connected(_on_time_changed):
+		TimeManager.time_changed.connect(_on_time_changed)
 	if not TimeManager.hour_changed.is_connected(_on_hour_changed):
 		TimeManager.hour_changed.connect(_on_hour_changed)
 	if not TimeManager.day_started.is_connected(_on_day_started):
@@ -230,6 +237,7 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	merchant_orders.clear()
 	home_animals.clear()
 	watering_helper_state = { "hired": false, "paid_day": 0 }
+	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
 	animals_changed.emit()
@@ -251,6 +259,7 @@ func _ensure_home_instance() -> void:
 func _on_day_started(new_day: int) -> void:
 	_advance_unloaded_island_crops()
 	advance_animals_new_day()
+	_reset_helper_bg_timers()
 	var helper_msg: String = process_watering_helper_new_day(new_day, TimeManager.current_weather)
 	if not helper_msg.is_empty():
 		_log_notification(new_day, TimeManager.START_HOUR, "helper", helper_msg)
@@ -874,3 +883,73 @@ func process_watering_helper_new_day(day: int, weather: int) -> String:
 	if weather == TimeManager.WeatherType.SNOW:
 		return "Đã trừ %d Xu (phụ phí ngày tuyết) tiền thuê Tí Mây tưới cây hôm nay." % wage
 	return "Đã trừ %d Xu tiền thuê Tí Mây tưới cây hôm nay." % wage
+
+
+func _reset_helper_bg_timers() -> void:
+	_helper_bg_minutes_left = _helper_bg_rng.randf_range(10.0, 20.0)
+	_helper_bg_plots_since_rest = 0
+	_helper_bg_rest_minutes_left = 0.0
+
+
+func _on_time_changed(_day: int, _hour: int, _minute: int) -> void:
+	tick_watering_helper_background(float(TimeManager.minutes_per_tick))
+
+
+## Continues watering Home Island farm plots in the background while the player
+## is away on any expansion island or visiting/flying island.
+func tick_watering_helper_background(elapsed_game_minutes: float) -> bool:
+	if elapsed_game_minutes <= 0.0:
+		return false
+	if not is_watering_helper_hired() or not is_watering_helper_unlocked(TimeManager.day):
+		return false
+	if TimeManager.current_weather == TimeManager.WeatherType.RAIN:
+		return false
+	var gm: Node = get_node_or_null("/root/GameManager")
+	var current_id: String = String(gm.get("current_island_id")) if gm != null else HOME_INSTANCE_ID
+	if current_id == HOME_INSTANCE_ID:
+		return false
+
+	if _helper_bg_rest_minutes_left > 0.0:
+		_helper_bg_rest_minutes_left = maxf(0.0, _helper_bg_rest_minutes_left - elapsed_game_minutes)
+		return false
+
+	_helper_bg_minutes_left -= elapsed_game_minutes
+	if _helper_bg_minutes_left > 0.0:
+		return false
+
+	var watered_any: bool = _water_one_home_plot_in_background()
+	_helper_bg_minutes_left = _helper_bg_rng.randf_range(10.0, 20.0)
+	if watered_any:
+		_helper_bg_plots_since_rest += 1
+		if _helper_bg_plots_since_rest >= 5:
+			_helper_bg_plots_since_rest = 0
+			if _helper_bg_rng.randf() < 0.30:
+				_helper_bg_rest_minutes_left = 30.0
+	return watered_any
+
+
+func _water_one_home_plot_in_background() -> bool:
+	var home_inst: IslandInstance = get_instance(HOME_INSTANCE_ID)
+	if home_inst == null or home_inst.farm_plots.is_empty():
+		return false
+	var fallback_key: String = ""
+	for k in home_inst.farm_plots.keys():
+		var raw: Variant = home_inst.farm_plots[k]
+		if not (raw is Dictionary):
+			continue
+		var pd: Dictionary = raw as Dictionary
+		if not bool(pd.get("tilled", false)) or bool(pd.get("watered", false)):
+			continue
+		# Prefer watering planted crops first, fall back to empty tilled soil
+		if not String(pd.get("crop_id", "")).is_empty():
+			pd["watered"] = true
+			home_inst.farm_plots[k] = pd
+			return true
+		if fallback_key.is_empty():
+			fallback_key = String(k)
+	if not fallback_key.is_empty():
+		var fb: Dictionary = home_inst.farm_plots[fallback_key] as Dictionary
+		fb["watered"] = true
+		home_inst.farm_plots[fallback_key] = fb
+		return true
+	return false

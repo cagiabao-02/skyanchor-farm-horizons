@@ -325,8 +325,36 @@ func _refresh_buy_list() -> void:
 		for data in others:
 			_add_buy_item_row(data)
 
-	# Livestock section (Chicken, Cow)
-	_add_buy_section_header("— Chăn nuôi Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), IslandManager.MAX_HOME_ANIMALS])
+	# Livestock section (Chicken, Cow + Coop Expansion + Pet Renaming)
+	var max_animals: int = IslandManager.get_max_home_animals()
+	_add_buy_section_header("— Chăn nuôi Đảo Nhà (%d/%d) —" % [IslandManager.home_animals.size(), max_animals])
+
+	if not IslandManager.is_coop_expanded():
+		var exp_card: PanelContainer = PanelContainer.new()
+		exp_card.add_theme_stylebox_override("panel", _sb_row)
+		var exp_row: HBoxContainer = HBoxContainer.new()
+		exp_row.add_theme_constant_override("separation", 5)
+		exp_card.add_child(exp_row)
+		var exp_lbl: Label = Label.new()
+		exp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		exp_lbl.add_theme_font_size_override("font_size", 9)
+		exp_lbl.add_theme_color_override("font_color", Color(0.55, 0.34, 0.12, 1.0))
+		exp_lbl.text = "★ Mở rộng Chuồng (6→10 bé) • %d Xu" % IslandManager.COOP_EXPANSION_COST
+		exp_row.add_child(exp_lbl)
+		var exp_btn: Button = Button.new()
+		exp_btn.custom_minimum_size = Vector2(54, 18)
+		exp_btn.focus_mode = Control.FOCUS_NONE
+		exp_btn.add_theme_font_size_override("font_size", 8)
+		exp_btn.text = "Nâng cấp"
+		exp_btn.disabled = InventoryManager.coins < IslandManager.COOP_EXPANSION_COST
+		exp_btn.pressed.connect(func() -> void:
+			var res: Dictionary = IslandManager.buy_coop_expansion()
+			_info_label.text = String(res.get("message", ""))
+			AudioManager.play_sfx(&"coin" if bool(res.get("ok", false)) else &"error")
+			_refresh()
+		)
+		exp_row.add_child(exp_btn)
+		_buy_list.add_child(exp_card)
 
 	var animal_icons: Dictionary = {
 		"chicken": preload("res://assets/sprites/animals/animal_chicken.png"),
@@ -339,7 +367,7 @@ func _refresh_buy_list() -> void:
 	for sp in ["chicken", "cow"]:
 		var spec: Dictionary = IslandManager.ANIMAL_SPECS[sp]
 		var price: int = int(spec["price"])
-		var full_animals: bool = IslandManager.home_animals.size() >= IslandManager.MAX_HOME_ANIMALS
+		var full_animals: bool = IslandManager.home_animals.size() >= max_animals
 
 		var a_card: PanelContainer = PanelContainer.new()
 		a_card.add_theme_stylebox_override("panel", _sb_row)
@@ -378,6 +406,49 @@ func _refresh_buy_list() -> void:
 		)
 		a_row.add_child(a_btn)
 		_buy_list.add_child(a_card)
+
+	if not IslandManager.home_animals.is_empty():
+		_add_buy_section_header("— Đặt tên vật nuôi —")
+		for a_v in IslandManager.home_animals:
+			if not (a_v is Dictionary):
+				continue
+			var ad: Dictionary = a_v as Dictionary
+			var a_uid: String = String(ad.get("uid", ""))
+			var cur_nm: String = String(ad.get("name", ""))
+			var h_val: float = float(ad.get("hearts", 1.0))
+			var h_str: String = IslandManager._format_hearts(h_val)
+
+			var r_card: PanelContainer = PanelContainer.new()
+			r_card.add_theme_stylebox_override("panel", _sb_row)
+			var r_row: HBoxContainer = HBoxContainer.new()
+			r_row.add_theme_constant_override("separation", 4)
+			r_card.add_child(r_row)
+
+			var h_lbl: Label = Label.new()
+			h_lbl.add_theme_font_size_override("font_size", 8)
+			h_lbl.add_theme_color_override("font_color", Color(0.72, 0.25, 0.36, 1.0))
+			h_lbl.text = "♥%s" % h_str
+			r_row.add_child(h_lbl)
+
+			var name_edit: LineEdit = LineEdit.new()
+			name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			name_edit.max_length = 18
+			name_edit.text = cur_nm
+			name_edit.add_theme_font_size_override("font_size", 8)
+			r_row.add_child(name_edit)
+
+			var save_nm_btn: Button = Button.new()
+			save_nm_btn.custom_minimum_size = Vector2(44, 18)
+			save_nm_btn.focus_mode = Control.FOCUS_NONE
+			save_nm_btn.add_theme_font_size_override("font_size", 8)
+			save_nm_btn.text = "Lưu tên"
+			save_nm_btn.pressed.connect(func() -> void:
+				var rres: Dictionary = IslandManager.rename_animal(a_uid, name_edit.text)
+				_info_label.text = String(rres.get("message", ""))
+				AudioManager.play_sfx(&"ui_click" if bool(rres.get("ok", false)) else &"error")
+			)
+			r_row.add_child(save_nm_btn)
+			_buy_list.add_child(r_card)
 
 
 func _refresh_bag_grid() -> void:

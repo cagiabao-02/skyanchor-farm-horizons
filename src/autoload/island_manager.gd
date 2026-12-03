@@ -14,6 +14,11 @@ const MAX_NOTIFICATION_LOG: int = 30
 const MERCHANT_INTERVAL_DAYS: int = 3
 const MERCHANT_ORDER_MULTIPLIER: float = 1.6
 const MAX_HOME_ANIMALS: int = 6
+const MAX_HOME_ANIMALS_EXPANDED: int = 10
+const COOP_EXPANSION_COST: int = 450
+const COOP_EXPANSION_FLAG: StringName = &"coop_expanded"
+const MERCHANT_FESTIVAL_ORDER_MULTIPLIER: float = 2.0
+const METEOR_SHOWER_START_HOUR: int = 19
 const MAX_ANIMAL_HEARTS: int = 10
 const ANIMAL_PET_HEART_GAIN: float = 0.5
 const ANIMAL_DOUBLE_DROP_CHANCE: float = 0.50
@@ -568,8 +573,16 @@ func _log_notification(log_day: int, log_hour: int, kind: String, text: String) 
 	notification_logged.emit(entry)
 
 
+static func is_season_festival_day(day: int) -> bool:
+	return day >= 1 and (day % 7 == 0)
+
+
+static func is_meteor_shower_active(day: int, hour: int) -> bool:
+	return is_season_festival_day(day) and hour >= METEOR_SHOWER_START_HOUR
+
+
 func is_merchant_present(day: int) -> bool:
-	return day >= 1 and ((day - 1) % MERCHANT_INTERVAL_DAYS == 0)
+	return day >= 1 and (((day - 1) % MERCHANT_INTERVAL_DAYS == 0) or is_season_festival_day(day))
 
 
 func get_next_merchant_day(current_day: int) -> int:
@@ -641,7 +654,8 @@ func ensure_merchant_stock_for_day(day: int) -> void:
 			var item_data: ItemData = inv_mgr.call("get_item_data", StringName(item_id_str)) as ItemData
 			if item_data != null and item_data.sell_price > 0:
 				base_price = item_data.sell_price
-		var reward: int = maxi(25, int(round(float(base_price * qty) * MERCHANT_ORDER_MULTIPLIER)))
+		var mult: float = MERCHANT_FESTIVAL_ORDER_MULTIPLIER if is_season_festival_day(day) else MERCHANT_ORDER_MULTIPLIER
+		var reward: int = maxi(25, int(round(float(base_price * qty) * mult)))
 		merchant_orders.append({
 			"item_id": item_id_str,
 			"quantity": qty,
@@ -696,11 +710,69 @@ func fulfill_merchant_order(order_index: int) -> Dictionary:
 	return { "ok": true, "message": "Đã giao %s x%d (+%d Xu)!" % [nm, qty, reward] }
 
 
+func is_coop_expanded() -> bool:
+	return unlock_flags.has(COOP_EXPANSION_FLAG)
+
+
+func get_max_home_animals() -> int:
+	return MAX_HOME_ANIMALS_EXPANDED if is_coop_expanded() else MAX_HOME_ANIMALS
+
+
+func buy_coop_expansion() -> Dictionary:
+	if is_coop_expanded():
+		return { "ok": false, "message": "Chuồng thú Đảo Nhà đã được mở rộng tối đa (10 bé) rồi!" }
+	if InventoryManager.coins < COOP_EXPANSION_COST:
+		return { "ok": false, "message": "Không đủ Xu! Cần %d Xu để mở rộng chuồng thú." % COOP_EXPANSION_COST }
+	InventoryManager.add_coins(-COOP_EXPANSION_COST)
+	if not unlock_flags.has(COOP_EXPANSION_FLAG):
+		unlock_flags.append(COOP_EXPANSION_FLAG)
+	animals_changed.emit()
+	return { "ok": true, "message": "Đã mở rộng Chuồng Thú lên tối đa %d bé (-%d Xu)!" % [MAX_HOME_ANIMALS_EXPANDED, COOP_EXPANSION_COST] }
+
+
+func rename_animal(uid: String, new_name: String) -> Dictionary:
+	var cleaned: String = new_name.strip_edges()
+	if cleaned.is_empty():
+		return { "ok": false, "message": "Tên vật nuôi không được để trống." }
+	if cleaned.length() > 18:
+		cleaned = cleaned.substr(0, 18)
+	for i in range(home_animals.size()):
+		var animal: Dictionary = home_animals[i]
+		if String(animal.get("uid", "")) == uid:
+			animal["name"] = cleaned
+			home_animals[i] = animal
+			animals_changed.emit()
+			return { "ok": true, "message": "Đã đổi tên bé thành '%s'!" % cleaned }
+	return { "ok": false, "message": "Không tìm thấy vật nuôi." }
+
+
+static func get_stardust_flag(day: int, idx: int) -> StringName:
+	return StringName("stardust_d%d_%d" % [day, idx])
+
+
+func is_stardust_collected(day: int, idx: int) -> bool:
+	return unlock_flags.has(get_stardust_flag(day, idx))
+
+
+func collect_stardust(day: int, idx: int) -> Dictionary:
+	var flag: StringName = get_stardust_flag(day, idx)
+	if unlock_flags.has(flag):
+		return { "ok": false, "message": "Cụm Bụi Sao này đã được nhặt rồi." }
+	if not InventoryManager.can_add_item(&"rare_stardust", 1):
+		InventoryManager.inventory_full.emit(&"rare_stardust")
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi nhặt Bụi Sao Băng." }
+	InventoryManager.add_item(&"rare_stardust", 1)
+	if not unlock_flags.has(flag):
+		unlock_flags.append(flag)
+	return { "ok": true, "item_id": &"rare_stardust", "message": "Nhặt được +1 Bụi Sao Băng lấp lánh!" }
+
+
 func buy_animal(species: String) -> Dictionary:
 	if not ANIMAL_SPECS.has(species):
 		return { "ok": false, "message": "Loài vật nuôi không hợp lệ." }
-	if home_animals.size() >= MAX_HOME_ANIMALS:
-		return { "ok": false, "message": "Đảo Nhà đã đủ %d/%d vật nuôi!" % [home_animals.size(), MAX_HOME_ANIMALS] }
+	var cap: int = get_max_home_animals()
+	if home_animals.size() >= cap:
+		return { "ok": false, "message": "Đảo Nhà đã đủ %d/%d vật nuôi!" % [home_animals.size(), cap] }
 	var spec: Dictionary = ANIMAL_SPECS[species]
 	var price: int = int(spec["price"])
 	if InventoryManager.coins < price:

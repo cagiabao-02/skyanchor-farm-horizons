@@ -132,7 +132,10 @@ func _select_tab(tab_idx: int) -> void:
 func _refresh() -> void:
 	_coins_label.text = "%d" % InventoryManager.coins
 	var next_day: int = IslandManager.get_next_merchant_day(TimeManager.day)
-	_greeting_label.text = "\"Chào cháu! Bác vừa chở hàng hiếm từ mây xa về đây — chuyến sau bác ghé vào Ngày %d!\"" % next_day
+	if IslandManager.is_season_festival_day(TimeManager.day):
+		_greeting_label.text = "\"★ PHIÊN CHỢ MÂY CUỐI MÙA! Đơn hàng hôm nay thưởng x2.0 Xu — tối 19:00 nhớ ngắm Mưa Sao Băng nhé!\""
+	else:
+		_greeting_label.text = "\"Chào cháu! Bác vừa chở hàng hiếm từ mây xa về đây — chuyến sau bác ghé vào Ngày %d!\"" % next_day
 
 	for child in _list_box.get_children():
 		child.queue_free()

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/item_data.gd" id="1_item_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/rare_stardust.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item_script")
+item_id = &"rare_stardust"
+display_name = "Bụi Sao Băng"
+description = "Hạt bụi ánh sao rơi xuống Đảo Nhà trong đêm Mưa Sao Băng cuối mùa (Ngày 7, 19:00+). Giá trị rất cao!"
+category = 6
+max_stack = 99
+sell_price = 180
+buy_price = 0
+icon = ExtResource("2_icon")

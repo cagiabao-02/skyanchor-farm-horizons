@@ -100,7 +100,16 @@ const SFX_BANK: Dictionary = {
 	],
 }
 
+const SEASON_BGM_PITCH: Dictionary = {
+	0: 1.00, # Spring: bright & breezy
+	1: 1.04, # Summer: lively & warm
+	2: 0.95, # Autumn: cozy & mellow
+	3: 0.91, # Winter: crystalline & calm
+}
+const NIGHT_BGM_PITCH_MULT: float = 0.92
+
 var current_track_id: StringName = &"day"
+var current_bgm_season: int = 0
 var music_volume: float = 0.55
 var sfx_volume: float = 0.80
 var weather_volume: float = 0.70
@@ -181,8 +190,12 @@ func _ready() -> void:
 			tm.hour_changed.connect(_on_hour_changed)
 		if tm.has_signal("weather_changed"):
 			tm.weather_changed.connect(_on_weather_changed)
+		if tm.has_signal("season_changed"):
+			tm.season_changed.connect(_on_season_changed)
 		if tm.get("current_weather") != null:
 			_on_weather_changed(int(tm.get("current_weather")))
+		if tm.has_method("get_season") and tm.has_method("get_hour"):
+			apply_seasonal_bgm_mood(int(tm.call("get_season")), int(tm.call("get_hour")))
 
 
 func _setup_cozy_bgm() -> void:
@@ -255,6 +268,26 @@ func _on_bgm_finished() -> void:
 		_bgm_player.play()
 
 
+static func compute_bgm_pitch(season: int, is_night: bool) -> float:
+	var base: float = float(SEASON_BGM_PITCH.get(season, 1.0))
+	return base * (NIGHT_BGM_PITCH_MULT if is_night else 1.0)
+
+
+func apply_seasonal_bgm_mood(season: int = -1, hour: int = -1) -> void:
+	var tm: Node = get_node_or_null("/root/TimeManager") if is_inside_tree() else null
+	var s: int = season if season >= 0 else (int(tm.call("get_season")) if (tm != null and tm.has_method("get_season")) else current_bgm_season)
+	var h: int = hour if hour >= 0 else (int(tm.call("get_hour")) if (tm != null and tm.has_method("get_hour")) else 8)
+	current_bgm_season = s
+	var is_night: bool = (h >= 19 or h < 6)
+	var target_pitch: float = compute_bgm_pitch(s, is_night)
+	if _bgm_player != null:
+		_bgm_player.pitch_scale = target_pitch
+
+
+func _on_season_changed(new_season: int) -> void:
+	apply_seasonal_bgm_mood(new_season, -1)
+
+
 func _on_hour_changed(_day: int, hour: int) -> void:
 	var target: StringName = &"night" if (hour >= 19 or hour < 6) else &"day"
 	if target != current_track_id:
@@ -264,6 +297,7 @@ func _on_hour_changed(_day: int, hour: int) -> void:
 		if prev_path != next_path:
 			_play_track(current_track_id)
 		music_changed.emit(current_track_id)
+	apply_seasonal_bgm_mood(-1, hour)
 
 
 func play_sfx(sfx_id: StringName, pitch_jitter: float = 0.05) -> void:

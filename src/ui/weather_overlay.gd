@@ -10,9 +10,15 @@ const SPLASH_COUNT: int = 18
 const WIND_LEAF_COUNT: int = 38
 const WIND_GUST_COUNT: int = 14
 const SNOW_COUNT: int = 88
+const AMBIENT_PETAL_COUNT: int = 16
+const FIREFLY_COUNT: int = 14
+const METEOR_COUNT: int = 5
 const SKY_MARGIN: float = 110.0
 
 var _weather: int = 0
+var _ambient_mode: StringName = &"none"
+var _ambient_particles: Array[Dictionary] = []
+var _meteors: Array[Dictionary] = []
 var _island_rect: Rect2 = Rect2(0.0, 0.0, 448.0, 288.0)
 var _sky_rect: Rect2 = Rect2(-110.0, -90.0, 668.0, 468.0)
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -22,11 +28,26 @@ var _gusts: Array[Dictionary] = []
 var _clouds: Array[Dictionary] = []
 
 
+static func get_ambient_mode(season: int, weather: int, day: int, hour: int) -> StringName:
+	if IslandManager.is_meteor_shower_active(day, hour):
+		return &"meteor_shower"
+	if (hour >= 19 or hour < 5) and (season == 0 or season == 1) and weather != 1 and weather != 3:
+		return &"fireflies"
+	if weather == 0 and hour >= 6 and hour < 19:
+		if season == 0:
+			return &"spring_petals"
+		if season == 2:
+			return &"autumn_leaves"
+	return &"none"
+
+
 func _ready() -> void:
 	z_index = 50
 	_rng.randomize()
 	set_weather(TimeManager.current_weather)
 	TimeManager.weather_changed.connect(set_weather)
+	TimeManager.hour_changed.connect(func(_d: int, _h: int) -> void: _refresh_ambient_effects())
+	TimeManager.season_changed.connect(func(_s: int) -> void: _refresh_ambient_effects())
 
 
 func set_island_bounds(rect: Rect2) -> void:
@@ -47,9 +68,11 @@ func set_weather(w: int) -> void:
 	_splashes.clear()
 	_gusts.clear()
 	_clouds.clear()
-	visible = (_weather != TimeManager.WeatherType.SUNNY)
+	_refresh_ambient_effects()
+	var active_weather: bool = (_weather != TimeManager.WeatherType.SUNNY)
+	visible = active_weather or _ambient_mode != &"none"
 	set_process(visible)
-	if not visible:
+	if not active_weather:
 		queue_redraw()
 		return
 
@@ -128,6 +151,62 @@ func set_weather(w: int) -> void:
 	queue_redraw()
 
 
+func _refresh_ambient_effects() -> void:
+	var tm: Node = get_node_or_null("/root/TimeManager") if is_inside_tree() else null
+	var season: int = int(tm.call("get_season")) if (tm != null and tm.has_method("get_season")) else 0
+	var day: int = int(tm.get("day")) if (tm != null and tm.get("day") != null) else 1
+	var hour: int = int(tm.call("get_hour")) if (tm != null and tm.has_method("get_hour")) else 8
+	var mode: StringName = get_ambient_mode(season, _weather, day, hour)
+	_ambient_mode = mode
+	_ambient_particles.clear()
+	_meteors.clear()
+
+	var gx0: float = _island_rect.position.x + 10.0
+	var gy0: float = _island_rect.position.y + 10.0
+	var gx1: float = maxf(gx0 + 16.0, _island_rect.end.x - 10.0)
+	var gy1: float = maxf(gy0 + 16.0, _island_rect.end.y - 12.0)
+
+	if mode == &"spring_petals" or mode == &"autumn_leaves":
+		var palette: Array[Color] = []
+		if mode == &"spring_petals":
+			palette = [Color(0.91, 0.71, 0.67, 0.85), Color(0.95, 0.85, 0.77, 0.85)]
+		else:
+			palette = [Color(0.84, 0.62, 0.38, 0.88), Color(0.93, 0.73, 0.47, 0.88), Color(0.74, 0.46, 0.49, 0.86)]
+		for _i in range(AMBIENT_PETAL_COUNT):
+			_ambient_particles.append({
+				"x": _rng.randf_range(_sky_rect.position.x, _sky_rect.end.x),
+				"y": _rng.randf_range(_sky_rect.position.y, _sky_rect.end.y),
+				"vx": _rng.randf_range(12.0, 26.0),
+				"vy": _rng.randf_range(8.0, 18.0),
+				"phase": _rng.randf_range(0.0, TAU),
+				"color": palette[_rng.randi_range(0, palette.size() - 1)],
+			})
+	elif mode == &"fireflies":
+		for _i in range(FIREFLY_COUNT):
+			_ambient_particles.append({
+				"x": _rng.randf_range(gx0, gx1),
+				"y": _rng.randf_range(gy0, gy1),
+				"vx": _rng.randf_range(-10.0, 10.0),
+				"vy": _rng.randf_range(-8.0, 8.0),
+				"phase": _rng.randf_range(0.0, TAU),
+			})
+	elif mode == &"meteor_shower":
+		for _i in range(METEOR_COUNT):
+			_meteors.append({
+				"x": _rng.randf_range(_sky_rect.position.x + 40.0, _sky_rect.end.x),
+				"y": _rng.randf_range(_sky_rect.position.y, _sky_rect.position.y + 120.0),
+				"vx": -_rng.randf_range(180.0, 260.0),
+				"vy": _rng.randf_range(110.0, 165.0),
+				"life": _rng.randf_range(0.0, 2.4),
+				"max_life": _rng.randf_range(0.55, 0.95),
+				"cooldown": _rng.randf_range(0.6, 2.2),
+			})
+
+	visible = (_weather != TimeManager.WeatherType.SUNNY) or (_ambient_mode != &"none")
+	set_process(visible)
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	var sx0: float = _sky_rect.position.x
 	var sy0: float = _sky_rect.position.y
@@ -187,6 +266,45 @@ func _process(delta: float) -> void:
 					p["x"] = sx1
 				elif float(p["x"]) > sx1:
 					p["x"] = sx0
+
+	if _ambient_mode == &"spring_petals" or _ambient_mode == &"autumn_leaves":
+		for ap in _ambient_particles:
+			var ph: float = float(ap["phase"]) + delta * 2.2
+			ap["phase"] = ph
+			ap["x"] = float(ap["x"]) + float(ap["vx"]) * delta
+			ap["y"] = float(ap["y"]) + (float(ap["vy"]) + sin(ph) * 10.0) * delta
+			if float(ap["x"]) > sx1 or float(ap["y"]) > sy1:
+				ap["x"] = _rng.randf_range(sx0, sx1 - 40.0)
+				ap["y"] = _rng.randf_range(sy0 - 16.0, sy0)
+	elif _ambient_mode == &"fireflies":
+		for ff in _ambient_particles:
+			var ph: float = float(ff["phase"]) + delta * 2.8
+			ff["phase"] = ph
+			var nx: float = float(ff["x"]) + (float(ff["vx"]) + sin(ph * 0.7) * 8.0) * delta
+			var ny: float = float(ff["y"]) + (float(ff["vy"]) + cos(ph * 0.9) * 6.0) * delta
+			if nx < gx0 or nx > gx1:
+				ff["vx"] = -float(ff["vx"])
+				nx = clampf(nx, gx0, gx1)
+			if ny < gy0 or ny > gy1:
+				ff["vy"] = -float(ff["vy"])
+				ny = clampf(ny, gy0, gy1)
+			ff["x"] = nx
+			ff["y"] = ny
+	elif _ambient_mode == &"meteor_shower":
+		for mt in _meteors:
+			var cd: float = float(mt["cooldown"])
+			if cd > 0.0:
+				mt["cooldown"] = cd - delta
+				continue
+			var lf: float = float(mt["life"]) + delta
+			mt["life"] = lf
+			mt["x"] = float(mt["x"]) + float(mt["vx"]) * delta
+			mt["y"] = float(mt["y"]) + float(mt["vy"]) * delta
+			if lf >= float(mt["max_life"]):
+				mt["life"] = 0.0
+				mt["cooldown"] = _rng.randf_range(0.8, 2.6)
+				mt["x"] = _rng.randf_range(sx0 + 120.0, sx1)
+				mt["y"] = _rng.randf_range(sy0, sy0 + 90.0)
 
 	queue_redraw()
 
@@ -248,3 +366,25 @@ func _draw() -> void:
 					draw_rect(Rect2(px - 1.0, py, 3.0, 1.0), col, true)
 				else:
 					draw_rect(Rect2(px, py, float(sz), float(sz)), col, true)
+
+	if _ambient_mode == &"spring_petals" or _ambient_mode == &"autumn_leaves":
+		for ap in _ambient_particles:
+			draw_rect(Rect2(floor(float(ap["x"])), floor(float(ap["y"])), 2.0, 2.0), ap["color"] as Color, true)
+	elif _ambient_mode == &"fireflies":
+		for ff in _ambient_particles:
+			var glow: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(float(ff["phase"])))
+			var fx: float = floor(float(ff["x"]))
+			var fy: float = floor(float(ff["y"]))
+			draw_circle(Vector2(fx, fy), 3.0, Color(0.92, 0.96, 0.54, glow * 0.28))
+			draw_rect(Rect2(fx - 1.0, fy - 1.0, 2.0, 2.0), Color(0.98, 0.98, 0.76, glow), true)
+	elif _ambient_mode == &"meteor_shower":
+		for mt in _meteors:
+			if float(mt["cooldown"]) > 0.0:
+				continue
+			var t: float = clampf(float(mt["life"]) / maxf(0.01, float(mt["max_life"])), 0.0, 1.0)
+			var alpha: float = sin(t * PI)
+			var mx: float = float(mt["x"])
+			var my: float = float(mt["y"])
+			var tail: Vector2 = Vector2(mx - float(mt["vx"]) * 0.14, my - float(mt["vy"]) * 0.14)
+			draw_line(Vector2(mx, my), tail, Color(0.97, 0.92, 0.67, alpha * 0.85), 1.5)
+			draw_circle(Vector2(mx, my), 2.0, Color(1.0, 0.98, 0.86, alpha))

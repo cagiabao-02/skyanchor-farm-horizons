@@ -19,7 +19,7 @@
 | **P7** | Post-MVP: Beta & Release Pipeline (Title, Slots, Export) | 🟢 Done | 3/3 | Hoàn thành TitleScreen, 3 Save Slots, Keybinding, `export_presets.cfg` & `release.yml` |
 | **P8** | Post-MVP: Mở Rộng Cozy (Thương nhân, Mùa vụ, Câu cá mây & Chăn nuôi) | 🟢 Done | 4/4 | Hoàn thành trọn bộ P8 & phát hành `v1.2.0` |
 | **P9** | Post-v1.2.0: NPC Tưới Cây, Máy Chế Biến & Nhiệm Vụ 3 Tầng | 🟢 Done | 3/3 | Hoàn thành trọn bộ P9 & phát hành `v1.3.0` |
-| **P10** | Post-v1.2.0: QoL Túi/Kho, Sự Kiện Mùa & Đánh Bóng | 🟡 In Progress | 2/3 | Xong P10.1 & P10.2 (Phiên Chợ Mây, Mưa Sao Băng, Mở rộng Chuồng 10 bé & Đặt tên thú) |
+| **P10** | Post-v1.2.0: QoL Túi/Kho, Sự Kiện Mùa & Đánh Bóng | 🟢 Done | 3/3 | Hoàn thành trọn bộ P10 (Sort/Quick Stack/Pin HUD, Phiên Chợ Mây & Mưa Sao Băng, Chuồng 10 bé & Đổi tên, Nhạc mùa/đêm & Đom đóm/Cánh hoa/Sao băng) |
 | **P11** | Post-v1.2.0: Chiến Đấu Cozy & 3 Đảo KKC Cấp 3 | ⚪ Todo | 0/3 | Chờ sau P10 (hết HP trừ 20% Xu, giữ đồ) |
 | **P12** | Post-v1.2.0: Endgame, Tay Cầm & Web HTML5 | ⚪ Todo | 0/3 | Chờ sau P11 |
 | **P13** | Post-v1.2.0: Di Động (Touch UI, Android `.apk`/`.aab` & iOS) | ⚪ Todo | 0/3 | Có thể ưu tiên sớm bất kỳ lúc nào (dùng `GL Compatibility`) |

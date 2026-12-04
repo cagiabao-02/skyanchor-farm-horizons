@@ -54,13 +54,19 @@ func run() -> Dictionary:
 		_assert(bool(cfg.get_value("preset.3.options", "architectures/arm64-v8a", false)), "Android preset should enable arm64-v8a")
 		_assert(String(cfg.get_value("preset.4", "platform", "")) == "iOS", "preset.4 should be iOS")
 		_assert(String(cfg.get_value("preset.4.options", "application/bundle_identifier", "")) == "com.skyanchor.farmhorizons", "iOS bundle identifier should match")
+		_assert(not String(cfg.get_value("preset.4.options", "application/app_store_team_id", "")).is_empty(), "iOS preset should have non-empty team ID placeholder for Xcode project export")
 		_assert(bool(cfg.get_value("preset.4.options", "orientation/landscape_left", false)), "iOS preset should support Landscape")
 		_assert(not bool(cfg.get_value("preset.4.options", "orientation/portrait", true)), "iOS preset should lock out Portrait")
 
-	# 4. release.yml includes Android APK & iOS unsigned IPA targets
+	# 4. ProjectSettings enables ETC2/ASTC for Web mobile, Android & iOS exports
+	_assert(bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc", false)), "import_etc2_astc must be enabled for Web mobile, Android & iOS exports")
+
+	# 5. release.yml includes Android SDK editor settings, Android APK & iOS unsigned IPA targets
 	var yml: String = FileAccess.get_file_as_string("res://.github/workflows/release.yml")
+	_assert(yml.contains("export/android/android_sdk_path"), "release.yml should configure Android SDK path in Godot editor settings")
 	_assert(yml.contains("SkyanchorFarmHorizons-android.apk"), "release.yml should publish Android APK")
 	_assert(yml.contains("SkyanchorFarmHorizons-ios-unsigned.ipa"), "release.yml should publish iOS unsigned IPA")
 	_assert(yml.contains("CODE_SIGNING_ALLOWED=NO"), "release.yml iOS job should build unsigned IPA cleanly")
+	_assert(yml.contains("-target \"SkyanchorFarmHorizons\""), "release.yml iOS job should build Xcode target directly")
 
 	return { "passed": passed, "failed": failed, "errors": errors }

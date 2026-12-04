@@ -81,15 +81,29 @@ jobs:
           npm --prefix /tmp/resedit-tool install --no-save resedit
           NODE_PATH=/tmp/resedit-tool/node_modules node scripts/patch_win_icon.cjs "${DEST}/windows_release_x86_64.exe" "assets/ui/app_icon.ico"
 
-      - name: Prepare Android debug keystore for APK signing
+      - name: Prepare Android debug keystore & Godot Editor Settings
         run: |
-          mkdir -p "${HOME}/.android"
+          mkdir -p "${HOME}/.android" "${HOME}/.config/godot"
           if [ ! -f "${HOME}/.android/debug.keystore" ]; then
             keytool -genkey -v -keystore "${HOME}/.android/debug.keystore" \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Skyanchor Debug,O=Skyanchor,C=VN"
           fi
+          JAVA_SDK="${JAVA_HOME_17_X64:-${JAVA_HOME}}"
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "Using JAVA_SDK=${JAVA_SDK}"
+          echo "Using ANDROID_SDK=${ANDROID_SDK}"
+          cat > "${HOME}/.config/godot/editor_settings-4.7.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_SDK}"
+          export/android/android_sdk_path = "${ANDROID_SDK}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
 
       - name: Export Windows Desktop, Linux, Web & Android APK
         run: |
@@ -139,16 +153,20 @@ jobs:
           "${GODOT_BIN}" --headless --path . --export-release "iOS" "builds/ios/SkyanchorFarmHorizons.xcodeproj"
           xcodebuild \
             -project "builds/ios/SkyanchorFarmHorizons.xcodeproj" \
-            -scheme "SkyanchorFarmHorizons" \
+            -target "SkyanchorFarmHorizons" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath builds/ios/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
             build
+          APP_PATH=$(find builds/ios/DerivedData/Build/Products/Release-iphoneos -maxdepth 2 -name "*.app" | head -n 1)
+          echo "Built iOS app bundle: ${APP_PATH}"
+          test -n "${APP_PATH}"
           mkdir -p builds/ios/Payload
-          cp -R builds/ios/DerivedData/Build/Products/Release-iphoneos/SkyanchorFarmHorizons.app builds/ios/Payload/
+          cp -R "${APP_PATH}" builds/ios/Payload/
           (cd builds/ios && zip -qr ../../dist/SkyanchorFarmHorizons-ios-unsigned.ipa Payload)
           ls -lh dist/
 

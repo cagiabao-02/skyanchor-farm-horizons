@@ -30,6 +30,7 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/test_p10_2_events_ranch.gd",
 	"res://tests/test_p10_3_audio_vfx.gd",
 	"res://tests/test_p11_1_combat_weapons.gd",
+	"res://tests/test_p11_2_sky_monsters.gd",
 ]
 
 

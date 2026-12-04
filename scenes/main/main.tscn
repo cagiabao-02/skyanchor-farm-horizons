@@ -133,29 +133,47 @@ theme_override_colors/font_color = Color(0.24, 0.42, 0.2, 1)
 theme_override_font_sizes/font_size = 10
 text = "100/100"
 
-[node name="HpPanel" type="PanelContainer" parent="UI/HUD/TopLeftBar"]
-layout_mode = 2
+[node name="HpPanel" type="PanelContainer" parent="UI/HUD"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -84.0
+offset_right = 34.0
+offset_bottom = -6.0
+grow_vertical = 0
 mouse_filter = 2
 
-[node name="HpRow" type="HBoxContainer" parent="UI/HUD/TopLeftBar/HpPanel"]
+[node name="HpCol" type="VBoxContainer" parent="UI/HUD/HpPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
+alignment = 1
 
-[node name="HpBar" type="ProgressBar" parent="UI/HUD/TopLeftBar/HpPanel/HpRow"]
-custom_minimum_size = Vector2(36, 9)
+[node name="HpHeartLabel" type="Label" parent="UI/HUD/HpPanel/HpCol"]
 layout_mode = 2
-size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.76, 0.24, 0.32, 1)
+theme_override_font_sizes/font_size = 9
+text = "♥"
+horizontal_alignment = 1
+
+[node name="HpBar" type="ProgressBar" parent="UI/HUD/HpPanel/HpCol"]
+custom_minimum_size = Vector2(9, 44)
+layout_mode = 2
+size_flags_horizontal = 4
 mouse_filter = 2
 max_value = 100.0
 value = 100.0
+fill_mode = 3
 show_percentage = false
 
-[node name="HpLabel" type="Label" parent="UI/HUD/TopLeftBar/HpPanel/HpRow"]
+[node name="HpLabel" type="Label" parent="UI/HUD/HpPanel/HpCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.22, 0.28, 1)
-theme_override_font_sizes/font_size = 10
-text = "♥100"
+theme_override_font_sizes/font_size = 8
+text = "100"
+horizontal_alignment = 1
 
 [node name="PinnedQuestPanel" type="PanelContainer" parent="UI/HUD"]
 visible = false

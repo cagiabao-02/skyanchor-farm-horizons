@@ -24,8 +24,8 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _coins_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow/CoinsLabel
 @onready var _energy_bar: ProgressBar = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyBar
 @onready var _energy_label: Label = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyLabel
-@onready var _hp_bar: ProgressBar = $UI/HUD/TopLeftBar/HpPanel/HpRow/HpBar
-@onready var _hp_label: Label = $UI/HUD/TopLeftBar/HpPanel/HpRow/HpLabel
+@onready var _hp_bar: ProgressBar = $UI/HUD/HpPanel/HpCol/HpBar
+@onready var _hp_label: Label = $UI/HUD/HpPanel/HpCol/HpLabel
 @onready var _pinned_quest_panel: PanelContainer = $UI/HUD/PinnedQuestPanel
 @onready var _pinned_quest_title: Label = $UI/HUD/PinnedQuestPanel/PinnedQuestVBox/PinnedQuestTitle
 @onready var _pinned_quest_progress: Label = $UI/HUD/PinnedQuestPanel/PinnedQuestVBox/PinnedQuestProgress
@@ -313,7 +313,7 @@ func _on_hp_changed(cur: int, max_val: int) -> void:
 		return
 	_hp_bar.max_value = float(maxi(1, max_val))
 	_hp_bar.value = float(cur)
-	_hp_label.text = "♥%d" % cur
+	_hp_label.text = "%d" % cur
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
 	fill.set_corner_radius_all(2)
 	var ratio: float = float(cur) / float(maxi(1, max_val))

@@ -446,6 +446,58 @@ func _populate_from_instance() -> void:
 		_placement_controller.setup(_entities, self, area, island_instance, _is_cell_blocked_for_placement)
 	_sync_anchored_farming()
 	_refresh_pedestal_prompt()
+	_spawn_seeded_monsters()
+
+
+func _spawn_seeded_monsters() -> void:
+	if island_instance == null or island_data == null:
+		return
+	# Anchored islands become peaceful safe farms with no hostile monsters
+	if _is_anchored():
+		return
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(island_instance.seed) ^ 0x4D4F4E
+	var count: int = rng.randi_range(2, 3)
+	var species: String = SkyMonster.get_species_for_island(island_data.island_id)
+	var bounds: Rect2 = Rect2(
+		24.0,
+		24.0,
+		float(island_width * GridConstants.TILE_SIZE) - 48.0,
+		float(island_height * GridConstants.TILE_SIZE) - 48.0
+	)
+	var cur_day: int = TimeManager.day if TimeManager != null else 1
+	var arrival_pos: Vector2 = _arrival_point.global_position if _arrival_point != null else Vector2(48.0, 48.0)
+
+	for i in range(count):
+		var m_id: String = "monster_%02d" % i
+		var saved: Variant = island_instance.node_states.get(m_id, null)
+		if saved is Dictionary and bool(saved.get("depleted", false)) and int(saved.get("day", cur_day)) == cur_day:
+			# Advance RNG deterministically so later monsters keep exact positions
+			rng.randf()
+			rng.randf()
+			continue
+
+		var pos: Vector2 = Vector2(
+			rng.randf_range(bounds.position.x + 24.0, bounds.end.x - 24.0),
+			rng.randf_range(bounds.position.y + 16.0, bounds.end.y - 16.0)
+		)
+		# Keep spawn safely away from the Balloon Dock arrival point so players never get spawn-hit
+		if pos.distance_to(arrival_pos) < 64.0:
+			pos.x = clampf(bounds.end.x - 42.0, bounds.position.x, bounds.end.x)
+
+		var mon: SkyMonster = SkyMonster.new()
+		mon.name = "SkyMonster_%02d" % i
+		mon.setup(m_id, species, pos, bounds, _player)
+		mon.defeated.connect(_on_monster_defeated)
+		_entities.add_child(mon)
+
+
+func _on_monster_defeated(monster_node_id: String, _species: String, drop_msg: String, drop_ids: Array[StringName]) -> void:
+	if island_instance != null and not monster_node_id.is_empty():
+		var cur_day: int = TimeManager.day if TimeManager != null else 1
+		island_instance.node_states[monster_node_id] = { "depleted": true, "day": cur_day }
+	_emit_feedback(drop_msg, drop_ids)
 
 
 func _is_anchored() -> bool:
@@ -840,6 +892,9 @@ func _try_activate_sky_anchor() -> void:
 	AudioManager.play_sfx(&"anchor")
 	_sync_anchored_farming()
 	_refresh_pedestal_prompt()
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if is_instance_valid(node):
+			node.queue_free()
 	var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
 	fx.accent_color = Color(0.84, 0.64, 1.0)
 	fx.global_position = _anchor_pedestal.global_position if _anchor_pedestal != null else _player.global_position

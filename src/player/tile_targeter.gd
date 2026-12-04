@@ -86,10 +86,10 @@ func _process(_delta: float) -> void:
 	visible = true
 	var player_cell: Vector2i = _player.get_feet_cell()
 	var target_info: Dictionary
-	if _use_gamepad_aim:
+	if _use_gamepad_aim or TouchControlsOverlay.is_touch_aim_mode:
 		var r_stick: Vector2 = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 		var offset: Vector2i = _facing_to_cell_offset(int(_player.facing))
-		if r_stick.length() >= 0.35:
+		if _use_gamepad_aim and r_stick.length() >= 0.35:
 			offset = Vector2i(int(round(r_stick.x)), int(round(r_stick.y)))
 		target_info = { "cell": player_cell + offset, "in_direct_range": true }
 	else:
@@ -146,6 +146,7 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		_use_gamepad_aim = false
+		TouchControlsOverlay.is_touch_aim_mode = false
 	elif event is InputEventJoypadButton:
 		_use_gamepad_aim = true
 	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) >= 0.35:
@@ -198,7 +199,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		var item_data: ItemData = InventoryManager.get_item_data(item_id)
 		if item_data != null and item_data.tool_type == ItemData.ToolType.SWORD:
-			var aim_pos: Vector2 = GridConstants.cell_to_world_center(current_target_cell) if _use_gamepad_aim else get_global_mouse_position()
+			var aim_pos: Vector2 = GridConstants.cell_to_world_center(current_target_cell) if (_use_gamepad_aim or TouchControlsOverlay.is_touch_aim_mode) else get_global_mouse_position()
 			if _player.play_sword_attack(item_data, aim_pos):
 				get_viewport().set_input_as_handled()
 		elif item_data != null and item_data.tool_type == ItemData.ToolType.FISHING_ROD:

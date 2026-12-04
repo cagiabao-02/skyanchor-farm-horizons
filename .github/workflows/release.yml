@@ -1,4 +1,4 @@
-name: Godot Release CD (Windows, Linux & Web)
+name: Godot Release CD (Windows, Linux, Web, Android & iOS)
 
 on:
   push:
@@ -15,8 +15,8 @@ env:
   GODOT_TEMPLATE_DIR: "/tmp/godot-templates-4.7.2.stable"
 
 jobs:
-  build-and-release:
-    name: Test, Export & Publish Release
+  build-desktop-web-android:
+    name: Test & Export Windows, Linux, Web & Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -81,32 +81,103 @@ jobs:
           npm --prefix /tmp/resedit-tool install --no-save resedit
           NODE_PATH=/tmp/resedit-tool/node_modules node scripts/patch_win_icon.cjs "${DEST}/windows_release_x86_64.exe" "assets/ui/app_icon.ico"
 
-      - name: Export Windows Desktop, Linux & Web builds
+      - name: Prepare Android debug keystore for APK signing
         run: |
-          mkdir -p builds/windows builds/linux builds/web dist
+          mkdir -p "${HOME}/.android"
+          if [ ! -f "${HOME}/.android/debug.keystore" ]; then
+            keytool -genkey -v -keystore "${HOME}/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Skyanchor Debug,O=Skyanchor,C=VN"
+          fi
+
+      - name: Export Windows Desktop, Linux, Web & Android APK
+        run: |
+          mkdir -p builds/windows builds/linux builds/web builds/android dist
           godot --headless --path . --export-release "Windows Desktop" "builds/windows/SkyanchorFarmHorizons.exe"
           godot --headless --path . --export-release "Linux" "builds/linux/SkyanchorFarmHorizons.x86_64"
           godot --headless --path . --export-release "Web" "builds/web/index.html"
           test -f builds/web/index.html
           test -f builds/web/index.wasm
+          godot --headless --path . --export-debug "Android" "builds/android/SkyanchorFarmHorizons.apk"
+          test -f builds/android/SkyanchorFarmHorizons.apk
 
           (cd builds/windows && zip -r ../../dist/SkyanchorFarmHorizons-windows.zip .)
           (cd builds/linux && tar -czf ../../dist/SkyanchorFarmHorizons-linux.tar.gz .)
           (cd builds/web && zip -r ../../dist/SkyanchorFarmHorizons-web.zip .)
+          cp builds/android/SkyanchorFarmHorizons.apk dist/SkyanchorFarmHorizons-android.apk
           ls -lh dist/
 
-      - name: Upload build artifacts
+      - name: Upload Desktop, Web & Android artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: skyanchor-farm-builds
+          name: skyanchor-farm-desktop-web-android
           path: dist/*
 
+  build-ios-unsigned:
+    name: Export iOS Unsigned IPA (Sideloadly / AltStore)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Godot ${{ env.GODOT_VERSION }} macOS universal & templates
+        run: |
+          mkdir -p /tmp/godot-macos "${HOME}/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot-macos/godot.zip
+          unzip -q /tmp/godot-macos/godot.zip -d /tmp/godot-macos
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/godot-macos/templates.tpz
+          unzip -q /tmp/godot-macos/templates.tpz -d /tmp/godot-macos/tp
+          cp -r /tmp/godot-macos/tp/templates/. "${HOME}/Library/Application Support/Godot/export_templates/4.7.2.stable/"
+
+      - name: Export iOS Xcode project & package unsigned .ipa
+        run: |
+          GODOT_BIN="/tmp/godot-macos/Godot.app/Contents/MacOS/Godot"
+          mkdir -p builds/ios dist
+          "${GODOT_BIN}" --headless --path . --import
+          "${GODOT_BIN}" --headless --path . --export-release "iOS" "builds/ios/SkyanchorFarmHorizons.xcodeproj"
+          xcodebuild \
+            -project "builds/ios/SkyanchorFarmHorizons.xcodeproj" \
+            -scheme "SkyanchorFarmHorizons" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath builds/ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p builds/ios/Payload
+          cp -R builds/ios/DerivedData/Build/Products/Release-iphoneos/SkyanchorFarmHorizons.app builds/ios/Payload/
+          (cd builds/ios && zip -qr ../../dist/SkyanchorFarmHorizons-ios-unsigned.ipa Payload)
+          ls -lh dist/
+
+      - name: Upload iOS unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyanchor-farm-ios-unsigned
+          path: dist/SkyanchorFarmHorizons-ios-unsigned.ipa
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-desktop-web-android, build-ios-unsigned]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-dist
+          merge-multiple: true
+
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            dist/SkyanchorFarmHorizons-windows.zip
-            dist/SkyanchorFarmHorizons-linux.tar.gz
-            dist/SkyanchorFarmHorizons-web.zip
+            release-dist/SkyanchorFarmHorizons-windows.zip
+            release-dist/SkyanchorFarmHorizons-linux.tar.gz
+            release-dist/SkyanchorFarmHorizons-web.zip
+            release-dist/SkyanchorFarmHorizons-android.apk
+            release-dist/SkyanchorFarmHorizons-ios-unsigned.ipa

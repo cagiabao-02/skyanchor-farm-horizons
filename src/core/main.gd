@@ -164,13 +164,44 @@ func _ready() -> void:
 	_bind_backdrop_close(_welcome_overlay, _welcome_panel, _close_welcome_overlay)
 
 	_load_island_instance(IslandManager.HOME_INSTANCE_ID, false, true)
+	var touch_overlay: TouchControlsOverlay = TouchControlsOverlay.new()
+	touch_overlay.name = "TouchControlsOverlay"
+	_hud.add_child(touch_overlay)
+	_apply_mobile_safe_area()
 	_refresh_status_hud()
 	_update_daylight()
 	_open_title_screen()
 
 
-func _notification(_what: int) -> void:
-	pass
+func _apply_mobile_safe_area() -> void:
+	if not (OS.has_feature("android") or OS.has_feature("ios")):
+		return
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var win_sz: Vector2i = DisplayServer.window_get_size()
+	if win_sz.x <= 0 or win_sz.y <= 0 or safe.size.x <= 0:
+		return
+	var scale_x: float = 480.0 / float(win_sz.x)
+	var scale_y: float = 270.0 / float(win_sz.y)
+	_hud.offset_left = float(safe.position.x) * scale_x
+	_hud.offset_top = float(safe.position.y) * scale_y
+	_hud.offset_right = -float(maxi(0, win_sz.x - (safe.position.x + safe.size.x))) * scale_x
+	_hud.offset_bottom = -float(maxi(0, win_sz.y - (safe.position.y + safe.size.y))) * scale_y
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and (OS.has_feature("android") or OS.has_feature("ios"))):
+		if not _title_screen.visible and not _is_traveling and SaveManager != null:
+			if _current_island_node != null:
+				var p: Node2D = _current_island_node.get_node_or_null("YSortEntities/Player") as Node2D
+				if p != null:
+					GameManager.saved_player_pos = p.global_position
+					GameManager.has_saved_player_pos = true
+			SaveManager.save_game()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _game_menu_ui != null and _game_menu_ui.visible:
+			_game_menu_ui.close_menu()
+		elif not _title_screen.visible and not GameManager.is_control_locked():
+			_on_hud_menu_pressed()
 
 
 func _process(delta: float) -> void:

@@ -183,6 +183,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_tool") or event.is_action_pressed("ui_accept"):
 		_resolve_catch()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		_resolve_catch()
+		get_viewport().set_input_as_handled()
 
 
 func _resolve_catch() -> void:

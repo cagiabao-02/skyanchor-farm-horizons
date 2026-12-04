@@ -22,7 +22,7 @@
 | **P10** | Post-v1.2.0: QoL Túi/Kho, Sự Kiện Mùa & Đánh Bóng | 🟢 Done | 3/3 | Hoàn thành trọn bộ P10 (Sort/Quick Stack/Pin HUD, Phiên Chợ Mây & Mưa Sao Băng, Chuồng 10 bé & Đổi tên, Nhạc mùa/đêm & Đom đóm/Cánh hoa/Sao băng) |
 | **P11** | Post-v1.2.0: Chiến Đấu Cozy & 3 Đảo KKC Cấp 3 | 🟢 Done | 3/3 | Hoàn thành trọn bộ P11 (HP/3 Kiếm/Cứu hộ -20% Xu, 3 Quái vật đảo bay & 3 Đảo KKC Cấp 3) |
 | **P12** | Post-v1.2.0: Endgame, Tay Cầm & Web HTML5 | 🟢 Done | 3/3 | Hoàn thành trọn bộ P12 (2 Nhiệm vụ Endgame + Cúp Chân Trời, Hỗ trợ Tay cầm Gamepad & Web HTML5 PWA) |
-| **P13** | Post-v1.2.0: Di Động (Touch UI, Android `.apk`/`.aab` & iOS) | ⚪ Todo | 0/3 | Có thể ưu tiên sớm bất kỳ lúc nào (dùng `GL Compatibility`) |
+| **P13** | Post-v1.2.0: Di Động (Touch UI, Android `.apk`/`.aab` & iOS) | 🟢 Done | 3/3 | Hoàn thành trọn bộ P13 (TouchControlsOverlay + Safe Area + Auto-save vào nền, Android `.apk` & iOS unsigned `.ipa` trên `release.yml`) |
 
 ---
 

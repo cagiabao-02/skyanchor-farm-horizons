@@ -95,14 +95,7 @@ func _process(_delta: float) -> void:
 	else:
 		var mouse_cell: Vector2i = GridConstants.world_to_cell(get_global_mouse_position())
 		target_info = compute_target_cell(player_cell, mouse_cell)
-	current_target_cell = target_info["cell"]
-	is_in_direct_range = target_info["in_direct_range"]
-
-	global_position = GridConstants.cell_to_world_center(current_target_cell)
-	_hovered_interactable = _find_interactable_at(current_target_cell, player_cell)
-	_hovered_resource = _find_resource_at(current_target_cell)
-	_hovering_mature_crop = _farm_controller != null and _farm_controller.has_mature_crop(current_target_cell)
-	_hovering_placed = _placement_controller != null and _placement_controller.has_placed_at(current_target_cell)
+	_apply_target_info(target_info, player_cell)
 
 	# Update placement grid preview when holding a placeable item
 	_preview_item_id = &""
@@ -117,6 +110,10 @@ func _process(_delta: float) -> void:
 		var p_check: Dictionary = _placement_controller.can_place_at(current_target_cell, active_id, player_cell)
 		_preview_valid = bool(p_check.get("allowed", false))
 
+	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	var has_ctx_interact: bool = _hovering_mature_crop or (_hovered_resource != null and _hovered_resource.is_right_click_harvestable()) or _hovering_placed or _hovered_interactable != null
+	TouchControlsOverlay.has_context_interact = has_ctx_interact
+
 	var prompt: String = ""
 	if _hovering_mature_crop:
 		prompt = _farm_controller.get_cell_prompt(current_target_cell)
@@ -129,17 +126,45 @@ func _process(_delta: float) -> void:
 	elif _preview_item_id != &"":
 		var pd: ItemData = InventoryManager.get_item_data(_preview_item_id)
 		var pname: String = pd.display_name if pd != null else String(_preview_item_id)
-		prompt = "[Chuột trái] Đặt %s" % pname if _preview_valid else "Không thể đặt %s ở ô này" % pname
+		var place_hint: String = "Chạm" if is_touch_ui else "Chuột trái"
+		prompt = "[%s] Đặt %s" % [place_hint, pname] if _preview_valid else "Không thể đặt %s ở ô này" % pname
 	elif active_id != &"" and InventoryManager.is_edible_item(active_id):
 		var food_data: ItemData = InventoryManager.get_item_data(active_id)
-		var eat_key: String = AudioManager.get_action_key_label(&"interact")
+		var eat_key: String = "Tương tác" if is_touch_ui else AudioManager.get_action_key_label(&"interact")
 		prompt = "[%s] Ăn %s (+%d NL)" % [eat_key, food_data.display_name, food_data.energy_restore]
 	elif active_id == &"tool_fishing_rod":
-		prompt = "[Chuột trái] Quăng cần câu mây (đứng gần rìa đảo)"
+		var fish_hint: String = "Chạm / Dùng" if is_touch_ui else "Chuột trái"
+		prompt = "[%s] Quăng cần câu mây (đứng gần rìa đảo)" % fish_hint
 	elif _farm_controller != null:
 		prompt = _farm_controller.get_cell_prompt(current_target_cell)
 
+	if is_touch_ui and not prompt.is_empty():
+		prompt = prompt.replace("[Chuột phải / E]", "[Chạm / Tương tác]")
+		prompt = prompt.replace("[Chuột phải]", "[Chạm / Tương tác]")
+		prompt = prompt.replace("[Chuột trái]", "[Chạm / Dùng]")
+		prompt = prompt.replace("[E]", "[Chạm / Tương tác]")
+
 	_emit_prompt_if_changed(prompt)
+	queue_redraw()
+
+
+func _apply_target_info(target_info: Dictionary, player_cell: Vector2i) -> void:
+	current_target_cell = target_info["cell"]
+	is_in_direct_range = target_info["in_direct_range"]
+	global_position = GridConstants.cell_to_world_center(current_target_cell)
+	_hovered_interactable = _find_interactable_at(current_target_cell, player_cell)
+	_hovered_resource = _find_resource_at(current_target_cell)
+	_hovering_mature_crop = _farm_controller != null and _farm_controller.has_mature_crop(current_target_cell)
+	_hovering_placed = _placement_controller != null and _placement_controller.has_placed_at(current_target_cell)
+
+
+func _refresh_target_from_world_pos(world_pos: Vector2) -> void:
+	if _player == null:
+		return
+	var player_cell: Vector2i = _player.get_feet_cell()
+	var clicked_cell: Vector2i = GridConstants.world_to_cell(world_pos)
+	var target_info: Dictionary = compute_target_cell(player_cell, clicked_cell)
+	_apply_target_info(target_info, player_cell)
 	queue_redraw()
 
 
@@ -170,26 +195,39 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or GameManager.is_control_locked():
 		return
 
-	if event.is_action_pressed("interact"):
-		if _hovering_mature_crop:
-			crop_harvest_requested.emit(current_target_cell)
-			get_viewport().set_input_as_handled()
-		elif _hovered_resource != null and _hovered_resource.is_right_click_harvestable():
-			resource_interact_requested.emit(_hovered_resource)
-			get_viewport().set_input_as_handled()
-		elif _hovering_placed:
-			placed_interact_requested.emit(current_target_cell)
-			get_viewport().set_input_as_handled()
-		elif _hovered_interactable != null:
-			_hovered_interactable.interact(_player)
-			get_viewport().set_input_as_handled()
-		elif event is InputEventKey or event is InputEventJoypadButton:
-			var r_slot_idx: int = InventoryManager.selected_hotbar_index
-			var r_slot: Dictionary = InventoryManager.get_active_slot()
-			var r_item_id: StringName = StringName(r_slot.get("item_id", ""))
-			if r_item_id != &"" and InventoryManager.is_edible_item(r_item_id):
-				eat_food_requested.emit(r_item_id, r_slot_idx)
+	# Never trigger world taps/clicks while pinching to zoom or dragging the mobile joystick
+	if event is InputEventMouseButton and (TouchControlsOverlay.is_pinching or TouchControlsOverlay.is_joystick_dragging):
+		return
+
+	# Synchronously refresh target cell from the exact clicked/tapped world position
+	# (fixes touchscreen tap-without-prior-hover hitting the stale previous cell)
+	var is_pointer_click: bool = event is InputEventMouseButton
+	if is_pointer_click:
+		_refresh_target_from_world_pos(get_global_mouse_position())
+
+	# Mobile smart tap: tapping directly on an in-range interactable (Bed, Workbench, Balloon Dock,
+	# Chest, Merchant, Mature Crop, etc.) triggers interact immediately instead of swinging a tool.
+	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	if is_touch_ui and is_pointer_click and event.is_action_pressed("use_tool"):
+		if is_in_direct_range:
+			if _try_dispatch_interact(false):
 				get_viewport().set_input_as_handled()
+				return
+		else:
+			# On mobile, tapping far outside reach should not waste stamina on a clamped tile
+			# (except Sword / Fishing Rod where tapping sets aim direction)
+			var far_slot: Dictionary = InventoryManager.get_active_slot()
+			var far_id: StringName = StringName(far_slot.get("item_id", ""))
+			var far_data: ItemData = InventoryManager.get_item_data(far_id) if far_id != &"" else null
+			var allow_far: bool = far_data != null and (far_data.tool_type == ItemData.ToolType.SWORD or far_data.tool_type == ItemData.ToolType.FISHING_ROD or far_data.category == ItemData.ItemCategory.ANCHOR)
+			if not allow_far:
+				get_viewport().set_input_as_handled()
+				return
+
+	if event.is_action_pressed("interact"):
+		var allow_eat: bool = event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction
+		if _try_dispatch_interact(allow_eat):
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("use_tool"):
 		var slot_idx: int = InventoryManager.selected_hotbar_index
 		var slot: Dictionary = InventoryManager.get_active_slot()
@@ -217,6 +255,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			if _player.play_tool_action(item_id, current_target_cell):
 				get_viewport().set_input_as_handled()
+
+
+func _try_dispatch_interact(allow_eat_food: bool) -> bool:
+	if _hovering_mature_crop:
+		crop_harvest_requested.emit(current_target_cell)
+		return true
+	if _hovered_resource != null and _hovered_resource.is_right_click_harvestable():
+		resource_interact_requested.emit(_hovered_resource)
+		return true
+	if _hovering_placed:
+		placed_interact_requested.emit(current_target_cell)
+		return true
+	if _hovered_interactable != null:
+		_hovered_interactable.interact(_player)
+		return true
+	if allow_eat_food:
+		var r_slot_idx: int = InventoryManager.selected_hotbar_index
+		var r_slot: Dictionary = InventoryManager.get_active_slot()
+		var r_item_id: StringName = StringName(r_slot.get("item_id", ""))
+		if r_item_id != &"" and InventoryManager.is_edible_item(r_item_id):
+			eat_food_requested.emit(r_item_id, r_slot_idx)
+			return true
+	return false
 
 
 func _find_interactable_at(target_cell: Vector2i, player_cell: Vector2i) -> InteractableProp:

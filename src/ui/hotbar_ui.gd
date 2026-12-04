@@ -6,7 +6,9 @@ const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_nor
 const SLOT_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 const SELECTOR_TEX: Texture2D = preload("res://assets/ui/panels/hotbar_selector.png")
 const SLOT_SIZE: Vector2 = Vector2(24, 24)
+const SLOT_SIZE_MOBILE: Vector2 = Vector2(28, 28)
 const SELECTOR_SIZE: Vector2 = Vector2(28, 28)
+const SELECTOR_SIZE_MOBILE: Vector2 = Vector2(32, 32)
 
 @onready var _slots_row: HBoxContainer = $VBox/Panel/SlotsRow
 @onready var _active_label: Label = $VBox/ActiveToolLabel
@@ -33,10 +35,45 @@ func _ready() -> void:
 	)
 	InventoryManager.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	InventoryManager.inventory_changed.connect(_refresh_all_slots)
-	AudioManager.settings_changed.connect(_refresh_key_labels)
+	AudioManager.settings_changed.connect(_on_audio_settings_changed)
+	_apply_touch_sizing()
 	_refresh_all_slots()
 	_refresh_key_labels()
 	call_deferred("_snap_selector_to_active", false)
+
+
+func _on_audio_settings_changed() -> void:
+	_apply_touch_sizing()
+	_refresh_key_labels()
+	call_deferred("_snap_selector_to_active", false)
+
+
+func _get_active_selector_size() -> Vector2:
+	var is_touch: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	return SELECTOR_SIZE_MOBILE if is_touch else SELECTOR_SIZE
+
+
+func _apply_touch_sizing() -> void:
+	var is_touch: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	var slot_sz: Vector2 = SLOT_SIZE_MOBILE if is_touch else SLOT_SIZE
+	var sel_sz: Vector2 = _get_active_selector_size()
+	var box_sz: Vector2 = Vector2(22, 22) if is_touch else Vector2(18, 18)
+	var icon_sz: Vector2 = Vector2(20, 20) if is_touch else Vector2(16, 16)
+	for i in range(_slot_panels.size()):
+		_slot_panels[i].custom_minimum_size = slot_sz
+		var box: Control = _slot_panels[i].get_child(0) as Control
+		if box != null:
+			box.custom_minimum_size = box_sz
+		if i < _slot_icons.size():
+			_slot_icons[i].size = icon_sz
+		if i < _slot_counts.size():
+			_slot_counts[i].position = Vector2(8, 12) if is_touch else Vector2(5, 9)
+		if i < _slot_key_labels.size():
+			_slot_key_labels[i].visible = not is_touch
+	if _selector_frame != null:
+		_selector_frame.custom_minimum_size = sel_sz
+		_selector_frame.size = sel_sz
+		_selector_frame.pivot_offset = sel_sz * 0.5
 
 
 func _notification(what: int) -> void:
@@ -64,7 +101,7 @@ func _get_selector_target_pos(idx: int) -> Vector2:
 		return Vector2.ZERO
 	var slot_panel: PanelContainer = _slot_panels[idx]
 	var slot_center: Vector2 = slot_panel.get_global_rect().get_center()
-	return (slot_center - global_position) - (SELECTOR_SIZE * 0.5)
+	return (slot_center - global_position) - (_get_active_selector_size() * 0.5)
 
 
 func _snap_selector_to_active(animate: bool) -> void:
@@ -194,6 +231,12 @@ func _on_slot_gui_input(event: InputEvent, index: int) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			InventoryManager.select_hotbar_slot(index)
+			accept_event()
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			InventoryManager.select_hotbar_slot(index)
+			accept_event()
 
 
 func _on_hotbar_slot_changed(_index: int) -> void:

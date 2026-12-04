@@ -270,6 +270,14 @@ func _on_bgm_finished() -> void:
 		_bgm_player.play()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or (what == NOTIFICATION_APPLICATION_FOCUS_IN and (OS.has_feature("ios") or OS.has_feature("android"))):
+		if _bgm_player != null and _bgm_player.stream != null and music_volume > 0.0 and not _bgm_player.playing:
+			_bgm_player.play()
+		if _amb_player != null and _amb_player.stream != null and _amb_gain > 0.0 and weather_volume > 0.0 and not _amb_player.playing:
+			_amb_player.play()
+
+
 static func compute_bgm_pitch(season: int, is_night: bool) -> float:
 	var base: float = float(SEASON_BGM_PITCH.get(season, 1.0))
 	return base * (NIGHT_BGM_PITCH_MULT if is_night else 1.0)

@@ -167,10 +167,20 @@ func _ready() -> void:
 	var touch_overlay: TouchControlsOverlay = TouchControlsOverlay.new()
 	touch_overlay.name = "TouchControlsOverlay"
 	_hud.add_child(touch_overlay)
+	get_viewport().size_changed.connect(_apply_mobile_safe_area)
+	if AudioManager != null and AudioManager.has_signal("settings_changed"):
+		AudioManager.settings_changed.connect(_apply_mobile_hud_sizing)
+	_apply_mobile_hud_sizing()
 	_apply_mobile_safe_area()
 	_refresh_status_hud()
 	_update_daylight()
 	_open_title_screen()
+
+
+func _apply_mobile_hud_sizing() -> void:
+	var is_touch: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	if _menu_btn != null:
+		_menu_btn.custom_minimum_size = Vector2(30, 26) if is_touch else Vector2(24, 0)
 
 
 func _apply_mobile_safe_area() -> void:
@@ -178,10 +188,11 @@ func _apply_mobile_safe_area() -> void:
 		return
 	var safe: Rect2i = DisplayServer.get_display_safe_area()
 	var win_sz: Vector2i = DisplayServer.window_get_size()
-	if win_sz.x <= 0 or win_sz.y <= 0 or safe.size.x <= 0:
+	var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+	if win_sz.x <= 0 or win_sz.y <= 0 or safe.size.x <= 0 or vp_sz.x <= 0.0 or vp_sz.y <= 0.0:
 		return
-	var scale_x: float = 480.0 / float(win_sz.x)
-	var scale_y: float = 270.0 / float(win_sz.y)
+	var scale_x: float = vp_sz.x / float(win_sz.x)
+	var scale_y: float = vp_sz.y / float(win_sz.y)
 	_hud.offset_left = float(safe.position.x) * scale_x
 	_hud.offset_top = float(safe.position.y) * scale_y
 	_hud.offset_right = -float(maxi(0, win_sz.x - (safe.position.x + safe.size.x))) * scale_x

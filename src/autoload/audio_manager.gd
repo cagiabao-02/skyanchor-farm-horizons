@@ -114,6 +114,7 @@ var music_volume: float = 0.55
 var sfx_volume: float = 0.80
 var weather_volume: float = 0.70
 var reduce_screen_shake: bool = false
+var touch_controls_mode: int = 0 # 0 = Auto, 1 = Always On, 2 = Always Off
 var keybindings: Dictionary = {}
 
 var _sfx_players: Array[AudioStreamPlayer] = []
@@ -346,6 +347,20 @@ func set_reduce_screen_shake(enabled: bool) -> void:
 	settings_changed.emit()
 
 
+func is_touch_controls_enabled() -> bool:
+	if touch_controls_mode == 1:
+		return true
+	if touch_controls_mode == 2:
+		return false
+	return DisplayServer.is_touchscreen_available() or OS.has_feature("android") or OS.has_feature("ios")
+
+
+func set_touch_controls_mode(mode: int) -> void:
+	touch_controls_mode = clampi(mode, 0, 2)
+	save_settings()
+	settings_changed.emit()
+
+
 func _apply_volumes() -> void:
 	if _bgm_player != null:
 		_bgm_player.volume_db = -80.0 if music_volume <= 0.01 else linear_to_db(music_volume * 0.52)
@@ -481,6 +496,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "weather_volume", weather_volume)
 	cfg.set_value("accessibility", "reduce_screen_shake", reduce_screen_shake)
+	cfg.set_value("accessibility", "touch_controls_mode", touch_controls_mode)
 	for entry in REBINDABLE_ACTIONS:
 		var act: StringName = StringName(entry["action"])
 		cfg.set_value("keybindings", String(act), get_action_key_code(act))
@@ -495,6 +511,7 @@ func load_settings() -> void:
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.80)), 0.0, 1.0)
 	weather_volume = clampf(float(cfg.get_value("audio", "weather_volume", 0.70)), 0.0, 1.0)
 	reduce_screen_shake = bool(cfg.get_value("accessibility", "reduce_screen_shake", false))
+	touch_controls_mode = clampi(int(cfg.get_value("accessibility", "touch_controls_mode", 0)), 0, 2)
 	for entry in REBINDABLE_ACTIONS:
 		var act: StringName = StringName(entry["action"])
 		var def_key: int = int(entry["default_key"])

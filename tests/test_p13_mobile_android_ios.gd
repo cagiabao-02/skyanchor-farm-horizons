@@ -1,0 +1,66 @@
+extends RefCounted
+## Unit tests for Phase P13 (Mobile Touch Controls, Safe Area, Android APK & iOS Unsigned IPA):
+## - AudioManager touch_controls_mode (0=Auto, 1=On, 2=Off) & is_touch_controls_enabled()
+## - TouchControlsOverlay.compute_joystick_vector() deadzone & normalization
+## - export_presets.cfg contains valid Android (preset.3) & iOS (preset.4) presets with bundle ID & Landscape lock
+## - .github/workflows/release.yml contains Android APK & iOS unsigned IPA build jobs
+
+var passed: int = 0
+var failed: int = 0
+var errors: Array[String] = []
+
+
+func _assert(cond: bool, msg: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		errors.append(msg)
+
+
+func run() -> Dictionary:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var am: Node = tree.root.get_node_or_null("AudioManager") if tree != null else null
+	_assert(am != null, "AudioManager should be present")
+	if am == null:
+		return { "passed": passed, "failed": failed, "errors": errors }
+
+	# 1. Touch controls mode override
+	var orig_mode: int = int(am.get("touch_controls_mode"))
+	am.call("set_touch_controls_mode", 1)
+	_assert(bool(am.call("is_touch_controls_enabled")), "touch_controls_mode == 1 should force touch controls ON")
+	am.call("set_touch_controls_mode", 2)
+	_assert(not bool(am.call("is_touch_controls_enabled")), "touch_controls_mode == 2 should force touch controls OFF")
+	am.call("set_touch_controls_mode", orig_mode)
+
+	# 2. Virtual joystick vector math
+	var touch_script: Script = load("res://src/ui/touch_controls_overlay.gd") as Script
+	_assert(touch_script != null, "touch_controls_overlay.gd should load cleanly")
+	if touch_script != null:
+		var v_dead: Vector2 = touch_script.call("compute_joystick_vector", Vector2(2.0, 1.0)) as Vector2
+		_assert(v_dead == Vector2.ZERO, "Small offset inside deadzone should return Vector2.ZERO")
+		var v_right: Vector2 = touch_script.call("compute_joystick_vector", Vector2(50.0, 0.0)) as Vector2
+		_assert(is_equal_approx(v_right.x, 1.0) and is_equal_approx(v_right.y, 0.0), "Full right push should clamp to (1, 0)")
+		var v_diag: Vector2 = touch_script.call("compute_joystick_vector", Vector2(30.0, 30.0)) as Vector2
+		_assert(is_equal_approx(v_diag.length(), 1.0), "Diagonal push should normalize to unit length 1.0")
+
+	# 3. Android & iOS export presets in export_presets.cfg
+	var cfg: ConfigFile = ConfigFile.new()
+	var err: Error = cfg.load("res://export_presets.cfg")
+	_assert(err == OK, "export_presets.cfg should load cleanly")
+	if err == OK:
+		_assert(String(cfg.get_value("preset.3", "platform", "")) == "Android", "preset.3 should be Android")
+		_assert(String(cfg.get_value("preset.3.options", "package/unique_name", "")) == "com.skyanchor.farmhorizons", "Android package name should match")
+		_assert(bool(cfg.get_value("preset.3.options", "architectures/arm64-v8a", false)), "Android preset should enable arm64-v8a")
+		_assert(String(cfg.get_value("preset.4", "platform", "")) == "iOS", "preset.4 should be iOS")
+		_assert(String(cfg.get_value("preset.4.options", "application/bundle_identifier", "")) == "com.skyanchor.farmhorizons", "iOS bundle identifier should match")
+		_assert(bool(cfg.get_value("preset.4.options", "orientation/landscape_left", false)), "iOS preset should support Landscape")
+		_assert(not bool(cfg.get_value("preset.4.options", "orientation/portrait", true)), "iOS preset should lock out Portrait")
+
+	# 4. release.yml includes Android APK & iOS unsigned IPA targets
+	var yml: String = FileAccess.get_file_as_string("res://.github/workflows/release.yml")
+	_assert(yml.contains("SkyanchorFarmHorizons-android.apk"), "release.yml should publish Android APK")
+	_assert(yml.contains("SkyanchorFarmHorizons-ios-unsigned.ipa"), "release.yml should publish iOS unsigned IPA")
+	_assert(yml.contains("CODE_SIGNING_ALLOWED=NO"), "release.yml iOS job should build unsigned IPA cleanly")
+
+	return { "passed": passed, "failed": failed, "errors": errors }

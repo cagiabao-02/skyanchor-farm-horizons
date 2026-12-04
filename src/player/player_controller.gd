@@ -145,6 +145,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if input_dir.length_squared() < 0.001 and TouchControlsOverlay.active_move_vector.length_squared() > 0.001:
+		input_dir = TouchControlsOverlay.active_move_vector
 	_knockback_vel = _knockback_vel.lerp(Vector2.ZERO, clampf(delta * KNOCKBACK_DECAY, 0.0, 1.0))
 	if _knockback_vel.length_squared() < 4.0:
 		_knockback_vel = Vector2.ZERO

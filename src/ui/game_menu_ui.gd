@@ -214,6 +214,25 @@ func _ready() -> void:
 	_sfx_slider.value_changed.connect(func(v: float) -> void: AudioManager.set_sfx_volume(v))
 	_weather_slider.value_changed.connect(func(v: float) -> void: AudioManager.set_weather_volume(v))
 	_reduce_shake_check.toggled.connect(func(on: bool) -> void: AudioManager.set_reduce_screen_shake(not on))
+
+	# P13.1: Touch Controls mode toggle (Auto / Always On / Off) for Mobile & PC testing
+	var audio_content: VBoxContainer = _reduce_shake_check.get_parent() as VBoxContainer
+	if audio_content != null:
+		var touch_btn: Button = Button.new()
+		touch_btn.name = "TouchControlsModeBtn"
+		touch_btn.focus_mode = Control.FOCUS_NONE
+		touch_btn.add_theme_font_size_override("font_size", 9)
+		var _update_touch_lbl: Callable = func() -> void:
+			var modes: Array[String] = ["Tự động", "Luôn bật (Test PC)", "Tắt"]
+			touch_btn.text = "Điều khiển cảm ứng (Mobile): %s" % modes[clampi(AudioManager.touch_controls_mode, 0, 2)]
+		_update_touch_lbl.call()
+		touch_btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx(&"ui_click")
+			AudioManager.set_touch_controls_mode((AudioManager.touch_controls_mode + 1) % 3)
+			_update_touch_lbl.call()
+		)
+		audio_content.add_child(touch_btn)
+
 	_reset_keys_btn.pressed.connect(_on_reset_keys_pressed)
 	_build_keybind_grid()
 

@@ -68,6 +68,6 @@ func run() -> Dictionary:
 	_assert(yml.contains("SkyanchorFarmHorizons-android.apk"), "release.yml should publish Android APK")
 	_assert(yml.contains("SkyanchorFarmHorizons-ios-unsigned.ipa"), "release.yml should publish iOS unsigned IPA")
 	_assert(yml.contains("CODE_SIGNING_ALLOWED=NO"), "release.yml iOS job should build unsigned IPA cleanly")
-	_assert(yml.contains("-target \"SkyanchorFarmHorizons\""), "release.yml iOS job should build Xcode target directly")
+	_assert(yml.contains("-scheme \"SkyanchorFarmHorizons\""), "release.yml iOS job should build Xcode scheme with -derivedDataPath")
 
 	return { "passed": passed, "failed": failed, "errors": errors }

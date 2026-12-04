@@ -50,10 +50,24 @@ func run() -> Dictionary:
 		var z_min: float = float(touch_script.call("compute_pinch_zoom", 1.0, 200.0, 50.0))
 		_assert(is_equal_approx(z_min, 0.85), "Pinch zoom should clamp to min 0.85")
 
-	# 2b. Mobile display orientation, expand aspect, and pixel heart HUD icon
+	# 2b. Mobile display orientation, expand aspect, and pixel HUD/touch icons
 	_assert(int(ProjectSettings.get_setting("display/window/handheld/orientation", 0)) == 4, "Handheld orientation should be sensor_landscape (4)")
 	_assert(String(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "expand", "Stretch aspect should be expand for full-screen mobile displays")
 	_assert(ResourceLoader.exists("res://assets/ui/icons/icon_heart.png"), "Pixel heart icon asset should exist for HpPanel")
+	_assert(ResourceLoader.exists("res://assets/ui/icons/icon_touch_bag.png"), "Pixel touch bag icon should exist")
+	_assert(ResourceLoader.exists("res://assets/ui/icons/icon_touch_map.png"), "Pixel touch map icon should exist")
+	_assert(ResourceLoader.exists("res://assets/ui/icons/icon_touch_interact.png"), "Pixel touch interact icon should exist")
+	_assert(ResourceLoader.exists("res://assets/ui/icons/icon_touch_use.png"), "Pixel touch use icon should exist")
+
+	# 2c. Customizable touch button offsets in AudioManager
+	var orig_use_off: Vector2 = am.get("touch_use_offset") as Vector2
+	var orig_int_off: Vector2 = am.get("touch_interact_offset") as Vector2
+	am.call("set_touch_button_offsets", Vector2(-60.0, -55.0), Vector2(-110.0, -50.0))
+	_assert((am.get("touch_use_offset") as Vector2) == Vector2(-60.0, -55.0), "Custom touch use button offset should save")
+	_assert((am.get("touch_interact_offset") as Vector2) == Vector2(-110.0, -50.0), "Custom touch interact button offset should save")
+	am.call("reset_touch_button_offsets")
+	_assert((am.get("touch_use_offset") as Vector2) == Vector2(-46.0, -46.0), "Reset touch use button offset should restore default")
+	am.call("set_touch_button_offsets", orig_use_off, orig_int_off)
 
 	# 3. Android & iOS export presets in export_presets.cfg
 	var cfg: ConfigFile = ConfigFile.new()

@@ -11,6 +11,7 @@ const DEFAULT_DEPART_HOUR: int = 18
 const WARN_ONE_DAY_HOURS: int = 24
 const WARN_TWO_HOURS: int = 2
 const MAX_NOTIFICATION_LOG: int = 30
+const MERCHANT_FIRST_DAY: int = 3
 const MERCHANT_INTERVAL_DAYS: int = 3
 const MERCHANT_ORDER_MULTIPLIER: float = 1.6
 const MAX_HOME_ANIMALS: int = 6
@@ -582,16 +583,16 @@ static func is_meteor_shower_active(day: int, hour: int) -> bool:
 
 
 func is_merchant_present(day: int) -> bool:
-	return day >= 1 and (((day - 1) % MERCHANT_INTERVAL_DAYS == 0) or is_season_festival_day(day))
+	return day >= MERCHANT_FIRST_DAY and ((day % MERCHANT_INTERVAL_DAYS == 0) or is_season_festival_day(day))
 
 
 func get_next_merchant_day(current_day: int) -> int:
-	if current_day < 1:
-		return 1
-	var rem: int = (current_day - 1) % MERCHANT_INTERVAL_DAYS
-	if rem == 0:
-		return current_day + MERCHANT_INTERVAL_DAYS
-	return current_day + (MERCHANT_INTERVAL_DAYS - rem)
+	if current_day < MERCHANT_FIRST_DAY:
+		return MERCHANT_FIRST_DAY
+	var d: int = current_day + 1
+	while not is_merchant_present(d):
+		d += 1
+	return d
 
 
 func ensure_merchant_stock_for_day(day: int) -> void:

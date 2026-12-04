@@ -35,6 +35,8 @@ var _preview_texture: Texture2D = null
 var _preview_valid: bool = false
 var _use_gamepad_aim: bool = false
 var _last_prompt: String = ""
+var _has_touch_world_cell: bool = false
+var _last_touch_world_cell: Vector2i = Vector2i.ZERO
 
 
 static func compute_target_cell(
@@ -85,11 +87,20 @@ func _process(_delta: float) -> void:
 
 	visible = true
 	var player_cell: Vector2i = _player.get_feet_cell()
+	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	if is_touch_ui and TouchControlsOverlay.active_move_vector.length() > 0.05:
+		_has_touch_world_cell = false
 	var target_info: Dictionary
-	if _use_gamepad_aim or TouchControlsOverlay.is_touch_aim_mode:
+	if is_touch_ui:
+		if _has_touch_world_cell and not TouchControlsOverlay.is_touch_aim_mode:
+			target_info = compute_target_cell(player_cell, _last_touch_world_cell)
+		else:
+			var t_offset: Vector2i = _facing_to_cell_offset(int(_player.facing))
+			target_info = { "cell": player_cell + t_offset, "in_direct_range": true }
+	elif _use_gamepad_aim:
 		var r_stick: Vector2 = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 		var offset: Vector2i = _facing_to_cell_offset(int(_player.facing))
-		if _use_gamepad_aim and r_stick.length() >= 0.35:
+		if r_stick.length() >= 0.35:
 			offset = Vector2i(int(round(r_stick.x)), int(round(r_stick.y)))
 		target_info = { "cell": player_cell + offset, "in_direct_range": true }
 	else:
@@ -110,7 +121,6 @@ func _process(_delta: float) -> void:
 		var p_check: Dictionary = _placement_controller.can_place_at(current_target_cell, active_id, player_cell)
 		_preview_valid = bool(p_check.get("allowed", false))
 
-	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
 	var has_ctx_interact: bool = _hovering_mature_crop or (_hovered_resource != null and _hovered_resource.is_right_click_harvestable()) or _hovering_placed or _hovered_interactable != null
 	TouchControlsOverlay.has_context_interact = has_ctx_interact
 
@@ -169,9 +179,17 @@ func _refresh_target_from_world_pos(world_pos: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
+		if is_touch_ui:
+			# On mobile, never let synthetic mouse events from Touch UI buttons hijack the aim cell
+			var ev_pos: Vector2 = (event as InputEventMouse).position
+			var recently_pressed_btn: bool = (Time.get_ticks_msec() - TouchControlsOverlay.last_touch_button_ms) < 280
+			if recently_pressed_btn or TouchControlsOverlay.is_editing_layout or TouchControlsOverlay.is_point_on_touch_controls(ev_pos):
+				return
 		_use_gamepad_aim = false
-		TouchControlsOverlay.is_touch_aim_mode = false
+		if not is_touch_ui:
+			TouchControlsOverlay.is_touch_aim_mode = false
 	elif event is InputEventJoypadButton:
 		_use_gamepad_aim = true
 	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) >= 0.35:
@@ -195,19 +213,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or GameManager.is_control_locked():
 		return
 
-	# Never trigger world taps/clicks while pinching to zoom or dragging the mobile joystick
+	# Never trigger world taps/clicks while pinching, dragging joystick, editing button layout, or pressing touch UI
+	if TouchControlsOverlay.is_editing_layout:
+		return
 	if event is InputEventMouseButton and (TouchControlsOverlay.is_pinching or TouchControlsOverlay.is_joystick_dragging):
 		return
 
 	# Synchronously refresh target cell from the exact clicked/tapped world position
 	# (fixes touchscreen tap-without-prior-hover hitting the stale previous cell)
 	var is_pointer_click: bool = event is InputEventMouseButton
+	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
 	if is_pointer_click:
-		_refresh_target_from_world_pos(get_global_mouse_position())
+		var mb_ev: InputEventMouseButton = event as InputEventMouseButton
+		if is_touch_ui and (TouchControlsOverlay.is_point_on_touch_controls(mb_ev.position) or (Time.get_ticks_msec() - TouchControlsOverlay.last_touch_button_ms) < 280):
+			return
+		var world_pos: Vector2 = get_global_mouse_position()
+		if is_touch_ui:
+			_last_touch_world_cell = GridConstants.world_to_cell(world_pos)
+			_has_touch_world_cell = true
+			TouchControlsOverlay.is_touch_aim_mode = false
+		_refresh_target_from_world_pos(world_pos)
 
 	# Mobile smart tap: tapping directly on an in-range interactable (Bed, Workbench, Balloon Dock,
 	# Chest, Merchant, Mature Crop, etc.) triggers interact immediately instead of swinging a tool.
-	var is_touch_ui: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
 	if is_touch_ui and is_pointer_click and event.is_action_pressed("use_tool"):
 		if is_in_direct_range:
 			if _try_dispatch_interact(false):

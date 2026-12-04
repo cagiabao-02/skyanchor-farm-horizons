@@ -233,6 +233,18 @@ func _ready() -> void:
 		)
 		audio_content.add_child(touch_btn)
 
+		var edit_layout_btn: Button = Button.new()
+		edit_layout_btn.name = "TouchEditLayoutBtn"
+		edit_layout_btn.focus_mode = Control.FOCUS_NONE
+		edit_layout_btn.add_theme_font_size_override("font_size", 9)
+		edit_layout_btn.text = "Tùy chỉnh vị trí nút Dùng / Tương tác"
+		edit_layout_btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx(&"ui_click")
+			close_menu()
+			TouchControlsOverlay.begin_layout_edit()
+		)
+		audio_content.add_child(edit_layout_btn)
+
 	_reset_keys_btn.pressed.connect(_on_reset_keys_pressed)
 	_build_keybind_grid()
 

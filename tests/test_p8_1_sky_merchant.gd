@@ -35,25 +35,27 @@ func run() -> Dictionary:
 	if ism == null or inv == null or tm == null:
 		return { "passed": passed, "failed": failed, "errors": errors }
 
-	# 1. Schedule & next visit day
-	_assert(bool(ism.call("is_merchant_present", 1)), "Merchant should visit on Day 1")
+	# 1. Schedule & next visit day (arrives starting Day 3: Day 3, 6, 7-Festival, 9, 12...)
+	_assert(not bool(ism.call("is_merchant_present", 1)), "Merchant should not visit on Day 1")
 	_assert(not bool(ism.call("is_merchant_present", 2)), "Merchant should not visit on Day 2")
-	_assert(not bool(ism.call("is_merchant_present", 3)), "Merchant should not visit on Day 3")
-	_assert(bool(ism.call("is_merchant_present", 4)), "Merchant should visit on Day 4")
-	_assert(bool(ism.call("is_merchant_present", 7)), "Merchant should visit on Day 7")
-	_assert(int(ism.call("get_next_merchant_day", 1)) == 4, "Next merchant day from Day 1 should be Day 4")
-	_assert(int(ism.call("get_next_merchant_day", 2)) == 4, "Next merchant day from Day 2 should be Day 4")
-	_assert(int(ism.call("get_next_merchant_day", 4)) == 7, "Next merchant day from Day 4 should be Day 7")
+	_assert(bool(ism.call("is_merchant_present", 3)), "Merchant should visit starting on Day 3")
+	_assert(not bool(ism.call("is_merchant_present", 4)), "Merchant should not visit on Day 4")
+	_assert(bool(ism.call("is_merchant_present", 6)), "Merchant should visit on Day 6")
+	_assert(bool(ism.call("is_merchant_present", 7)), "Merchant should visit on Day 7 Festival")
+	_assert(int(ism.call("get_next_merchant_day", 1)) == 3, "Next merchant day from Day 1 should be Day 3")
+	_assert(int(ism.call("get_next_merchant_day", 2)) == 3, "Next merchant day from Day 2 should be Day 3")
+	_assert(int(ism.call("get_next_merchant_day", 3)) == 6, "Next merchant day from Day 3 should be Day 6")
+	_assert(int(ism.call("get_next_merchant_day", 6)) == 7, "Next merchant day from Day 6 should be Day 7 Festival")
 
 	# 2. Deterministic stock & no reroll on same day
 	ism.call("reset_world", 77777)
-	ism.call("ensure_merchant_stock_for_day", 1)
+	ism.call("ensure_merchant_stock_for_day", 3)
 	var offers_1: Array = (ism.get("merchant_offers") as Array).duplicate(true)
 	var orders_1: Array = (ism.get("merchant_orders") as Array).duplicate(true)
 	_assert(offers_1.size() == 4, "Merchant should generate 4 offers per visit")
 	_assert(orders_1.size() == 3, "Merchant should generate 3 Sky Orders per visit")
 
-	ism.call("ensure_merchant_stock_for_day", 1)
+	ism.call("ensure_merchant_stock_for_day", 3)
 	_assert(ism.get("merchant_offers") == offers_1, "Calling ensure_merchant_stock_for_day again on same day must not reroll offers")
 	_assert(ism.get("merchant_orders") == orders_1, "Calling ensure_merchant_stock_for_day again on same day must not reroll orders")
 
@@ -91,7 +93,7 @@ func run() -> Dictionary:
 	var saved_stock: int = int(((ism.get("merchant_offers") as Array)[0] as Dictionary).get("stock", -1))
 	ism.call("reset_world", 99999)
 	save_script.apply_snapshot_to_managers(snap, tm, inv, ism, gm)
-	_assert(int(ism.get("merchant_day")) == 1, "Restored merchant_day should be 1")
+	_assert(int(ism.get("merchant_day")) == 3, "Restored merchant_day should be 3")
 	_assert(int(((ism.get("merchant_offers") as Array)[0] as Dictionary).get("stock", -1)) == saved_stock, "Restored offer stock should match saved stock")
 	_assert(bool(((ism.get("merchant_orders") as Array)[0] as Dictionary).get("completed", false)), "Restored order completion should match saved state")
 

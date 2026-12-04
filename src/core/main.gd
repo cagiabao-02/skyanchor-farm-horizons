@@ -609,22 +609,33 @@ func _on_travel_requested(target_instance_id: String) -> void:
 	var real_dest_name: String = target_data.display_name if target_data != null else target_instance_id
 	var flight_dest_name: String = IslandManager.get_display_name_for_instance(target_inst)
 
-	# Cozy automated Balloon flight animation through drifting clouds
+	# Cozy automated Balloon flight animation through drifting clouds (centered for any aspect ratio)
+	var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+	var balloon_sz: Vector2 = Vector2(72.0, 96.0)
+	_flight_balloon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_flight_balloon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_flight_balloon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_flight_balloon.size = balloon_sz
+	var balloon_x: float = (vp_sz.x - balloon_sz.x) * 0.5
+	var balloon_start_y: float = (vp_sz.y - balloon_sz.y) * 0.5 + 8.0
+	var balloon_end_y: float = balloon_start_y - 34.0
+
 	_flight_label.text = "Khinh khí cầu đang bay tới %s..." % flight_dest_name
-	_flight_balloon.position = Vector2(216.0, 124.0)
-	_flight_cloud_1.position = Vector2(36.0, 48.0)
-	_flight_cloud_2.position = Vector2(320.0, 74.0)
-	_flight_cloud_3.position = Vector2(120.0, 158.0)
+	_flight_label.add_theme_font_size_override("font_size", 12)
+	_flight_balloon.position = Vector2(balloon_x, balloon_start_y)
+	_flight_cloud_1.position = Vector2(vp_sz.x * 0.12, vp_sz.y * 0.18)
+	_flight_cloud_2.position = Vector2(vp_sz.x * 0.68, vp_sz.y * 0.27)
+	_flight_cloud_3.position = Vector2(vp_sz.x * 0.28, vp_sz.y * 0.58)
 	_flight_overlay.visible = true
 	_flight_overlay.modulate.a = 0.0
 
 	var tween_in: Tween = create_tween()
 	tween_in.set_parallel(true)
 	tween_in.tween_property(_flight_overlay, "modulate:a", 1.0, 0.28)
-	tween_in.tween_property(_flight_balloon, "position:y", 86.0, 0.85).set_trans(Tween.TRANS_SINE)
-	tween_in.tween_property(_flight_cloud_1, "position:x", 92.0, 0.95)
-	tween_in.tween_property(_flight_cloud_2, "position:x", 244.0, 0.95)
-	tween_in.tween_property(_flight_cloud_3, "position:x", 184.0, 0.95)
+	tween_in.tween_property(_flight_balloon, "position:y", balloon_end_y, 0.85).set_trans(Tween.TRANS_SINE)
+	tween_in.tween_property(_flight_cloud_1, "position:x", vp_sz.x * 0.22, 0.95)
+	tween_in.tween_property(_flight_cloud_2, "position:x", vp_sz.x * 0.54, 0.95)
+	tween_in.tween_property(_flight_cloud_3, "position:x", vp_sz.x * 0.40, 0.95)
 	await tween_in.finished
 
 	_load_island_instance(target_instance_id)

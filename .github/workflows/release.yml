@@ -153,7 +153,7 @@ jobs:
           "${GODOT_BIN}" --headless --path . --export-release "iOS" "builds/ios/SkyanchorFarmHorizons.xcodeproj"
           xcodebuild \
             -project "builds/ios/SkyanchorFarmHorizons.xcodeproj" \
-            -target "SkyanchorFarmHorizons" \
+            -scheme "SkyanchorFarmHorizons" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath builds/ios/DerivedData \

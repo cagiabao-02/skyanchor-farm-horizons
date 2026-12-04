@@ -24,6 +24,7 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _coins_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow/CoinsLabel
 @onready var _energy_bar: ProgressBar = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyBar
 @onready var _energy_label: Label = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyLabel
+@onready var _hp_panel: PanelContainer = $UI/HUD/HpPanel
 @onready var _hp_bar: ProgressBar = $UI/HUD/HpPanel/HpCol/HpBar
 @onready var _hp_label: Label = $UI/HUD/HpPanel/HpCol/HpLabel
 @onready var _pinned_quest_panel: PanelContainer = $UI/HUD/PinnedQuestPanel
@@ -181,6 +182,14 @@ func _apply_mobile_hud_sizing() -> void:
 	var is_touch: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
 	if _menu_btn != null:
 		_menu_btn.custom_minimum_size = Vector2(30, 26) if is_touch else Vector2(24, 0)
+	if _hp_panel != null:
+		# Lift HpPanel on mobile so the Sprout Lands pixel Bag button sits neatly underneath it
+		_hp_panel.offset_top = -116.0 if is_touch else -84.0
+		_hp_panel.offset_bottom = -38.0 if is_touch else -6.0
+	if _pinned_quest_panel != null:
+		# Shift PinnedQuestPanel left on mobile so it never overlaps the top-right pixel Map button
+		_pinned_quest_panel.offset_left = -188.0 if is_touch else -152.0
+		_pinned_quest_panel.offset_right = -42.0 if is_touch else -6.0
 
 
 func _apply_mobile_safe_area() -> void:

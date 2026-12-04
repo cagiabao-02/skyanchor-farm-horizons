@@ -115,6 +115,8 @@ var sfx_volume: float = 0.80
 var weather_volume: float = 0.70
 var reduce_screen_shake: bool = false
 var touch_controls_mode: int = 0 # 0 = Auto, 1 = Always On, 2 = Always Off
+var touch_use_offset: Vector2 = Vector2(-46.0, -46.0)
+var touch_interact_offset: Vector2 = Vector2(-88.0, -44.0)
 var keybindings: Dictionary = {}
 
 var _sfx_players: Array[AudioStreamPlayer] = []
@@ -498,6 +500,20 @@ func reset_default_keybindings() -> void:
 	settings_changed.emit()
 
 
+func set_touch_button_offsets(use_off: Vector2, interact_off: Vector2) -> void:
+	touch_use_offset = use_off
+	touch_interact_offset = interact_off
+	save_settings()
+	settings_changed.emit()
+
+
+func reset_touch_button_offsets() -> void:
+	touch_use_offset = Vector2(-46.0, -46.0)
+	touch_interact_offset = Vector2(-88.0, -44.0)
+	save_settings()
+	settings_changed.emit()
+
+
 func save_settings() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.set_value("audio", "music_volume", music_volume)
@@ -505,6 +521,10 @@ func save_settings() -> void:
 	cfg.set_value("audio", "weather_volume", weather_volume)
 	cfg.set_value("accessibility", "reduce_screen_shake", reduce_screen_shake)
 	cfg.set_value("accessibility", "touch_controls_mode", touch_controls_mode)
+	cfg.set_value("accessibility", "touch_use_offset_x", touch_use_offset.x)
+	cfg.set_value("accessibility", "touch_use_offset_y", touch_use_offset.y)
+	cfg.set_value("accessibility", "touch_interact_offset_x", touch_interact_offset.x)
+	cfg.set_value("accessibility", "touch_interact_offset_y", touch_interact_offset.y)
 	for entry in REBINDABLE_ACTIONS:
 		var act: StringName = StringName(entry["action"])
 		cfg.set_value("keybindings", String(act), get_action_key_code(act))
@@ -520,6 +540,14 @@ func load_settings() -> void:
 	weather_volume = clampf(float(cfg.get_value("audio", "weather_volume", 0.70)), 0.0, 1.0)
 	reduce_screen_shake = bool(cfg.get_value("accessibility", "reduce_screen_shake", false))
 	touch_controls_mode = clampi(int(cfg.get_value("accessibility", "touch_controls_mode", 0)), 0, 2)
+	touch_use_offset = Vector2(
+		float(cfg.get_value("accessibility", "touch_use_offset_x", -46.0)),
+		float(cfg.get_value("accessibility", "touch_use_offset_y", -46.0))
+	)
+	touch_interact_offset = Vector2(
+		float(cfg.get_value("accessibility", "touch_interact_offset_x", -88.0)),
+		float(cfg.get_value("accessibility", "touch_interact_offset_y", -44.0))
+	)
 	for entry in REBINDABLE_ACTIONS:
 		var act: StringName = StringName(entry["action"])
 		var def_key: int = int(entry["default_key"])

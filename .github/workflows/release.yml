@@ -157,9 +157,11 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath builds/ios/DerivedData \
+            CODE_SIGN_STYLE="Manual" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
             DEVELOPMENT_TEAM="" \
             build
           APP_PATH=$(find builds/ios/DerivedData/Build/Products/Release-iphoneos -maxdepth 2 -name "*.app" | head -n 1)

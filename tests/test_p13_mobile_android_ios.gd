@@ -55,6 +55,7 @@ func run() -> Dictionary:
 		_assert(String(cfg.get_value("preset.4", "platform", "")) == "iOS", "preset.4 should be iOS")
 		_assert(String(cfg.get_value("preset.4.options", "application/bundle_identifier", "")) == "com.skyanchor.farmhorizons", "iOS bundle identifier should match")
 		_assert(not String(cfg.get_value("preset.4.options", "application/app_store_team_id", "")).is_empty(), "iOS preset should have non-empty team ID placeholder for Xcode project export")
+		_assert(bool(cfg.get_value("preset.4.options", "application/export_project_only", false)), "iOS preset should enable export_project_only for unsigned CI xcodebuild")
 		_assert(bool(cfg.get_value("preset.4.options", "orientation/landscape_left", false)), "iOS preset should support Landscape")
 		_assert(not bool(cfg.get_value("preset.4.options", "orientation/portrait", true)), "iOS preset should lock out Portrait")
 

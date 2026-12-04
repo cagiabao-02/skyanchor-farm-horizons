@@ -24,6 +24,8 @@ const TOAST_DURATION_SEC: float = 3.0
 @onready var _coins_label: Label = $UI/HUD/TopLeftBar/StatusPanel/StatusRow/CoinRow/CoinsLabel
 @onready var _energy_bar: ProgressBar = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyBar
 @onready var _energy_label: Label = $UI/HUD/TopLeftBar/EnergyPanel/EnergyRow/EnergyLabel
+@onready var _hp_bar: ProgressBar = $UI/HUD/TopLeftBar/HpPanel/HpRow/HpBar
+@onready var _hp_label: Label = $UI/HUD/TopLeftBar/HpPanel/HpRow/HpLabel
 @onready var _pinned_quest_panel: PanelContainer = $UI/HUD/PinnedQuestPanel
 @onready var _pinned_quest_title: Label = $UI/HUD/PinnedQuestPanel/PinnedQuestVBox/PinnedQuestTitle
 @onready var _pinned_quest_progress: Label = $UI/HUD/PinnedQuestPanel/PinnedQuestVBox/PinnedQuestProgress
@@ -104,6 +106,8 @@ func _ready() -> void:
 	InventoryManager.coins_changed.connect(_on_coins_changed)
 	GameManager.energy_changed.connect(_on_energy_changed)
 	GameManager.energy_depleted.connect(_on_energy_depleted)
+	GameManager.hp_changed.connect(_on_hp_changed)
+	GameManager.hp_depleted.connect(_on_hp_depleted)
 	IslandManager.island_spawned.connect(_on_island_spawned)
 	IslandManager.island_warning.connect(_on_island_warning)
 	IslandManager.island_anchored.connect(_on_island_anchored)
@@ -264,6 +268,7 @@ func _refresh_status_hud() -> void:
 	_coins_label.text = "%d" % InventoryManager.coins
 	_update_weather_icon()
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)
+	_on_hp_changed(GameManager.hp, GameManager.max_hp)
 
 
 func _refresh_pinned_quest_hud() -> void:
@@ -298,6 +303,60 @@ func _setup_energy_bar_style() -> void:
 	bg.border_color = Color(0.45, 0.30, 0.22, 1.0)
 	_energy_bar.add_theme_stylebox_override("background", bg)
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)
+	if _hp_bar != null:
+		_hp_bar.add_theme_stylebox_override("background", bg.duplicate())
+		_on_hp_changed(GameManager.hp, GameManager.max_hp)
+
+
+func _on_hp_changed(cur: int, max_val: int) -> void:
+	if _hp_bar == null or _hp_label == null:
+		return
+	_hp_bar.max_value = float(maxi(1, max_val))
+	_hp_bar.value = float(cur)
+	_hp_label.text = "♥%d" % cur
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.set_corner_radius_all(2)
+	var ratio: float = float(cur) / float(maxi(1, max_val))
+	if ratio > 0.45:
+		fill.bg_color = Color(0.82, 0.36, 0.42, 1.0)
+	else:
+		fill.bg_color = Color(0.92, 0.24, 0.24, 1.0)
+	_hp_bar.add_theme_stylebox_override("fill", fill)
+
+
+var _is_rescuing_hp: bool = false
+
+
+func _on_hp_depleted() -> void:
+	if _is_rescuing_hp or _is_traveling:
+		return
+	_is_rescuing_hp = true
+	AudioManager.play_sfx(&"error")
+	GameManager.push_control_lock()
+
+	var penalty: int = GameManager.compute_rescue_coin_penalty(InventoryManager.coins)
+	if penalty > 0:
+		InventoryManager.add_coins(-penalty)
+
+	var tw_in: Tween = create_tween()
+	tw_in.tween_property(_fade_overlay, "color:a", 0.85, 0.35)
+	await tw_in.finished
+
+	var from_id: String = GameManager.current_island_id
+	_load_island_instance(IslandManager.HOME_INSTANCE_ID)
+	if _current_island_node is HomeIsland:
+		(_current_island_node as HomeIsland).move_player_to_entry(&"balloon_dock")
+	IslandManager.finalize_departing_island_if_needed(from_id, TimeManager.day, TimeManager.get_hour())
+	GameManager.set_hp(maxi(1, int(GameManager.max_hp / 2)))
+	_refresh_status_hud()
+
+	var tw_out: Tween = create_tween()
+	tw_out.tween_property(_fade_overlay, "color:a", 0.0, 0.35)
+	await tw_out.finished
+
+	GameManager.pop_control_lock()
+	_is_rescuing_hp = false
+	_on_feedback_emitted("Khinh khí cầu cứu hộ đã đưa bạn về bến Đảo Nhà an toàn (-%d Xu, toàn bộ vật phẩm vẫn nguyên vẹn!)." % penalty)
 
 
 func _on_energy_changed(cur: int, max_val: int) -> void:
@@ -461,6 +520,7 @@ func _on_sleep_requested() -> void:
 
 	TimeManager.sleep_to_next_day()
 	GameManager.restore_energy_full()
+	GameManager.restore_hp_full()
 	_refresh_status_hud()
 	_update_daylight()
 
@@ -837,6 +897,7 @@ func _execute_new_game() -> void:
 	_close_pause_menu()
 	TimeManager.reset_for_new_game()
 	GameManager.restore_energy_full()
+	GameManager.restore_hp_full()
 	IslandManager.reset_world()
 	InventoryManager.reset_bag()
 	InventoryManager.reset_storage()

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/weapon_crystal_sword.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_recipe_script")
+recipe_id = &"craft_crystal_sword"
+display_name = "Kiếm Tinh Thể Sao"
+description = "Thanh kiếm tinh thể tím tỏa ánh sao mạnh mẽ nhất trên các đảo KKC Cấp 3 (42 ST)."
+station = 0
+effect_type = 0
+ingredients = {
+&"bar_gold": 2,
+&"crystal_amethyst": 3,
+&"rare_stardust": 1
+}
+coin_cost = 0
+output_item_id = &"weapon_crystal_sword"
+output_count = 1
+icon = ExtResource("2_icon")

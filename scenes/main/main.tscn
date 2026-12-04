@@ -133,6 +133,30 @@ theme_override_colors/font_color = Color(0.24, 0.42, 0.2, 1)
 theme_override_font_sizes/font_size = 10
 text = "100/100"
 
+[node name="HpPanel" type="PanelContainer" parent="UI/HUD/TopLeftBar"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HpRow" type="HBoxContainer" parent="UI/HUD/TopLeftBar/HpPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="HpBar" type="ProgressBar" parent="UI/HUD/TopLeftBar/HpPanel/HpRow"]
+custom_minimum_size = Vector2(36, 9)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="HpLabel" type="Label" parent="UI/HUD/TopLeftBar/HpPanel/HpRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.22, 0.28, 1)
+theme_override_font_sizes/font_size = 10
+text = "♥100"
+
 [node name="PinnedQuestPanel" type="PanelContainer" parent="UI/HUD"]
 visible = false
 layout_mode = 1

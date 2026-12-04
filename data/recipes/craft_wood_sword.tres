@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/weapon_wood_sword.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_recipe_script")
+recipe_id = &"craft_wood_sword"
+display_name = "Kiếm Gỗ Mây"
+description = "Thanh kiếm gỗ nhẹ để tự vệ trước các quái vật nhỏ trên đảo bay (12 ST)."
+station = 0
+effect_type = 0
+ingredients = {
+&"material_stick": 4,
+&"material_wood": 8
+}
+coin_cost = 0
+output_item_id = &"weapon_wood_sword"
+output_count = 1
+icon = ExtResource("2_icon")

@@ -914,16 +914,17 @@ func try_eat_from_slot(slot_index: int) -> Dictionary:
 	var data: ItemData = get_item_data(item_id)
 	if data == null or data.energy_restore <= 0:
 		return { "ok": false, "message": "Vật phẩm này không thể ăn." }
-	if GameManager.energy >= GameManager.max_energy:
+	if GameManager.energy >= GameManager.max_energy and GameManager.hp >= GameManager.max_hp:
 		return {
 			"ok": false,
 			"full": true,
-			"message": "Năng lượng đã đầy rồi (%d/%d)!" % [GameManager.energy, GameManager.max_energy],
+			"message": "Năng lượng & HP đều đã đầy rồi!",
 		}
 	if not consume_from_slot(slot_index, 1):
 		return { "ok": false, "message": "Không thể dùng vật phẩm này." }
 	var before: int = GameManager.energy
 	GameManager.add_energy(data.energy_restore)
+	GameManager.heal_hp(maxi(5, int(round(float(data.energy_restore) * 0.5))))
 	var gained: int = GameManager.energy - before
 	return {
 		"ok": true,

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="IslandData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/island_data.gd" id="1_island"]
+
+[resource]
+script = ExtResource("1_island")
+island_id = &"sakura_sanctuary_island"
+display_name = "Đảo Thánh Địa Anh Đào"
+archetype = 7
+description = "Hòn đảo thiên đường phủ sắc hồng Anh Đào (có Bệ Neo Trời để Neo vĩnh viễn!). Giàu Hạt Khế Sao và Hoa Anh Đào Bất Tử."
+scene_paths = Array[String](["res://scenes/islands/sakura_sanctuary_01.tscn"])
+spawn_weight = 15
+required_balloon_tier = 3
+unlock_flag = &""
+can_anchor = true
+accessible_duration_days = 3
+preview_resources = Array[String](["Hoa Anh Đào Bất Tử", "Bệ Neo Trời", "Hạt Khế Sao"])
+badge_color = Color(0.95, 0.68, 0.76, 1)

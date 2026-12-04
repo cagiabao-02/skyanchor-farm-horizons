@@ -84,15 +84,15 @@ func run() -> Dictionary:
 			all_in_range = false
 	_assert(all_in_range, "roll_reel_gain should always return 0..100")
 
-	# 6. Bite wait duration rolls strictly within 10..20 in-game minutes
+	# 6. Bite wait duration rolls strictly within 20..40 in-game minutes
 	var w_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	w_rng.seed = 20261204
 	var wait_ok: bool = true
 	for _w in range(50):
 		var wm: int = int(fishing_script.call("roll_bite_wait_minutes", w_rng))
-		if wm < 10 or wm > 20:
+		if wm < 20 or wm > 40:
 			wait_ok = false
-	_assert(wait_ok, "roll_bite_wait_minutes should always return 10..20 minutes")
+	_assert(wait_ok, "roll_bite_wait_minutes should always return 20..40 minutes")
 
 	# 7. 10% line-snap chance at 100% energy triggers ~10% over 1000 rolls
 	var s_rng: RandomNumberGenerator = RandomNumberGenerator.new()

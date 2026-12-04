@@ -9,6 +9,8 @@ enum SessionState {
 }
 
 const DEFAULT_MAX_ENERGY: int = 100
+const DEFAULT_MAX_HP: int = 100
+const HP_RESCUE_COIN_PENALTY_RATIO: float = 0.20
 const DEFAULT_FARM_NAME: String = "Nông Trại Skyanchor"
 
 signal travel_started(from_id: String, to_id: String)
@@ -16,6 +18,9 @@ signal travel_completed(island_id: String)
 signal control_lock_changed(locked: bool)
 signal energy_changed(current: int, max_val: int)
 signal energy_depleted()
+signal hp_changed(current: int, max_val: int)
+signal hp_depleted()
+signal player_damaged(amount: int)
 
 var session_state: SessionState = SessionState.PLAYING
 var farm_name: String = DEFAULT_FARM_NAME
@@ -24,6 +29,8 @@ var saved_player_pos: Vector2 = Vector2.ZERO
 var has_saved_player_pos: bool = false
 var energy: int = DEFAULT_MAX_ENERGY
 var max_energy: int = DEFAULT_MAX_ENERGY
+var hp: int = DEFAULT_MAX_HP
+var max_hp: int = DEFAULT_MAX_HP
 var _control_lock_count: int = 0
 
 
@@ -51,6 +58,37 @@ func add_energy(amount: int) -> void:
 
 func restore_energy_full() -> void:
 	set_energy(max_energy)
+
+
+static func compute_rescue_coin_penalty(current_coins: int) -> int:
+	return int(floor(float(maxi(0, current_coins)) * HP_RESCUE_COIN_PENALTY_RATIO))
+
+
+func set_hp(val: int) -> void:
+	hp = clampi(val, 0, max_hp)
+	hp_changed.emit(hp, max_hp)
+
+
+func heal_hp(amount: int) -> void:
+	if amount <= 0:
+		return
+	set_hp(hp + amount)
+
+
+func restore_hp_full() -> void:
+	set_hp(max_hp)
+
+
+func damage_hp(amount: int) -> bool:
+	if amount <= 0 or hp <= 0:
+		return false
+	hp = maxi(0, hp - amount)
+	player_damaged.emit(amount)
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		hp_depleted.emit()
+		return true
+	return false
 
 
 func is_control_locked() -> bool:

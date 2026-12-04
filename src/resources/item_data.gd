@@ -22,6 +22,7 @@ enum ToolType {
 	AXE,
 	PICKAXE,
 	FISHING_ROD,
+	SWORD,
 }
 
 @export var item_id: StringName = &""
@@ -36,3 +37,6 @@ enum ToolType {
 @export var tool_tier: int = 1
 @export var crop_id: StringName = &""
 @export var energy_restore: int = 0
+@export var attack_damage: int = 0
+@export var knockback_force: float = 0.0
+@export var attack_range: float = 28.0

@@ -18,6 +18,7 @@ enum FishingPhase {
 }
 
 signal tool_action_triggered(tool_id: StringName, target_cell: Vector2i)
+signal sword_swing_hit(origin: Vector2, aim_dir: Vector2, damage: int, knockback: float, reach: float)
 signal fishing_bite_ready()
 signal fishing_status_message(msg: String)
 
@@ -43,6 +44,11 @@ const ACTION_STRIKE_SEC: float = 0.14
 const FISHING_CAST_SEC: float = 0.22
 const FISHING_BITE_ALERT_SEC: float = 0.32
 const FISHING_ENERGY_COST: int = 4
+const SWORD_SWING_DURATION: float = 0.22
+const SWORD_SWING_COOLDOWN: float = 0.28
+const SWORD_HALF_ARC_RAD: float = 1.22173 # ~70 degrees
+const INVULN_DURATION_SEC: float = 0.85
+const KNOCKBACK_DECAY: float = 9.0
 
 @export var move_speed: float = 84.0
 
@@ -63,11 +69,20 @@ var _fishing_target_total_mins: int = 0
 var _bobber_local_target: Vector2 = Vector2(0.0, 26.0)
 var _bite_label: Label = null
 var _fish_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _sword_swing_timer: float = 0.0
+var _sword_cooldown: float = 0.0
+var _sword_aim_angle: float = 0.0
+var _sword_reach: float = 28.0
+var _sword_arc_color: Color = Color(0.95, 0.90, 0.76, 0.90)
+var _invuln_timer: float = 0.0
+var _knockback_vel: Vector2 = Vector2.ZERO
 
 @onready var _walk_sprite: Sprite2D = $WalkSprite
 @onready var _action_sprite: Sprite2D = $ActionSprite
 @onready var _eat_sprite: Sprite2D = $EatSprite
 @onready var _fish_sprite: Sprite2D = get_node_or_null("FishSprite") as Sprite2D
+@onready var _sword_sprite: Sprite2D = get_node_or_null("SwordSprite") as Sprite2D
+@onready var _held_sword_sprite: Sprite2D = get_node_or_null("HeldSwordSprite") as Sprite2D
 
 
 func _ready() -> void:
@@ -77,11 +92,27 @@ func _ready() -> void:
 		_eat_sprite.visible = false
 	if _fish_sprite != null:
 		_fish_sprite.visible = false
+	if _sword_sprite != null:
+		_sword_sprite.visible = false
+	if _held_sword_sprite != null:
+		_held_sword_sprite.visible = false
 	_walk_sprite.visible = true
 	_update_walk_frame()
 
 
 func _physics_process(delta: float) -> void:
+	if _sword_cooldown > 0.0:
+		_sword_cooldown = maxf(0.0, _sword_cooldown - delta)
+	if _sword_swing_timer > 0.0:
+		_sword_swing_timer = maxf(0.0, _sword_swing_timer - delta)
+		_update_sword_swing_visuals()
+		queue_redraw()
+	if _invuln_timer > 0.0:
+		_invuln_timer = maxf(0.0, _invuln_timer - delta)
+		modulate = Color(1.0, 0.72, 0.72, 0.65) if (int(_invuln_timer * 18.0) % 2 == 0) else Color.WHITE
+		if _invuln_timer <= 0.0:
+			modulate = Color.WHITE
+
 	if _is_passing_out or _is_eating:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -105,8 +136,19 @@ func _physics_process(delta: float) -> void:
 		_update_tool_action(delta)
 		return
 
+	if _sword_swing_timer > 0.0:
+		_knockback_vel = _knockback_vel.lerp(Vector2.ZERO, clampf(delta * KNOCKBACK_DECAY, 0.0, 1.0))
+		if _knockback_vel.length_squared() < 4.0:
+			_knockback_vel = Vector2.ZERO
+		velocity = _knockback_vel
+		move_and_slide()
+		return
+
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input_dir * move_speed
+	_knockback_vel = _knockback_vel.lerp(Vector2.ZERO, clampf(delta * KNOCKBACK_DECAY, 0.0, 1.0))
+	if _knockback_vel.length_squared() < 4.0:
+		_knockback_vel = Vector2.ZERO
+	velocity = input_dir * move_speed + _knockback_vel
 	move_and_slide()
 
 	if input_dir.length_squared() > 0.001:
@@ -116,12 +158,136 @@ func _physics_process(delta: float) -> void:
 		_update_idle_animation(delta)
 
 
+static func is_target_in_sword_arc(
+	origin: Vector2,
+	aim_dir: Vector2,
+	target_pos: Vector2,
+	reach: float,
+	half_arc_rad: float = SWORD_HALF_ARC_RAD
+) -> bool:
+	var to_target: Vector2 = target_pos - origin
+	var dist: float = to_target.length()
+	if dist > reach:
+		return false
+	if dist < 2.0:
+		return true
+	var angle_diff: float = absf(aim_dir.normalized().angle_to(to_target.normalized()))
+	return angle_diff <= half_arc_rad
+
+
+func is_invulnerable() -> bool:
+	return _invuln_timer > 0.0
+
+
+func take_hit(damage: int, knockback_vel: Vector2 = Vector2.ZERO) -> bool:
+	if _invuln_timer > 0.0 or _is_passing_out or GameManager.is_control_locked() or damage <= 0:
+		return false
+	end_fishing()
+	_invuln_timer = INVULN_DURATION_SEC
+	_knockback_vel = knockback_vel
+	var audio_node: Node = get_node_or_null("/root/AudioManager")
+	if audio_node != null:
+		audio_node.call("play_sfx", &"error")
+	GameManager.damage_hp(damage)
+	return true
+
+
+func play_sword_attack(weapon_data: ItemData, aim_world_pos: Vector2) -> bool:
+	if weapon_data == null or weapon_data.tool_type != ItemData.ToolType.SWORD:
+		return false
+	if _sword_cooldown > 0.0 or _is_performing_action or _is_eating or _is_passing_out or _fishing_phase != FishingPhase.NONE:
+		return false
+	if GameManager.is_control_locked():
+		return false
+
+	velocity = Vector2.ZERO
+	var delta_vec: Vector2 = aim_world_pos - global_position
+	var aim_dir: Vector2 = delta_vec.normalized() if delta_vec.length_squared() > 1.0 else Vector2(0.0, 1.0)
+	_update_facing_from_vector(aim_dir)
+	_sword_aim_angle = aim_dir.angle()
+	_sword_reach = maxf(22.0, weapon_data.attack_range)
+	_sword_swing_timer = SWORD_SWING_DURATION
+	_sword_cooldown = SWORD_SWING_COOLDOWN
+
+	match weapon_data.tool_tier:
+		1:
+			_sword_arc_color = Color(0.91, 0.81, 0.65, 0.92) # Warm wood
+		2:
+			_sword_arc_color = Color(0.84, 0.92, 0.95, 0.92) # Sky steel
+		_:
+			_sword_arc_color = Color(0.76, 0.69, 0.92, 0.95) # Starlight crystal
+
+	if _sword_sprite != null:
+		_walk_sprite.visible = false
+		_sword_sprite.visible = true
+		_sword_sprite.frame_coords = Vector2i(0, int(facing))
+	if _held_sword_sprite != null:
+		_held_sword_sprite.texture = weapon_data.icon
+		_held_sword_sprite.visible = (weapon_data.icon != null)
+		_held_sword_sprite.z_index = 1 if facing == Facing.UP else 4
+	_update_sword_swing_visuals()
+
+	var audio_node: Node = get_node_or_null("/root/AudioManager")
+	if audio_node != null:
+		audio_node.call("play_sfx", &"swing")
+
+	var dmg: int = maxi(1, weapon_data.attack_damage)
+	var kb: float = maxf(60.0, weapon_data.knockback_force)
+	sword_swing_hit.emit(global_position, aim_dir, dmg, kb, _sword_reach)
+
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group("enemy"):
+			var enemy: Node2D = node as Node2D
+			if enemy != null and is_instance_valid(enemy) and enemy.has_method("take_damage"):
+				if is_target_in_sword_arc(global_position, aim_dir, enemy.global_position, _sword_reach):
+					var push_dir: Vector2 = (enemy.global_position - global_position).normalized()
+					if push_dir.length_squared() < 0.01:
+						push_dir = aim_dir
+					enemy.call("take_damage", dmg, push_dir * kb)
+
+	queue_redraw()
+	return true
+
+
+func _update_sword_swing_visuals() -> void:
+	if _sword_swing_timer <= 0.0:
+		if _sword_sprite != null:
+			_sword_sprite.visible = false
+		if _held_sword_sprite != null:
+			_held_sword_sprite.visible = false
+		if not _is_performing_action and not _is_eating and not _is_passing_out and _fishing_phase == FishingPhase.NONE:
+			_walk_sprite.visible = true
+			_update_walk_frame()
+		return
+
+	var prog: float = 1.0 - (_sword_swing_timer / SWORD_SWING_DURATION)
+	if _sword_sprite != null:
+		_sword_sprite.frame_coords = Vector2i(0 if prog < 0.25 else 1, int(facing))
+	if _held_sword_sprite != null and _held_sword_sprite.visible:
+		var start_a: float = _sword_aim_angle - SWORD_HALF_ARC_RAD
+		var end_a: float = _sword_aim_angle + SWORD_HALF_ARC_RAD
+		var sweep_a: float = lerpf(start_a, end_a, prog)
+		# Weapon icons point up-right (-PI/4), so +PI/4 aligns blade tip with sweep_a
+		_held_sword_sprite.rotation = sweep_a + PI * 0.25
+		var pivot: Vector2 = Vector2(0.0, -5.0)
+		match facing:
+			Facing.DOWN:
+				pivot = Vector2(1.0, -3.0)
+			Facing.UP:
+				pivot = Vector2(0.0, -13.0)
+			Facing.LEFT:
+				pivot = Vector2(-5.0, -6.0)
+			Facing.RIGHT:
+				pivot = Vector2(5.0, -6.0)
+		_held_sword_sprite.position = pivot + Vector2(cos(sweep_a), sin(sweep_a)) * 3.5
+
+
 func get_feet_cell() -> Vector2i:
 	return GridConstants.world_to_cell(global_position)
 
 
 func is_performing_action() -> bool:
-	return _is_performing_action or _is_eating or _fishing_phase != FishingPhase.NONE
+	return _is_performing_action or _is_eating or _fishing_phase != FishingPhase.NONE or _sword_swing_timer > 0.0
 
 
 func is_fishing() -> bool:
@@ -294,6 +460,17 @@ func _get_rod_tip_local() -> Vector2:
 
 
 func _draw() -> void:
+	if _sword_swing_timer > 0.0:
+		var prog: float = 1.0 - (_sword_swing_timer / SWORD_SWING_DURATION)
+		var alpha: float = clampf(sin(prog * PI), 0.0, 1.0)
+		var start_a: float = _sword_aim_angle - SWORD_HALF_ARC_RAD
+		var end_a: float = _sword_aim_angle + SWORD_HALF_ARC_RAD
+		var sweep_a: float = lerpf(start_a, end_a, prog)
+		var arc_origin: Vector2 = Vector2(0.0, -6.0)
+		var col_outer: Color = Color(_sword_arc_color.r, _sword_arc_color.g, _sword_arc_color.b, alpha * 0.85)
+		var col_inner: Color = Color(1.0, 0.98, 0.90, alpha * 0.65)
+		draw_arc(arc_origin, _sword_reach * 0.72, start_a, sweep_a, 14, col_outer, 3.0)
+		draw_arc(arc_origin, _sword_reach * 0.56, start_a, sweep_a, 12, col_inner, 1.5)
 	if _fishing_phase == FishingPhase.NONE:
 		return
 	var tip: Vector2 = _get_rod_tip_local()
@@ -568,6 +745,11 @@ func play_eat_animation(food_texture: Texture2D, energy_gained: int = 0) -> void
 
 func reset_posture() -> void:
 	end_fishing()
+	_sword_swing_timer = 0.0
+	if _sword_sprite != null:
+		_sword_sprite.visible = false
+	if _held_sword_sprite != null:
+		_held_sword_sprite.visible = false
 	_is_passing_out = false
 	_is_performing_action = false
 	_is_eating = false

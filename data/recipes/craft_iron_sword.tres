@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/weapon_iron_sword.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_recipe_script")
+recipe_id = &"craft_iron_sword"
+display_name = "Kiếm Sắt Bầu Trời"
+description = "Lưỡi kiếm sắt rèn chắc chắn với lực đẩy lùi mạnh (24 ST)."
+station = 0
+effect_type = 0
+ingredients = {
+&"bar_iron": 3,
+&"material_wood": 4
+}
+coin_cost = 0
+output_item_id = &"weapon_iron_sword"
+output_count = 1
+icon = ExtResource("2_icon")

@@ -308,6 +308,7 @@ static func build_snapshot_from_managers(
 			"player_x": float(game_mgr.saved_player_pos.x) if game_mgr != null else 0.0,
 			"player_y": float(game_mgr.saved_player_pos.y) if game_mgr != null else 0.0,
 			"energy": int(game_mgr.get("energy")) if (game_mgr != null and game_mgr.get("energy") != null) else 100,
+			"hp": int(game_mgr.get("hp")) if (game_mgr != null and game_mgr.get("hp") != null) else 100,
 			"unlock_flags": unlock_arr,
 			"discovered_island_ids": discovered_islands_arr,
 			"recent_spawn_ids": recent_arr,
@@ -534,6 +535,11 @@ static func apply_snapshot_to_managers(
 			game_mgr.set("energy", saved_e)
 			if game_mgr.has_signal("energy_changed"):
 				game_mgr.energy_changed.emit(saved_e, int(game_mgr.get("max_energy")))
+		if game_mgr.get("hp") != null:
+			var saved_hp: int = clampi(int(world_d.get("hp", 100)), 1, 100)
+			game_mgr.set("hp", saved_hp)
+			if game_mgr.has_signal("hp_changed"):
+				game_mgr.hp_changed.emit(saved_hp, int(game_mgr.get("max_hp")))
 		if bool(world_d.get("has_player_pos", false)):
 			game_mgr.has_saved_player_pos = true
 			game_mgr.saved_player_pos = Vector2(

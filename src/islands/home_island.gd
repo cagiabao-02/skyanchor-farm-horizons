@@ -906,15 +906,16 @@ func _refresh_meteor_stardust() -> void:
 		var cell: Vector2i = STARDUST_CELLS[i]
 		var prop: InteractableProp = InteractableProp.new()
 		prop.name = "Stardust_%d_%d" % [cur_day, i]
+		prop.prop_id = StringName("stardust_%d_%d" % [cur_day, i])
 		prop.position = GridConstants.cell_to_world_center(cell)
 		prop.prompt_text = "[Chuột phải] Nhặt Bụi Sao Băng ★"
-		prop.interact_cells = [cell]
+		prop.footprint_size = Vector2i(1, 1)
 		var spr: Sprite2D = Sprite2D.new()
 		spr.texture = STARDUST_TEX
 		spr.z_index = 2
 		prop.add_child(spr)
 		var sd_idx: int = i
-		prop.interacted.connect(func() -> void:
+		prop.interacted.connect(func(_pid: StringName, _msg: String) -> void:
 			var res: Dictionary = IslandManager.collect_stardust(cur_day, sd_idx)
 			var msg: String = String(res.get("message", ""))
 			if bool(res.get("ok", false)):

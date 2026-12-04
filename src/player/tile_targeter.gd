@@ -166,7 +166,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		var item_data: ItemData = InventoryManager.get_item_data(item_id)
-		if item_data != null and item_data.tool_type == ItemData.ToolType.FISHING_ROD:
+		if item_data != null and item_data.tool_type == ItemData.ToolType.SWORD:
+			if _player.play_sword_attack(item_data, get_global_mouse_position()):
+				get_viewport().set_input_as_handled()
+		elif item_data != null and item_data.tool_type == ItemData.ToolType.FISHING_ROD:
 			fishing_requested.emit(current_target_cell)
 			get_viewport().set_input_as_handled()
 		elif item_data != null and item_data.category == ItemData.ItemCategory.SEED:

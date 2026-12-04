@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/item_data.gd" id="1_item_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/weapon_crystal_sword.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item_script")
+item_id = &"weapon_crystal_sword"
+display_name = "Kiếm Tinh Thể Sao"
+category = 0
+icon = ExtResource("2_icon")
+max_stack = 1
+sell_price = 0
+buy_price = 0
+is_protected_from_sell = true
+tool_type = 6
+tool_tier = 3
+attack_damage = 42
+knockback_force = 175.0
+attack_range = 32.0

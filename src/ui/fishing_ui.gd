@@ -8,8 +8,8 @@ signal fishing_missed(reason: String)
 signal fishing_ended()
 
 const FISHING_ENERGY_COST: int = 4
-const BITE_WAIT_MIN_MINUTES: int = 10
-const BITE_WAIT_MAX_MINUTES: int = 20
+const BITE_WAIT_MIN_MINUTES: int = 20
+const BITE_WAIT_MAX_MINUTES: int = 40
 const LINE_SNAP_CHANCE: float = 0.10
 const BAR_WIDTH: float = 200.0
 const SWEET_SPOT_WIDTH: float = 46.0

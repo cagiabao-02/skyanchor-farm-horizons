@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://src/core/main.gd" id="1_main_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar_ui.tscn" id="2_hotbar_scene"]
@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/title_screen.tscn" id="13_title_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/merchant_ui.tscn" id="14_merchant_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/fishing_ui.tscn" id="15_fishing_scene"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_heart.png" id="16_heart_icon"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_balloon_frame"]
 atlas = ExtResource("6_balloon_tex")
@@ -151,12 +152,14 @@ mouse_filter = 2
 theme_override_constants/separation = 2
 alignment = 1
 
-[node name="HpHeartLabel" type="Label" parent="UI/HUD/HpPanel/HpCol"]
+[node name="HpHeartIcon" type="TextureRect" parent="UI/HUD/HpPanel/HpCol"]
+custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.24, 0.32, 1)
-theme_override_font_sizes/font_size = 9
-text = "♥"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("16_heart_icon")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="HpBar" type="ProgressBar" parent="UI/HUD/HpPanel/HpCol"]
 custom_minimum_size = Vector2(9, 44)

@@ -43,6 +43,17 @@ func run() -> Dictionary:
 		_assert(is_equal_approx(v_right.x, 1.0) and is_equal_approx(v_right.y, 0.0), "Full right push should clamp to (1, 0)")
 		var v_diag: Vector2 = touch_script.call("compute_joystick_vector", Vector2(30.0, 30.0)) as Vector2
 		_assert(is_equal_approx(v_diag.length(), 1.0), "Diagonal push should normalize to unit length 1.0")
+		var z_in: float = float(touch_script.call("compute_pinch_zoom", 1.0, 100.0, 150.0))
+		_assert(is_equal_approx(z_in, 1.5), "Pinch spread 100->150 should zoom 1.0 -> 1.5")
+		var z_max: float = float(touch_script.call("compute_pinch_zoom", 1.5, 100.0, 300.0))
+		_assert(is_equal_approx(z_max, 2.0), "Pinch zoom should clamp to max 2.0")
+		var z_min: float = float(touch_script.call("compute_pinch_zoom", 1.0, 200.0, 50.0))
+		_assert(is_equal_approx(z_min, 0.85), "Pinch zoom should clamp to min 0.85")
+
+	# 2b. Mobile display orientation, expand aspect, and pixel heart HUD icon
+	_assert(int(ProjectSettings.get_setting("display/window/handheld/orientation", 0)) == 4, "Handheld orientation should be sensor_landscape (4)")
+	_assert(String(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "expand", "Stretch aspect should be expand for full-screen mobile displays")
+	_assert(ResourceLoader.exists("res://assets/ui/icons/icon_heart.png"), "Pixel heart icon asset should exist for HpPanel")
 
 	# 3. Android & iOS export presets in export_presets.cfg
 	var cfg: ConfigFile = ConfigFile.new()

@@ -242,6 +242,9 @@ func _die() -> void:
 	var audio_n: Node = get_node_or_null("/root/AudioManager") if is_inside_tree() else null
 	if audio_n != null:
 		audio_n.call("play_sfx", &"pickup")
+	var qm_n: Node = get_node_or_null("/root/QuestManager") if is_inside_tree() else null
+	if qm_n != null:
+		qm_n.call("record_action", "monsters_defeated", 1)
 	var msg: String = "Đã hạ %s! (%s)" % [display_name, ", ".join(parts)]
 	defeated.emit(monster_node_id, species, msg, drop_ids)
 	if is_inside_tree():

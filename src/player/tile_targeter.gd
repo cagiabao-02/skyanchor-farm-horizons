@@ -33,6 +33,7 @@ var _hovering_placed: bool = false
 var _preview_item_id: StringName = &""
 var _preview_texture: Texture2D = null
 var _preview_valid: bool = false
+var _use_gamepad_aim: bool = false
 var _last_prompt: String = ""
 
 
@@ -84,8 +85,16 @@ func _process(_delta: float) -> void:
 
 	visible = true
 	var player_cell: Vector2i = _player.get_feet_cell()
-	var mouse_cell: Vector2i = GridConstants.world_to_cell(get_global_mouse_position())
-	var target_info: Dictionary = compute_target_cell(player_cell, mouse_cell)
+	var target_info: Dictionary
+	if _use_gamepad_aim:
+		var r_stick: Vector2 = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+		var offset: Vector2i = _facing_to_cell_offset(int(_player.facing))
+		if r_stick.length() >= 0.35:
+			offset = Vector2i(int(round(r_stick.x)), int(round(r_stick.y)))
+		target_info = { "cell": player_cell + offset, "in_direct_range": true }
+	else:
+		var mouse_cell: Vector2i = GridConstants.world_to_cell(get_global_mouse_position())
+		target_info = compute_target_cell(player_cell, mouse_cell)
 	current_target_cell = target_info["cell"]
 	is_in_direct_range = target_info["in_direct_range"]
 
@@ -134,6 +143,28 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or event is InputEventMouseButton:
+		_use_gamepad_aim = false
+	elif event is InputEventJoypadButton:
+		_use_gamepad_aim = true
+	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) >= 0.35:
+		_use_gamepad_aim = true
+
+
+static func _facing_to_cell_offset(facing_val: int) -> Vector2i:
+	match facing_val:
+		0: # DOWN
+			return Vector2i(0, 1)
+		1: # UP
+			return Vector2i(0, -1)
+		2: # LEFT
+			return Vector2i(-1, 0)
+		3: # RIGHT
+			return Vector2i(1, 0)
+	return Vector2i(0, 1)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or GameManager.is_control_locked():
 		return
@@ -151,7 +182,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _hovered_interactable != null:
 			_hovered_interactable.interact(_player)
 			get_viewport().set_input_as_handled()
-		elif event is InputEventKey:
+		elif event is InputEventKey or event is InputEventJoypadButton:
 			var r_slot_idx: int = InventoryManager.selected_hotbar_index
 			var r_slot: Dictionary = InventoryManager.get_active_slot()
 			var r_item_id: StringName = StringName(r_slot.get("item_id", ""))
@@ -167,7 +198,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		var item_data: ItemData = InventoryManager.get_item_data(item_id)
 		if item_data != null and item_data.tool_type == ItemData.ToolType.SWORD:
-			if _player.play_sword_attack(item_data, get_global_mouse_position()):
+			var aim_pos: Vector2 = GridConstants.cell_to_world_center(current_target_cell) if _use_gamepad_aim else get_global_mouse_position()
+			if _player.play_sword_attack(item_data, aim_pos):
 				get_viewport().set_input_as_handled()
 		elif item_data != null and item_data.tool_type == ItemData.ToolType.FISHING_ROD:
 			fishing_requested.emit(current_target_cell)

@@ -132,6 +132,7 @@ func _ready() -> void:
 	_init_default_keybindings()
 	load_settings()
 	apply_keybindings()
+	ensure_gamepad_bindings()
 
 	for i in range(SFX_POOL_SIZE):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -395,6 +396,53 @@ func apply_keybindings() -> void:
 			InputMap.action_add_event(act, primary_ev)
 		for non_key in kept_non_keys:
 			InputMap.action_add_event(act, non_key)
+
+
+## Registers standard Xbox / PlayStation / Switch Pro / Steam Deck gamepad bindings
+## without disturbing any keyboard or mouse mappings.
+func ensure_gamepad_bindings() -> void:
+	_add_joy_axis_if_missing(&"move_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_joy_axis_if_missing(&"move_right", JOY_AXIS_LEFT_X, 1.0)
+	_add_joy_axis_if_missing(&"move_up", JOY_AXIS_LEFT_Y, -1.0)
+	_add_joy_axis_if_missing(&"move_down", JOY_AXIS_LEFT_Y, 1.0)
+	_add_joy_button_if_missing(&"move_left", JOY_BUTTON_DPAD_LEFT)
+	_add_joy_button_if_missing(&"move_right", JOY_BUTTON_DPAD_RIGHT)
+	_add_joy_button_if_missing(&"move_up", JOY_BUTTON_DPAD_UP)
+	_add_joy_button_if_missing(&"move_down", JOY_BUTTON_DPAD_DOWN)
+	_add_joy_button_if_missing(&"use_tool", JOY_BUTTON_A)
+	_add_joy_button_if_missing(&"interact", JOY_BUTTON_B)
+	_add_joy_button_if_missing(&"toggle_map", JOY_BUTTON_X)
+	_add_joy_button_if_missing(&"toggle_inventory", JOY_BUTTON_Y)
+	_add_joy_button_if_missing(&"pause", JOY_BUTTON_START)
+	_add_joy_button_if_missing(&"hotbar_prev", JOY_BUTTON_LEFT_SHOULDER)
+	_add_joy_button_if_missing(&"hotbar_next", JOY_BUTTON_RIGHT_SHOULDER)
+
+
+func _add_joy_button_if_missing(action: StringName, btn: JoyButton) -> void:
+	if not InputMap.has_action(action):
+		return
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == btn:
+			return
+	var jb: InputEventJoypadButton = InputEventJoypadButton.new()
+	jb.button_index = btn
+	jb.device = -1
+	InputMap.action_add_event(action, jb)
+
+
+func _add_joy_axis_if_missing(action: StringName, axis: JoyAxis, axis_val: float) -> void:
+	if not InputMap.has_action(action):
+		return
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadMotion:
+			var jm: InputEventJoypadMotion = ev as InputEventJoypadMotion
+			if jm.axis == axis and signf(jm.axis_value) == signf(axis_val):
+				return
+	var m: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	m.axis = axis
+	m.axis_value = axis_val
+	m.device = -1
+	InputMap.action_add_event(action, m)
 
 
 func rebind_action_key(action: StringName, physical_keycode: int) -> bool:

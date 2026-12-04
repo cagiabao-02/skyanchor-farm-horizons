@@ -46,7 +46,7 @@ func run() -> Dictionary:
 	var perm_list: Array = qm.call("get_quests_for_tier", QuestManager.QuestTier.PERMANENT) as Array
 	_assert(daily_list.size() == 2, "Daily tier should have exactly 2 quests")
 	_assert(story_list.size() == 10, "Story tier should have 10 progressive quests")
-	_assert(perm_list.size() == 8, "Permanent tier should have 8 endgame challenges")
+	_assert(perm_list.size() == 10, "Permanent tier should have 10 endgame challenges")
 
 	# 2. Deterministic daily quests (no reroll on same day)
 	var first_ids: Array[StringName] = [daily_list[0]["id"], daily_list[1]["id"]]

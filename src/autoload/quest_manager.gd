@@ -246,9 +246,9 @@ const PERMANENT_QUESTS: Array[Dictionary] = [
 	{
 		"id": &"perm_explorer",
 		"title": "Nhà Thám Hiểm Chân Trời",
-		"desc": "Khám phá đủ 6/6 loại Đảo Bay và nâng Khinh khí cầu Cấp 3.",
+		"desc": "Khám phá đủ 9/9 loại Đảo Bay và nâng Khinh khí cầu Cấp 3.",
 		"conditions": [
-			{ "type": "discovered_islands", "target": 6, "label": "Loại Đảo Bay khám phá" },
+			{ "type": "discovered_islands", "target": 9, "label": "Loại Đảo Bay khám phá" },
 			{ "type": "balloon_tier", "target": 3, "label": "Khinh khí cầu Cấp 3" },
 		],
 		"reward_coins": 1000,
@@ -264,6 +264,28 @@ const PERMANENT_QUESTS: Array[Dictionary] = [
 		],
 		"reward_coins": 500,
 		"reward_items": {},
+	},
+	{
+		"id": &"perm_sky_guardian",
+		"title": "Hộ Vệ Bầu Trời",
+		"desc": "Hạ gục 10 quái vật đảo bay và khám phá đủ 3/3 Đảo KKC Cấp 3.",
+		"conditions": [
+			{ "type": "stat", "key": "monsters_defeated", "target": 10, "label": "Quái vật đã hạ gục" },
+			{ "type": "discovered_tier3_islands", "target": 3, "label": "Đảo KKC Cấp 3 khám phá" },
+		],
+		"reward_coins": 1200,
+		"reward_items": { &"decor_sky_trophy": 1 },
+	},
+	{
+		"id": &"perm_relic_collector",
+		"title": "Nhà Sưu Tầm Huyền Thoại",
+		"desc": "Thu thập đủ 3 Cổ vật KKC Cấp 3 và chế tạo Kiếm Tinh Thể Sao.",
+		"conditions": [
+			{ "type": "discovered_tier3_relics", "target": 3, "label": "Cổ vật KKC Cấp 3" },
+			{ "type": "crafted_recipe", "key": "craft_crystal_sword", "target": 1, "label": "Chế tạo Kiếm Tinh Thể Sao" },
+		],
+		"reward_coins": 1500,
+		"reward_items": { &"decor_sky_trophy": 1 },
 	},
 ]
 
@@ -306,6 +328,7 @@ func reset_quests() -> void:
 		"petted": 0,
 		"crafted": 0,
 		"artisan_collected": 0,
+		"monsters_defeated": 0,
 		"total_coins_earned": 0,
 	}
 	_last_seen_coins = InventoryManager.coins if InventoryManager != null else 0
@@ -638,6 +661,22 @@ func _eval_condition_value(c: Dictionary) -> int:
 			return cnt
 		"discovered_islands":
 			return IslandManager.discovered_island_ids.size() if IslandManager != null else 0
+		"discovered_tier3_islands":
+			if IslandManager == null:
+				return 0
+			var t3_cnt: int = 0
+			for tid in [&"ancient_ruins_island", &"frost_spire_island", &"sakura_sanctuary_island"]:
+				if IslandManager.discovered_island_ids.has(tid):
+					t3_cnt += 1
+			return t3_cnt
+		"discovered_tier3_relics":
+			if InventoryManager == null:
+				return 0
+			var rel_cnt: int = 0
+			for rid in [&"rare_ancient_relic", &"rare_frost_gem", &"rare_sakura_blossom"]:
+				if int(InventoryManager.discovered_items.get(rid, 0)) > 0:
+					rel_cnt += 1
+			return rel_cnt
 		"helper_hired":
 			return 1 if (IslandManager != null and IslandManager.is_watering_helper_hired()) else 0
 		"day_reached":

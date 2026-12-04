@@ -172,6 +172,19 @@ const PLACEABLE_SPECS: Dictionary = {
 		"artisan_output": &"artisan_mayo",
 		"artisan_minutes": 120,
 	},
+	&"decor_sky_trophy": {
+		"tex": "res://assets/sprites/props/decor_sky_trophy.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -4),
+		"solid": true,
+		"col_size": Vector2(12, 8),
+		"z_index": 0,
+		"is_chest": false,
+		"glow_night": true,
+		"glow_color": Color(1.0, 0.90, 0.50, 1.0),
+		"glow_scale": 1.15,
+		"glow_offset": Vector2(0, -5),
+	},
 }
 
 var buildable_rect: Rect2i = Rect2i(1, 1, 18, 10)

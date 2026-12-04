@@ -87,6 +87,8 @@ jobs:
           godot --headless --path . --export-release "Windows Desktop" "builds/windows/SkyanchorFarmHorizons.exe"
           godot --headless --path . --export-release "Linux" "builds/linux/SkyanchorFarmHorizons.x86_64"
           godot --headless --path . --export-release "Web" "builds/web/index.html"
+          test -f builds/web/index.html
+          test -f builds/web/index.wasm
 
           (cd builds/windows && zip -r ../../dist/SkyanchorFarmHorizons-windows.zip .)
           (cd builds/linux && tar -czf ../../dist/SkyanchorFarmHorizons-linux.tar.gz .)

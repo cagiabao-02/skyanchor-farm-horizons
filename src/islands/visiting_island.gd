@@ -816,7 +816,23 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 			var c_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 			c_rng.seed = (island_instance.seed if island_instance != null else 1) ^ m_id.hash()
 			var loot_table: Array[Dictionary] = CHEST_LOOT_TABLE
-			if archetype_override == IslandData.IslandArchetype.FERTILE:
+			var cur_island_id: StringName = island_data.island_id if island_data != null else &""
+			if cur_island_id == &"ancient_ruins_island":
+				loot_table = [
+					{ "item_id": &"rare_ancient_relic", "min": 1, "max": 1, "coins_min": 55, "coins_max": 95 },
+					{ "item_id": &"ore_gold", "min": 2, "max": 4, "coins_min": 45, "coins_max": 80 },
+				]
+			elif cur_island_id == &"frost_spire_island":
+				loot_table = [
+					{ "item_id": &"rare_frost_gem", "min": 1, "max": 1, "coins_min": 60, "coins_max": 100 },
+					{ "item_id": &"crystal_amethyst", "min": 2, "max": 3, "coins_min": 45, "coins_max": 85 },
+				]
+			elif cur_island_id == &"sakura_sanctuary_island":
+				loot_table = [
+					{ "item_id": &"rare_sakura_blossom", "min": 1, "max": 2, "coins_min": 50, "coins_max": 90 },
+					{ "item_id": &"seed_starfruit", "min": 1, "max": 2, "coins_min": 40, "coins_max": 75 },
+				]
+			elif archetype_override == IslandData.IslandArchetype.FERTILE:
 				loot_table = FERTILE_CHEST_LOOT_TABLE
 			elif archetype_override == IslandData.IslandArchetype.GOLD:
 				loot_table = GOLD_CHEST_LOOT_TABLE

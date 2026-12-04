@@ -35,7 +35,7 @@ func run() -> Dictionary:
 	# 1. Registry helpers return all items, recipes, and all 6 visiting islands
 	_assert_eq(inv.get_all_registered_items().size() >= 25, true, "get_all_registered_items populated")
 	_assert_eq(inv.get_all_registered_recipes().size() >= 16, true, "get_all_registered_recipes populated")
-	_assert_eq(im.get_all_visiting_island_data().size(), 6, "get_all_visiting_island_data returns all 6 sky islands")
+	_assert_eq(im.get_all_visiting_island_data().size(), 9, "get_all_visiting_island_data returns all 9 sky islands")
 
 	# 2. Collecting items records cumulative count in discovered_items
 	inv.add_item(&"crop_turnip", 3)

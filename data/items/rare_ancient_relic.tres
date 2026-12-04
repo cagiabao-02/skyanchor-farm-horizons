@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/item_data.gd" id="1_item_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/rare_ancient_relic.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item_script")
+item_id = &"rare_ancient_relic"
+display_name = "Di Vật Cổ Đại"
+category = 6
+icon = ExtResource("2_icon")
+max_stack = 99
+sell_price = 260
+buy_price = 0

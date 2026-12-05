@@ -36,7 +36,7 @@ func run() -> Dictionary:
 
 	# 2. Campfire station has 3 cooking recipes and is mapped in PlacementController
 	var campfire_recipes: Array[RecipeData] = InventoryManager.get_recipes_for_station(RecipeData.StationType.CAMPFIRE)
-	_assert_eq(campfire_recipes.size(), 6, "campfire station has 6 cooking recipes")
+	_assert_eq(campfire_recipes.size(), 8, "campfire station has 8 cooking recipes")
 	var campfire_spec: Dictionary = PlacementController.PLACEABLE_SPECS.get(&"decor_campfire", {})
 	_assert_eq(int(campfire_spec.get("station_type", -1)), int(RecipeData.StationType.CAMPFIRE), "decor_campfire is a CAMPFIRE station")
 

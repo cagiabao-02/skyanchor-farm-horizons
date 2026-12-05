@@ -104,6 +104,8 @@ var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
 var _bridge_blockers: Dictionary = {} # StringName -> StaticBody2D
 var _bridge_props: Dictionary = {} # StringName -> InteractableProp
 var _stardust_props: Array[InteractableProp] = []
+var _sakura_butterflies_root: Node2D = null
+var _sakura_butterflies: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -114,7 +116,10 @@ func _ready() -> void:
 	_build_props_and_interactables()
 	_build_placement_controller()
 	_build_expansion_bridges()
+	_build_sakura_butterflies()
 	_refresh_meteor_stardust()
+	if not IslandManager.conduit_links_changed.is_connected(_refresh_sakura_butterflies_visibility):
+		IslandManager.conduit_links_changed.connect(_refresh_sakura_butterflies_visibility)
 	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_events):
 		TimeManager.hour_changed.connect(_on_hour_changed_for_events)
 
@@ -170,6 +175,67 @@ func _process(delta: float) -> void:
 			cloud.position.x += (4.0 + float(i % 3) * 2.5) * delta
 			if cloud.position.x > 460.0:
 				cloud.position.x = -120.0
+
+	if _sakura_butterflies_root != null and _sakura_butterflies_root.visible:
+		for bf in _sakura_butterflies:
+			var node: Node2D = bf["node"] as Node2D
+			if node == null or not is_instance_valid(node):
+				continue
+			var center: Vector2 = bf["center"] as Vector2
+			var rad: Vector2 = bf["radius"] as Vector2
+			var spd: float = float(bf["speed"])
+			var ph: float = float(bf["phase"])
+			node.position = center + Vector2(
+				cos(_balloon_time * spd + ph) * rad.x,
+				sin(_balloon_time * spd * 1.45 + ph) * rad.y
+			)
+			var flap: float = 0.55 + absf(sin(_balloon_time * 12.0 + ph)) * 0.55
+			node.scale = Vector2(flap, 1.0)
+
+
+func _build_sakura_butterflies() -> void:
+	_sakura_butterflies_root = Node2D.new()
+	_sakura_butterflies_root.name = "SakuraCloudButterflies"
+	_sakura_butterflies_root.z_index = 14
+	add_child(_sakura_butterflies_root)
+	var specs: Array[Dictionary] = [
+		{ "center": Vector2(118, 128), "radius": Vector2(28, 16), "speed": 0.9, "phase": 0.0 },
+		{ "center": Vector2(196, 152), "radius": Vector2(34, 20), "speed": 0.75, "phase": 1.4 },
+		{ "center": Vector2(276, 134), "radius": Vector2(30, 18), "speed": 1.05, "phase": 2.7 },
+		{ "center": Vector2(154, 198), "radius": Vector2(26, 14), "speed": 0.85, "phase": 4.1 },
+		{ "center": Vector2(248, 208), "radius": Vector2(32, 16), "speed": 0.95, "phase": 5.2 },
+	]
+	for s in specs:
+		var holder: Node2D = Node2D.new()
+		holder.position = s["center"] as Vector2
+		var left_w: ColorRect = ColorRect.new()
+		left_w.color = Color(0.98, 0.76, 0.84, 0.92)
+		left_w.position = Vector2(-3, -1)
+		left_w.size = Vector2(2, 2)
+		left_w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(left_w)
+		var right_w: ColorRect = ColorRect.new()
+		right_w.color = Color(0.95, 0.68, 0.78, 0.92)
+		right_w.position = Vector2(1, -1)
+		right_w.size = Vector2(2, 2)
+		right_w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(right_w)
+		var core: ColorRect = ColorRect.new()
+		core.color = Color(0.54, 0.29, 0.44, 0.95)
+		core.position = Vector2(0, -1)
+		core.size = Vector2(1, 2)
+		core.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(core)
+		_sakura_butterflies_root.add_child(holder)
+		var entry: Dictionary = s.duplicate()
+		entry["node"] = holder
+		_sakura_butterflies.append(entry)
+	_refresh_sakura_butterflies_visibility()
+
+
+func _refresh_sakura_butterflies_visibility() -> void:
+	if _sakura_butterflies_root != null and is_instance_valid(_sakura_butterflies_root):
+		_sakura_butterflies_root.visible = IslandManager.has_active_synergy(&"sakura_sanctuary_island")
 
 
 func _build_sky_clouds() -> void:
@@ -1276,6 +1342,12 @@ func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
 			items.append(&"astral_dew")
 			_spawn_fx(target_cell, Color(0.76, 0.66, 0.98))
 			feedback_msg += " +1 Sương Tinh Tú!"
+		# P15: Sakura Sanctuary Wind-Conduit Synergy (35% cloud butterfly pollination bonus +1 crop)
+		var sakura_chance: float = IslandManager.get_sakura_bonus_harvest_chance()
+		if sakura_chance > 0.0 and harvested_id != &"" and randf() < sakura_chance and InventoryManager.can_add_item(harvested_id, 1):
+			InventoryManager.add_item(harvested_id, 1)
+			_spawn_fx(target_cell, Color(0.98, 0.72, 0.82))
+			feedback_msg += " +1 (Bướm Mây thụ phấn!)"
 	_emit_feedback(feedback_msg, items)
 
 

@@ -321,28 +321,34 @@ func _build_return_dock_and_landmarks() -> void:
 		note_sign.interacted.connect(_on_prop_interacted)
 		_entities.add_child(note_sign)
 	elif archetype_override == IslandData.IslandArchetype.SPECIAL_ANCHORABLE:
-		var pedestal: InteractableProp = InteractableProp.new()
-		pedestal.name = "SkyAnchorPedestal"
-		pedestal.prop_id = &"sky_anchor_pedestal"
-		pedestal.prompt_text = "[Chuột phải] Kích hoạt Bệ Neo Trời (cần Neo Trời)"
-		pedestal.feedback_message = ""
-		pedestal.footprint_size = Vector2i(2, 2)
-		pedestal.position = GridConstants.cell_to_world_center(Vector2i(9, 6))
-		var pspr: Sprite2D = Sprite2D.new()
-		pspr.texture = PEDESTAL_TEX
-		pspr.hframes = 2
-		pspr.frame = 0
-		pspr.offset = Vector2(0, -4)
-		pedestal.add_child(pspr)
-		_anchor_pedestal_sprite = pspr
-		var pcol: CollisionShape2D = CollisionShape2D.new()
-		var pshp: RectangleShape2D = RectangleShape2D.new()
-		pshp.size = Vector2(16, 12)
-		pcol.shape = pshp
-		pedestal.add_child(pcol)
-		pedestal.interacted.connect(_on_prop_interacted)
-		_entities.add_child(pedestal)
-		_anchor_pedestal = pedestal
+		_ensure_anchor_pedestal()
+
+
+func _ensure_anchor_pedestal() -> void:
+	if _anchor_pedestal != null:
+		return
+	var pedestal: InteractableProp = InteractableProp.new()
+	pedestal.name = "SkyAnchorPedestal"
+	pedestal.prop_id = &"sky_anchor_pedestal"
+	pedestal.prompt_text = "[Chuột phải] Kích hoạt Bệ Neo Trời (cần Neo Trời)"
+	pedestal.feedback_message = ""
+	pedestal.footprint_size = Vector2i(2, 2)
+	pedestal.position = GridConstants.cell_to_world_center(Vector2i(9, 6))
+	var pspr: Sprite2D = Sprite2D.new()
+	pspr.texture = PEDESTAL_TEX
+	pspr.hframes = 2
+	pspr.frame = 0
+	pspr.offset = Vector2(0, -4)
+	pedestal.add_child(pspr)
+	_anchor_pedestal_sprite = pspr
+	var pcol: CollisionShape2D = CollisionShape2D.new()
+	var pshp: RectangleShape2D = RectangleShape2D.new()
+	pshp.size = Vector2(16, 12)
+	pcol.shape = pshp
+	pedestal.add_child(pcol)
+	pedestal.interacted.connect(_on_prop_interacted)
+	_entities.add_child(pedestal)
+	_anchor_pedestal = pedestal
 
 
 func _populate_from_instance() -> void:
@@ -353,6 +359,8 @@ func _populate_from_instance() -> void:
 
 	if island_instance == null:
 		return
+	if island_data != null and island_data.can_anchor:
+		_ensure_anchor_pedestal()
 
 	var markers: Array[Marker2D] = []
 	for child in _spawn_markers_root.get_children():
@@ -850,6 +858,8 @@ func _create_resource_node(m_id: String, kind: ResourceNode.NodeKind, world_pos:
 func _on_resource_node_state_changed(m_id: String, new_hp: int, depleted: bool, is_stump: bool) -> void:
 	if island_instance == null:
 		return
+	if island_data != null and island_data.can_anchor:
+		_ensure_anchor_pedestal()
 	island_instance.node_states[m_id] = {
 		"hp": new_hp,
 		"depleted": depleted,
@@ -889,6 +899,8 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 func _try_activate_sky_anchor() -> void:
 	if island_instance == null:
 		return
+	if island_data != null and island_data.can_anchor:
+		_ensure_anchor_pedestal()
 	if island_instance.state == IslandInstance.IslandState.ANCHORED:
 		_emit_feedback("Hòn đảo này đã được Neo Trời vĩnh viễn! Bạn có thể trồng trọt, đặt công trình & trang trí tại đây.")
 		return

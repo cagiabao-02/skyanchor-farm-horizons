@@ -251,11 +251,16 @@ func _process(delta: float) -> void:
 	var mins: int = int(tm.get("minutes_in_day")) if (tm != null and tm.get("minutes_in_day") != null) else 720
 	if not _glow_entries.is_empty():
 		var night_alpha: float = compute_night_glow_alpha(mins)
+		var ism_glow: Node = get_node_or_null("/root/IslandManager")
+		var crystal_synergy_on: bool = ism_glow != null and ism_glow.has_method("has_active_synergy") and bool(ism_glow.call("has_active_synergy", &"special_anchorable_island"))
 		for i in range(_glow_entries.size() - 1, -1, -1):
 			var entry: Dictionary = _glow_entries[i]
 			var g_spr: Sprite2D = entry["sprite"] as Sprite2D
 			if g_spr == null or not is_instance_valid(g_spr):
 				_glow_entries.remove_at(i)
+				continue
+			if bool(entry.get("requires_crystal_synergy", false)) and not crystal_synergy_on:
+				g_spr.visible = false
 				continue
 			if night_alpha <= 0.01:
 				g_spr.visible = false
@@ -390,6 +395,10 @@ func interact_artisan(cell: Vector2i, day: int = -1, mins: int = -1) -> Dictiona
 	var in_id: StringName = spec["artisan_input"] as StringName
 	var out_id: StringName = spec["artisan_output"] as StringName
 	var dur_mins: int = int(spec.get("artisan_minutes", 120))
+	var ism_art: Node = get_node_or_null("/root/IslandManager") if is_inside_tree() else null
+	var speed_mult: float = float(ism_art.call("get_artisan_speed_multiplier")) if (ism_art != null and ism_art.has_method("get_artisan_speed_multiplier")) else 1.0
+	if speed_mult > 1.0:
+		dur_mins = maxi(15, int(round(float(dur_mins) / speed_mult)))
 	var machine_data: ItemData = InventoryManager.get_item_data(item_id)
 	var in_data: ItemData = InventoryManager.get_item_data(in_id)
 	var out_data: ItemData = InventoryManager.get_item_data(out_id)
@@ -446,12 +455,14 @@ func interact_artisan(cell: Vector2i, day: int = -1, mins: int = -1) -> Dictiona
 		"ready_day": ready_day,
 		"ready_minute": ready_min,
 	}
-	var hrs: int = maxi(1, int(dur_mins / 60))
+	var hrs_text: String = "%d giờ" % maxi(1, int(dur_mins / 60)) if dur_mins >= 60 else "%d phút" % dur_mins
+	var speed_tag: String = " (Cộng hưởng Tinh Thể x2!)" if speed_mult > 1.0 else ""
 	return {
 		"ok": true,
 		"started": true,
 		"item_id": in_id,
-		"message": "Đã cho %s vào %s! Xong sau %d giờ." % [in_name, machine_name, hrs],
+		"duration_minutes": dur_mins,
+		"message": "Đã cho %s vào %s! Xong sau %s.%s" % [in_name, machine_name, hrs_text, speed_tag],
 	}
 
 
@@ -614,6 +625,22 @@ func _spawn_placed_node(cell: Vector2i, item_id: StringName) -> void:
 		})
 
 	if spec.has("artisan_input"):
+		var syn_glow: Sprite2D = Sprite2D.new()
+		syn_glow.name = "CrystalSynergyGlow"
+		syn_glow.texture = _get_glow_texture()
+		syn_glow.material = _get_add_material()
+		syn_glow.position = Vector2(0, -6)
+		syn_glow.z_index = 12
+		syn_glow.visible = false
+		node.add_child(syn_glow)
+		_glow_entries.append({
+			"sprite": syn_glow,
+			"color": Color(0.76, 0.60, 0.96, 1.0),
+			"base_scale": 1.15,
+			"phase": float(cell.x * 1.91 + cell.y * 1.43),
+			"requires_crystal_synergy": true,
+		})
+
 		var badge: Label = Label.new()
 		badge.name = "ArtisanBadge"
 		badge.position = Vector2(-10.0, -24.0)

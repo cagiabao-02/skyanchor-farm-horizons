@@ -812,6 +812,19 @@ func can_craft_recipe(recipe: RecipeData, current_balloon_tier: int = 1) -> Dict
 	if recipe == null:
 		return { "allowed": false, "reason": "Không tìm thấy công thức." }
 
+	if recipe.required_synergy_island_id != &"":
+		var ism: Node = get_node_or_null("/root/IslandManager") if is_inside_tree() else null
+		var has_syn: bool = ism != null and ism.has_method("has_active_synergy") and bool(ism.call("has_active_synergy", recipe.required_synergy_island_id))
+		if not has_syn:
+			var syn_island_name: String = String(recipe.required_synergy_island_id)
+			if ism != null and ism.has_method("get_conduit_synergy_spec"):
+				var spec: Dictionary = ism.call("get_conduit_synergy_spec", recipe.required_synergy_island_id) as Dictionary
+				syn_island_name = String(spec.get("island_name", syn_island_name))
+			return {
+				"allowed": false,
+				"reason": "Cần nối Dây Gió Cộng Hưởng với %s!" % syn_island_name,
+			}
+
 	if recipe.effect_type == RecipeData.RecipeEffect.UPGRADE_TOOL:
 		var cur_t: int = get_tool_tier(recipe.target_tool_id)
 		if cur_t >= recipe.target_tier:

@@ -221,6 +221,24 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 	var item_name: String = item_data.display_name if item_data != null else String(drop_item_id)
 	var gained_items: Array[StringName] = [drop_item_id]
 
+	# P15: Ancient Ruins Wind-Conduit Synergy (+30% bonus rare ore / ancient relic when mining on visiting islands)
+	var ruins_bonus_text: String = ""
+	if required_tool_id == &"tool_pickaxe":
+		var ism_r: Node = get_node_or_null("/root/IslandManager")
+		var gm_r: Node = get_node_or_null("/root/GameManager")
+		var on_visiting: bool = gm_r != null and String(gm_r.get("current_island_id")) != "home"
+		if on_visiting and ism_r != null and ism_r.has_method("get_ruins_mining_bonus_chance"):
+			var r_chance: float = float(ism_r.call("get_ruins_mining_bonus_chance"))
+			if r_chance > 0.0 and randf() < r_chance:
+				var r_roll: float = randf()
+				var r_item: StringName = &"rare_ancient_relic" if r_roll < 0.35 else (&"ore_gold" if r_roll < 0.70 else &"ore_iron")
+				if InventoryManager.can_add_item(r_item, 1):
+					InventoryManager.add_item(r_item, 1)
+					gained_items.append(r_item)
+					var rd: ItemData = InventoryManager.get_item_data(r_item)
+					var rnm: String = rd.display_name if rd != null else String(r_item)
+					ruins_bonus_text = " +1 %s (Mạch Cổ Vật!)" % rnm
+
 	# 2-stage nodes: Full tree -> stump; Large stone/iron/crystal -> cracked smaller remnant
 	if not is_stump and (
 		node_kind == NodeKind.TREE
@@ -239,14 +257,14 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 		state_changed.emit(marker_id, hp, false, true)
 		var rem_hint: String = "Còn gốc cây" if node_kind == NodeKind.TREE else "Vỡ thành khối nhỏ"
 		if bonus_stick:
-			feedback_requested.emit("Nhận +%d %s & +1 Cành cây! (%s)" % [qty, item_name, rem_hint], global_position, hit_color, gained_items)
+			feedback_requested.emit("Nhận +%d %s & +1 Cành cây! (%s)%s" % [qty, item_name, rem_hint, ruins_bonus_text], global_position, hit_color, gained_items)
 		else:
-			feedback_requested.emit("Nhận +%d %s! (%s)" % [qty, item_name, rem_hint], global_position, hit_color, gained_items)
+			feedback_requested.emit("Nhận +%d %s! (%s)%s" % [qty, item_name, rem_hint, ruins_bonus_text], global_position, hit_color, gained_items)
 		return { "ok": true, "depleted": false, "message": "" }
 
 	hp = 0
 	state_changed.emit(marker_id, 0, true, is_stump)
-	feedback_requested.emit("Nhận +%d %s!" % [qty, item_name], global_position, hit_color, gained_items)
+	feedback_requested.emit("Nhận +%d %s!%s" % [qty, item_name, ruins_bonus_text], global_position, hit_color, gained_items)
 	queue_free()
 	return { "ok": true, "depleted": true, "message": "" }
 

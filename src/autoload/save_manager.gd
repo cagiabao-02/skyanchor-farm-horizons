@@ -286,6 +286,11 @@ static func build_snapshot_from_managers(
 	for k in inv_mgr.crafted_recipes.keys():
 		crafted_recipes_out[String(k)] = int(inv_mgr.crafted_recipes[k])
 
+	var conduit_arr: Array[String] = []
+	if island_mgr.get("conduit_linked_islands") is Array:
+		for cid in island_mgr.conduit_linked_islands:
+			conduit_arr.append(String(cid))
+
 	var islands_out: Dictionary = {}
 	for inst_id in island_mgr.active_instances.keys():
 		var inst: IslandInstance = island_mgr.active_instances[inst_id] as IslandInstance
@@ -323,6 +328,7 @@ static func build_snapshot_from_managers(
 			"watering_helper_state": (island_mgr.watering_helper_state as Dictionary).duplicate(true) if island_mgr.get("watering_helper_state") is Dictionary else { "hired": false, "paid_day": 0 },
 			"altitude_layer": int(island_mgr.get("altitude_layer")) if island_mgr.get("altitude_layer") != null else 1,
 			"skyheart_unlocked": bool(island_mgr.get("skyheart_unlocked")) if island_mgr.get("skyheart_unlocked") != null else false,
+			"conduit_linked_islands": conduit_arr,
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -464,6 +470,17 @@ static func apply_snapshot_to_managers(
 			if inst.discovered and inst.data_id != island_mgr.HOME_DATA_ID:
 				island_mgr.record_island_type_discovered(inst.data_id)
 	island_mgr._ensure_home_instance()
+
+	if island_mgr.get("conduit_linked_islands") is Array:
+		island_mgr.conduit_linked_islands.clear()
+		var raw_conduits: Variant = world_d.get("conduit_linked_islands", [])
+		if raw_conduits is Array:
+			for c_id in raw_conduits:
+				var cid_s: String = String(c_id)
+				if not cid_s.is_empty() and not island_mgr.conduit_linked_islands.has(cid_s):
+					island_mgr.conduit_linked_islands.append(cid_s)
+		if island_mgr.has_signal("conduit_links_changed"):
+			island_mgr.conduit_links_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

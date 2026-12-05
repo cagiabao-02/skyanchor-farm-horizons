@@ -76,6 +76,8 @@ var _sword_reach: float = 28.0
 var _sword_arc_color: Color = Color(0.95, 0.90, 0.76, 0.90)
 var _invuln_timer: float = 0.0
 var _knockback_vel: Vector2 = Vector2.ZERO
+var _hat_sprite: Sprite2D = null
+var _outfit_tint: Color = Color.WHITE
 
 @onready var _walk_sprite: Sprite2D = $WalkSprite
 @onready var _action_sprite: Sprite2D = $ActionSprite
@@ -97,7 +99,45 @@ func _ready() -> void:
 	if _held_sword_sprite != null:
 		_held_sword_sprite.visible = false
 	_walk_sprite.visible = true
+	_setup_outfit_hat()
+	_apply_outfit_visuals()
+	if GameManager != null and GameManager.has_signal("outfit_changed"):
+		if not GameManager.outfit_changed.is_connected(_on_outfit_changed):
+			GameManager.outfit_changed.connect(_on_outfit_changed)
 	_update_walk_frame()
+
+
+func _setup_outfit_hat() -> void:
+	if _hat_sprite != null:
+		return
+	_hat_sprite = Sprite2D.new()
+	_hat_sprite.name = "OutfitHatSprite"
+	_hat_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hat_sprite.position = Vector2(0.0, -13.0)
+	_hat_sprite.z_index = 4
+	_hat_sprite.visible = false
+	add_child(_hat_sprite)
+
+
+func _on_outfit_changed(_outfit_id: StringName) -> void:
+	_apply_outfit_visuals()
+
+
+func _apply_outfit_visuals() -> void:
+	if GameManager == null or not GameManager.has_method("get_outfit_spec"):
+		return
+	var spec: Dictionary = GameManager.get_outfit_spec()
+	_outfit_tint = spec.get("tint", Color.WHITE) as Color
+	if _invuln_timer <= 0.0:
+		modulate = _outfit_tint
+	var hat_path: String = String(spec.get("hat_tex", ""))
+	if _hat_sprite != null:
+		if hat_path.is_empty():
+			_hat_sprite.texture = null
+			_hat_sprite.visible = false
+		else:
+			_hat_sprite.texture = load(hat_path) as Texture2D
+			_hat_sprite.visible = _hat_sprite.texture != null
 
 
 func _physics_process(delta: float) -> void:
@@ -109,9 +149,13 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	if _invuln_timer > 0.0:
 		_invuln_timer = maxf(0.0, _invuln_timer - delta)
-		modulate = Color(1.0, 0.72, 0.72, 0.65) if (int(_invuln_timer * 18.0) % 2 == 0) else Color.WHITE
+		modulate = Color(1.0, 0.72, 0.72, 0.65) if (int(_invuln_timer * 18.0) % 2 == 0) else _outfit_tint
 		if _invuln_timer <= 0.0:
-			modulate = Color.WHITE
+			modulate = _outfit_tint
+	if _hat_sprite != null and _hat_sprite.visible:
+		var bob_y: float = -12.0 if (velocity.length_squared() > 4.0 and (_walk_step_index % 2 == 1)) else -13.0
+		_hat_sprite.position = Vector2(0.0, bob_y)
+		_hat_sprite.flip_h = (facing == Facing.LEFT)
 
 	if _is_passing_out or _is_eating:
 		velocity = Vector2.ZERO

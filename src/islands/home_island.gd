@@ -16,6 +16,7 @@ signal fishing_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 signal skyheart_requested()
+signal enter_cottage_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -161,6 +162,8 @@ func move_player_to_entry(entry_id: StringName) -> void:
 			_player.global_position = Vector2(20.0, h * 0.5)
 		&"south_bridge":
 			_player.global_position = Vector2(w * 0.5, h - 24.0)
+		&"cottage_door":
+			_player.global_position = GridConstants.cell_to_world_center(Vector2i(4, 5))
 		_:
 			move_player_to_arrival()
 
@@ -463,11 +466,11 @@ func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
 
 
 func _build_props_and_interactables() -> void:
-	# 1. Cozy Wooden Cottage (Right-Click to sleep to next day!)
+	# 1. Cozy Wooden Cottage (Right-Click to enter interior: Bed, Kitchen, Wardrobe & Decor!)
 	var house: InteractableProp = InteractableProp.new()
 	house.name = "Farmhouse"
 	house.prop_id = &"farmhouse"
-	house.prompt_text = "[Chuột phải] Ngủ qua ngày mới"
+	house.prompt_text = "[Chuột phải] Vào Ngôi Nhà (Ngủ, Bếp, Tủ đồ & Trang trí)"
 	house.feedback_message = ""
 	house.footprint_size = Vector2i(3, 2)
 	house.position = GridConstants.cell_to_world_center(Vector2i(4, 3))
@@ -1104,7 +1107,7 @@ func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
 
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
-		sleep_requested.emit()
+		enter_cottage_requested.emit()
 		return
 	if prop_id == &"skyheart_core":
 		skyheart_requested.emit()

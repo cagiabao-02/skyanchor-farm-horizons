@@ -4,6 +4,7 @@ extends Node
 
 const ISLANDS_DIR: String = "res://data/islands"
 const HOME_INSTANCE_ID: String = "home"
+const COTTAGE_INSTANCE_ID: String = "home_cottage"
 const HOME_DATA_ID: StringName = &"home_island"
 const SPAWN_HOUR: int = 7
 const ACCESSIBLE_HOUR: int = 8
@@ -286,6 +287,23 @@ func is_home_expansion_id(instance_id: String) -> bool:
 	return instance_id == "home_west_workshop" or instance_id == "home_south_garden"
 
 
+func is_cottage_id(instance_id: String) -> bool:
+	return instance_id == COTTAGE_INSTANCE_ID
+
+
+func get_or_create_cottage_instance() -> IslandInstance:
+	if active_instances.has(COTTAGE_INSTANCE_ID):
+		return active_instances[COTTAGE_INSTANCE_ID] as IslandInstance
+	var inst: IslandInstance = IslandInstance.new()
+	inst.instance_id = COTTAGE_INSTANCE_ID
+	inst.data_id = HOME_DATA_ID
+	inst.seed = 1
+	inst.spawn_day = 1
+	inst.state = IslandInstance.IslandState.ANCHORED
+	active_instances[COTTAGE_INSTANCE_ID] = inst
+	return inst
+
+
 func get_expansion_display_name(instance_id: String) -> String:
 	var inst: IslandInstance = get_instance(instance_id)
 	if inst != null and not inst.custom_name.strip_edges().is_empty():
@@ -322,7 +340,7 @@ func get_all_active_instances() -> Array[IslandInstance]:
 	for inst in active_instances.values():
 		if inst is IslandInstance:
 			var typed: IslandInstance = inst as IslandInstance
-			if is_home_expansion_id(typed.instance_id):
+			if is_home_expansion_id(typed.instance_id) or is_cottage_id(typed.instance_id):
 				continue
 			list.append(typed)
 	list.sort_custom(func(a: IslandInstance, b: IslandInstance) -> bool:

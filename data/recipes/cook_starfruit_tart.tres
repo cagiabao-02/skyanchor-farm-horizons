@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"cook_starfruit_tart"
+display_name = "Bánh Tart Khế Sao"
+description = "Món tráng miệng trứ danh của Bếp Nhà Trên Mây: nướng thơm từ Khế Sao, Trứng và Sữa tươi. Hồi đầy 100 NL hoặc bán 260 Xu."
+station = 4
+effect_type = 0
+ingredients = {
+&"crop_starfruit": 1,
+&"animal_egg": 1,
+&"animal_milk": 1
+}
+coin_cost = 0
+output_item_id = &"food_starfruit_tart"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &""

@@ -6,6 +6,7 @@ extends Node
 
 const HOME_ISLAND_SCENE: PackedScene = preload("res://scenes/islands/home_island.tscn")
 const HOME_EXPANSION_SCENE: PackedScene = preload("res://scenes/islands/home_expansion_island.tscn")
+const COTTAGE_INTERIOR_SCENE: PackedScene = preload("res://scenes/islands/cottage_interior.tscn")
 const FALLBACK_VISITING_SCENE: PackedScene = preload("res://scenes/islands/forest_01.tscn")
 const COIN_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_coin.png")
 const WEATHER_ICON_SUNNY: Texture2D = preload("res://assets/ui/icons/icon_weather_sunny.png")
@@ -75,6 +76,7 @@ signal _pass_out_confirmed()
 var _current_island_node: Node2D = null
 var _skyheart_ui: SkyheartUI = null
 var _skyheart_transition: SkyheartTransitionOverlay = null
+var _wardrobe_ui: WardrobeUI = null
 var _synergy_hud_panel: PanelContainer = null
 var _synergy_hud_row: HBoxContainer = null
 const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
@@ -182,6 +184,10 @@ func _ready() -> void:
 	_skyheart_transition = SkyheartTransitionOverlay.new()
 	_skyheart_transition.name = "SkyheartTransitionOverlay"
 	$UI.add_child(_skyheart_transition)
+	_wardrobe_ui = WardrobeUI.new()
+	_wardrobe_ui.name = "WardrobeUI"
+	_wardrobe_ui.feedback_message.connect(func(msg: String) -> void: _on_feedback_emitted(msg))
+	$UI.add_child(_wardrobe_ui)
 	if IslandManager.has_signal("skyheart_unlocked_changed"):
 		IslandManager.skyheart_unlocked_changed.connect(func(_u: bool) -> void: _refresh_status_hud())
 	if IslandManager.has_signal("altitude_changed"):
@@ -287,9 +293,29 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 			if _skyheart_ui != null:
 				_skyheart_ui.open_panel()
 		)
+		home.enter_cottage_requested.connect(_on_enter_cottage_requested)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
 		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(HomeIsland.ISLAND_WIDTH * GridConstants.TILE_SIZE), float(HomeIsland.ISLAND_HEIGHT * GridConstants.TILE_SIZE)))
+		_apply_restored_player_pos_if_needed(restore_saved_pos)
+		return
+
+	if IslandManager.is_cottage_id(instance_id):
+		var cottage: CottageInterior = COTTAGE_INTERIOR_SCENE.instantiate() as CottageInterior
+		_island_container.add_child(cottage)
+		cottage.prompt_changed.connect(_on_prompt_changed)
+		cottage.feedback_emitted.connect(_on_feedback_emitted)
+		cottage.sleep_requested.connect(_on_sleep_requested)
+		cottage.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
+		cottage.wardrobe_requested.connect(func() -> void:
+			if _wardrobe_ui != null:
+				_wardrobe_ui.open_panel()
+		)
+		cottage.storage_requested.connect(func(chest_id: String) -> void: _storage_ui.open_storage(chest_id))
+		cottage.exit_cottage_requested.connect(_on_exit_cottage_requested)
+		_current_island_node = cottage
+		GameManager.current_island_id = IslandManager.COTTAGE_INSTANCE_ID
+		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, 1.0, 1.0))
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
 
@@ -1312,3 +1338,40 @@ func _cross_bridge_to(target_instance_id: String, dest_name: String) -> void:
 	GameManager.pop_control_lock()
 	_is_traveling = false
 	_on_feedback_emitted("Đã tới %s!" % dest_name)
+
+
+func _on_enter_cottage_requested() -> void:
+	if _is_traveling or _is_sleeping:
+		return
+	_is_traveling = true
+	GameManager.push_control_lock()
+	AudioManager.play_sfx(&"ui_click")
+	var t_out: Tween = create_tween()
+	t_out.tween_property(_fade_overlay, "color:a", 1.0, 0.16)
+	await t_out.finished
+	_load_island_instance(IslandManager.COTTAGE_INSTANCE_ID)
+	var t_in: Tween = create_tween()
+	t_in.tween_property(_fade_overlay, "color:a", 0.0, 0.18)
+	await t_in.finished
+	GameManager.pop_control_lock()
+	_is_traveling = false
+	_on_feedback_emitted("Chào mừng về Ngôi Nhà Trên Mây!")
+
+
+func _on_exit_cottage_requested() -> void:
+	if _is_traveling or _is_sleeping:
+		return
+	_is_traveling = true
+	GameManager.push_control_lock()
+	AudioManager.play_sfx(&"ui_click")
+	var t_out: Tween = create_tween()
+	t_out.tween_property(_fade_overlay, "color:a", 1.0, 0.16)
+	await t_out.finished
+	_load_island_instance(IslandManager.HOME_INSTANCE_ID)
+	if _current_island_node is HomeIsland:
+		(_current_island_node as HomeIsland).move_player_to_entry(&"cottage_door")
+	var t_in: Tween = create_tween()
+	t_in.tween_property(_fade_overlay, "color:a", 0.0, 0.18)
+	await t_in.finished
+	GameManager.pop_control_lock()
+	_is_traveling = false

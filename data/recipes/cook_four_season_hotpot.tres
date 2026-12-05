@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"cook_four_season_hotpot"
+display_name = "Lẩu Mây Bốn Mùa"
+description = "Nồi lẩu ấm cúng hội tụ nông sản bốn mùa và nấm rừng. Hồi đầy 100 NL hoặc bán 320 Xu."
+station = 4
+effect_type = 0
+ingredients = {
+&"crop_turnip": 1,
+&"crop_carrot": 1,
+&"crop_potato": 1,
+&"forage_mushroom": 2
+}
+coin_cost = 0
+output_item_id = &"food_four_season_hotpot"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &""

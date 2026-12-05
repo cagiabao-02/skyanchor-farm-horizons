@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_decor_display_shelf"
+display_name = "Kệ Trưng Bày Cổ Vật"
+description = "Kệ gỗ lót nhung tím sang trọng để trưng bày cổ vật quý và cúp kỷ niệm trong Ngôi Nhà."
+station = 0
+effect_type = 0
+ingredients = {
+&"material_wood": 10,
+&"bar_iron": 2
+}
+coin_cost = 0
+output_item_id = &"decor_display_shelf"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &""

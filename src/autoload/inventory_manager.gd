@@ -126,7 +126,10 @@ func get_recipes_for_station(station: RecipeData.StationType) -> Array[RecipeDat
 	var out: Array[RecipeData] = []
 	for res in _recipe_registry.values():
 		var r: RecipeData = res as RecipeData
-		if r != null and r.station == station:
+		if r != null and (
+			r.station == station
+			or (station == RecipeData.StationType.KITCHEN and r.station == RecipeData.StationType.CAMPFIRE)
+		):
 			out.append(r)
 	out.sort_custom(func(a: RecipeData, b: RecipeData) -> bool:
 		if a.coin_cost != b.coin_cost:

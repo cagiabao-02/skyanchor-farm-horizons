@@ -307,6 +307,7 @@ static func build_snapshot_from_managers(
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
 		"world": {
 			"farm_name": String(game_mgr.get("farm_name")) if (game_mgr != null and game_mgr.get("farm_name") != null and not String(game_mgr.get("farm_name")).strip_edges().is_empty()) else "Nông Trại Skyanchor",
+			"player_outfit_id": String(game_mgr.get("player_outfit_id")) if (game_mgr != null and game_mgr.get("player_outfit_id") != null) else "default",
 			"day": int(time_mgr.day),
 			"minutes_in_day": int(time_mgr.minutes_in_day),
 			"weather": int(time_mgr.get("current_weather")) if time_mgr.get("current_weather") != null else 0,
@@ -578,6 +579,10 @@ static func apply_snapshot_to_managers(
 		if game_mgr.get("farm_name") != null:
 			var saved_fn: String = String(world_d.get("farm_name", "Nông Trại Skyanchor")).strip_edges()
 			game_mgr.set("farm_name", saved_fn if not saved_fn.is_empty() else "Nông Trại Skyanchor")
+		if game_mgr.has_method("set_player_outfit"):
+			var saved_outfit: StringName = StringName(String(world_d.get("player_outfit_id", "default")))
+			if not bool(game_mgr.call("set_player_outfit", saved_outfit)):
+				game_mgr.call("set_player_outfit", &"default")
 		var saved_island: String = String(world_d.get("current_island_id", "home"))
 		if island_mgr.get_instance(saved_island) != null:
 			game_mgr.current_island_id = saved_island

@@ -12,6 +12,34 @@ const DEFAULT_MAX_ENERGY: int = 100
 const DEFAULT_MAX_HP: int = 100
 const HP_RESCUE_COIN_PENALTY_RATIO: float = 0.20
 const DEFAULT_FARM_NAME: String = "Nông Trại Skyanchor"
+const DEFAULT_OUTFIT_ID: StringName = &"default"
+
+const OUTFIT_SPECS: Dictionary = {
+	&"default": {
+		"name": "Nông Dân Mây",
+		"description": "Trang phục nông dân trên mây gọn gàng, thân quen ngày đầu khởi hành.",
+		"hat_tex": "",
+		"tint": Color(1.0, 1.0, 1.0, 1.0),
+	},
+	&"sun_straw": {
+		"name": "Mũ Rơm Nắng",
+		"description": "Mũ rơm đan tay thắt ruy-băng đào, che nắng dịu dàng suốt ngày chăm vườn.",
+		"hat_tex": "res://assets/sprites/player/hat_sun_straw.png",
+		"tint": Color(1.0, 0.99, 0.95, 1.0),
+	},
+	&"aurora_cloak": {
+		"name": "Áo Choàng Cực Quang",
+		"description": "Mũ choàng dệt sắc tím cực quang khảm sao vàng dành cho nhà thám hiểm tầng mây cao.",
+		"hat_tex": "res://assets/sprites/player/hat_aurora_hood.png",
+		"tint": Color(0.93, 0.95, 1.04, 1.0),
+	},
+	&"sakura_crown": {
+		"name": "Mũ Hoa Anh Đào",
+		"description": "Vòng hoa Anh Đào Bất Tử dịu ngọt mang hương gió mùa xuân quanh nông trại.",
+		"hat_tex": "res://assets/sprites/player/hat_sakura_blossom.png",
+		"tint": Color(1.03, 0.96, 0.98, 1.0),
+	},
+}
 
 signal travel_started(from_id: String, to_id: String)
 signal travel_completed(island_id: String)
@@ -21,9 +49,11 @@ signal energy_depleted()
 signal hp_changed(current: int, max_val: int)
 signal hp_depleted()
 signal player_damaged(amount: int)
+signal outfit_changed(outfit_id: StringName)
 
 var session_state: SessionState = SessionState.PLAYING
 var farm_name: String = DEFAULT_FARM_NAME
+var player_outfit_id: StringName = DEFAULT_OUTFIT_ID
 var current_island_id: String = "home"
 var saved_player_pos: Vector2 = Vector2.ZERO
 var has_saved_player_pos: bool = false
@@ -115,3 +145,22 @@ func set_session_state(new_state: SessionState) -> void:
 	var now_locked: bool = is_control_locked()
 	if was_locked != now_locked:
 		control_lock_changed.emit(now_locked)
+
+
+func get_all_outfit_ids() -> Array[StringName]:
+	return [&"default", &"sun_straw", &"aurora_cloak", &"sakura_crown"]
+
+
+func get_outfit_spec(outfit_id: StringName = &"") -> Dictionary:
+	var key: StringName = outfit_id if outfit_id != &"" else player_outfit_id
+	if not OUTFIT_SPECS.has(key):
+		key = DEFAULT_OUTFIT_ID
+	return OUTFIT_SPECS[key] as Dictionary
+
+
+func set_player_outfit(outfit_id: StringName) -> bool:
+	if not OUTFIT_SPECS.has(outfit_id):
+		return false
+	player_outfit_id = outfit_id
+	outfit_changed.emit(player_outfit_id)
+	return true

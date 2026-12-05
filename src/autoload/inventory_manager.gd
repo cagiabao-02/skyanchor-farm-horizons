@@ -563,6 +563,13 @@ func get_active_slot() -> Dictionary:
 	return {}
 
 
+func get_selected_hotbar_item_id() -> StringName:
+	var slot: Dictionary = get_active_slot()
+	if slot.is_empty():
+		return &""
+	return StringName(String(slot.get("item_id", "")))
+
+
 func can_add_item(item_id: StringName, count: int) -> bool:
 	if count <= 0:
 		return true

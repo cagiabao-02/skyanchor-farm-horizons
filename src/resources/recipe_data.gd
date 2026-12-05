@@ -26,6 +26,7 @@ enum RecipeEffect {
 @export var output_count: int = 1
 @export var target_tool_id: StringName = &""
 @export var target_tier: int = 2
+@export var required_synergy_island_id: StringName = &""
 @export var icon: Texture2D = null
 
 

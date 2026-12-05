@@ -75,6 +75,8 @@ signal _pass_out_confirmed()
 var _current_island_node: Node2D = null
 var _skyheart_ui: SkyheartUI = null
 var _skyheart_transition: SkyheartTransitionOverlay = null
+var _synergy_hud_panel: PanelContainer = null
+var _synergy_hud_row: HBoxContainer = null
 const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
 
 var _toast_timer: float = 0.0
@@ -121,6 +123,8 @@ func _ready() -> void:
 		QuestManager.quests_changed.connect(_refresh_pinned_quest_hud)
 	_refresh_pinned_quest_hud()
 	_world_map_ui.travel_requested.connect(_on_travel_requested)
+	if _world_map_ui.has_signal("conduit_feedback"):
+		_world_map_ui.conduit_feedback.connect(func(msg: String) -> void: _on_feedback_emitted(msg))
 	_shop_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_crafting_ui.feedback_emitted.connect(_on_feedback_emitted)
 	_merchant_ui.feedback_emitted.connect(_on_feedback_emitted)
@@ -185,6 +189,9 @@ func _ready() -> void:
 			_refresh_status_hud()
 			_update_daylight()
 		)
+	_build_synergy_hud_bar()
+	if IslandManager.has_signal("conduit_links_changed"):
+		IslandManager.conduit_links_changed.connect(_refresh_synergy_hud)
 	get_viewport().size_changed.connect(_apply_mobile_safe_area)
 	if AudioManager != null and AudioManager.has_signal("settings_changed"):
 		AudioManager.settings_changed.connect(_apply_mobile_hud_sizing)
@@ -336,12 +343,58 @@ func _apply_restored_player_pos_if_needed(restore_saved_pos: bool) -> void:
 
 func _refresh_status_hud() -> void:
 	_refresh_pinned_quest_hud()
+	_refresh_synergy_hud()
 	var alt_suffix: String = " • %s" % IslandManager.get_altitude_short_name() if IslandManager.skyheart_unlocked else ""
 	_clock_label.text = "%s N%d • %s%s" % [TimeManager.get_season_name(), TimeManager.get_day_in_season(), TimeManager.format_time(), alt_suffix]
 	_coins_label.text = "%d" % InventoryManager.coins
 	_update_weather_icon()
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)
 	_on_hp_changed(GameManager.hp, GameManager.max_hp)
+
+
+func _build_synergy_hud_bar() -> void:
+	if _hud == null or _synergy_hud_panel != null:
+		return
+	_synergy_hud_panel = PanelContainer.new()
+	_synergy_hud_panel.name = "SynergyBuffPanel"
+	_synergy_hud_panel.position = Vector2(6.0, 32.0)
+	_synergy_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.18, 0.14, 0.24, 0.78)
+	sb.border_color = Color(0.74, 0.62, 0.92, 0.85)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 5.0
+	sb.content_margin_right = 5.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_bottom = 2.0
+	_synergy_hud_panel.add_theme_stylebox_override("panel", sb)
+	_synergy_hud_row = HBoxContainer.new()
+	_synergy_hud_row.add_theme_constant_override("separation", 6)
+	_synergy_hud_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_synergy_hud_panel.add_child(_synergy_hud_row)
+	_hud.add_child(_synergy_hud_panel)
+	_refresh_synergy_hud()
+
+
+func _refresh_synergy_hud() -> void:
+	if _synergy_hud_panel == null or _synergy_hud_row == null:
+		return
+	for child in _synergy_hud_row.get_children():
+		child.queue_free()
+	var active: Array[Dictionary] = IslandManager.get_active_synergy_summaries()
+	if active.is_empty():
+		_synergy_hud_panel.visible = false
+		return
+	_synergy_hud_panel.visible = true
+	for entry in active:
+		var lbl: Label = Label.new()
+		lbl.text = String(entry.get("short_tag", ""))
+		lbl.add_theme_font_size_override("font_size", 8)
+		var col: Color = entry.get("color", Color.WHITE) as Color
+		lbl.add_theme_color_override("font_color", col.lightened(0.22))
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_synergy_hud_row.add_child(lbl)
 
 
 func _refresh_pinned_quest_hud() -> void:

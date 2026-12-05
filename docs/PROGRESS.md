@@ -23,6 +23,8 @@
 | **P11** | Post-v1.2.0: Chiến Đấu Cozy & 3 Đảo KKC Cấp 3 | 🟢 Done | 3/3 | Hoàn thành trọn bộ P11 (HP/3 Kiếm/Cứu hộ -20% Xu, 3 Quái vật đảo bay & 3 Đảo KKC Cấp 3) |
 | **P12** | Post-v1.2.0: Endgame, Tay Cầm & Web HTML5 | 🟢 Done | 3/3 | Hoàn thành trọn bộ P12 (2 Nhiệm vụ Endgame + Cúp Chân Trời, Hỗ trợ Tay cầm Gamepad & Web HTML5 PWA) |
 | **P13** | Post-v1.2.0: Di Động (Touch UI, Android `.apk`/`.aab` & iOS) | 🟢 Done | 3/3 | Hoàn thành trọn bộ P13 (TouchControlsOverlay + Safe Area + Auto-save vào nền, Android `.apk` & iOS unsigned `.ipa` trên `release.yml`) |
+| **P14** | Độc bản: Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây | 🟢 Done | 1/1 | Hoàn thành `Skyheart Core` 3 tầng mây (`1.000m`/`2.500m`/`4.500m`), hiệu ứng chuyển tầng & Sương Tinh Tú (`test_p14_skyheart_altitude.gd`) |
+| **P15** | Độc bản: Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`) | 🟢 Done | 1/1 | Hoàn thành Dây Gió Cộng Hưởng 4 đảo đặc biệt, 2 món Đồ Lạnh mới, sơ đồ Dây Gió lấp lánh trên `WorldMapUI`, badge HUD & `test_p15_archipelago_synergy.gd` |
 
 ---
 
@@ -91,7 +93,7 @@
 
 ### Lộ trình Độc bản tiếp theo (`P14 → P16`)
 - [x] **P14 (`v1.8.0`)** **Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây** (Tầng Sương Mù `1.000m`, Tầng Nắng Gió `2.500m`, Tầng Cực Quang `4.500m`, hiệu ứng chuyển động nâng/hạ đảo thật `SkyheartTransitionOverlay`, `SkyheartUI`, Sương Tinh Tú `astral_dew` & `test_p14_skyheart_altitude.gd`)
-- [ ] **P15 (`v1.9.0`)** **Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`)** (Dây gió nối đảo đã neo về Đảo Nhà, buff sinh thái & công thức độc quyền)
+- [x] **P15 (`v1.9.0`)** **Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`)** (Dây gió nối 4 đảo đã neo về Đảo Nhà, buff sinh thái, Đồ Lạnh *Kem Tuyết Mây* & *Phô Mai Băng*, sơ đồ dây gió trên `WorldMapUI`, badge HUD & `test_p15_archipelago_synergy.gd`)
 - [ ] **P16 (`v2.0.0`)** **Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)** (Chuông Gió dụ Sứa Mây, Cừu Sấm, Rùa Đảo Mini về sống trên Đảo Nhà)
 
 ---
@@ -124,4 +126,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ **`Pre-P0 → P13`** (`v1.7.6`, `30/30` test suites = `753/753` pass) đã hoàn thiện trên đủ 5 nền tảng. Bước tiếp theo sau khi merge `fix/animal-heart-and-helper-spawn`: bắt đầu **P14 — Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây**.
+- Không có blocker — toàn bộ **`Pre-P0 → P15`** (`32/32` test suites = `825/825` pass) đã hoàn thiện. Bước tiếp theo sau khi merge `feat/p15-archipelago-synergy`: bắt đầu **P16 (`v2.0.0`) — Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)**.

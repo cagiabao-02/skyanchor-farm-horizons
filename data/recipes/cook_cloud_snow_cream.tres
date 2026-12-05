@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"cook_cloud_snow_cream"
+display_name = "Kem Tuyết Mây"
+description = "Đồ lạnh độc quyền từ Luồng Gió Băng Tinh: đánh bông sữa tươi cùng tinh thể băng mát lạnh. Hồi 75 NL hoặc bán 175 Xu."
+station = 3
+effect_type = 0
+ingredients = {
+&"animal_milk": 1,
+&"rare_frost_gem": 1
+}
+coin_cost = 0
+output_item_id = &"food_cloud_snow_cream"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &"frost_spire_island"

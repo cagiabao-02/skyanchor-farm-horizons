@@ -128,6 +128,38 @@ signal animals_changed()
 signal watering_helper_changed()
 signal altitude_changed(old_layer: int, new_layer: int)
 signal skyheart_unlocked_changed(unlocked: bool)
+signal conduit_links_changed()
+
+const CONDUIT_SYNERGY_SPECS: Dictionary = {
+	&"special_anchorable_island": {
+		"name": "Cộng Hưởng Tinh Thể",
+		"short_tag": "✦ Tinh Thể x2",
+		"island_name": "Thánh Địa Tinh Thể",
+		"color": Color(0.76, 0.60, 0.96, 1.0),
+		"description": "Máy chế biến (Phô mai / Mayonnaise) hoạt động nhanh gấp đôi (x2) và phát ánh sáng tinh thể dịu về đêm.",
+	},
+	&"frost_spire_island": {
+		"name": "Luồng Gió Băng Tinh",
+		"short_tag": "❄ Đồ Lạnh",
+		"island_name": "Đảo Đỉnh Băng Tinh",
+		"color": Color(0.58, 0.86, 0.98, 1.0),
+		"description": "Luồng khí lạnh thổi về Đảo Nhà, mở khóa chế biến Đồ Lạnh (Kem Tuyết Mây & Phô Mai Băng) tại Lửa Trại.",
+	},
+	&"sakura_sanctuary_island": {
+		"name": "Thụ Phấn Anh Đào",
+		"short_tag": "❀ Bướm Mây",
+		"island_name": "Đảo Thánh Địa Anh Đào",
+		"color": Color(0.96, 0.68, 0.78, 1.0),
+		"description": "Hút đàn bướm mây về tự thụ phấn trên Đảo Nhà: 35% tỉ lệ thu hoạch thêm +1 nông sản chất lượng cao.",
+	},
+	&"ancient_ruins_island": {
+		"name": "Mạch Cổ Vật",
+		"short_tag": "◈ Cổ Vật",
+		"island_name": "Đảo Tàn Tích Cổ",
+		"color": Color(0.92, 0.76, 0.44, 1.0),
+		"description": "Tăng +30% tỉ lệ rơi thêm Quặng quý (Sắt/Vàng) hoặc Di Vật Cổ Đại khi khai thác đá/quặng trên đảo phụ.",
+	},
+}
 
 var world_seed: int = 20261129
 var last_spawned_day: int = 0
@@ -145,6 +177,7 @@ var home_animals: Array[Dictionary] = []
 var watering_helper_state: Dictionary = { "hired": false, "paid_day": 0 }
 var altitude_layer: int = AltitudeLayer.SUNWIND
 var skyheart_unlocked: bool = false
+var conduit_linked_islands: Array[String] = []
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -296,12 +329,14 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	watering_helper_state = { "hired": false, "paid_day": 0 }
 	altitude_layer = AltitudeLayer.SUNWIND
 	skyheart_unlocked = false
+	conduit_linked_islands.clear()
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
 	animals_changed.emit()
 	watering_helper_changed.emit()
 	skyheart_unlocked_changed.emit(false)
+	conduit_links_changed.emit()
 	if is_inside_tree():
 		var qm_rst: Node = get_node_or_null("/root/QuestManager")
 		if qm_rst != null and qm_rst.has_method("reset_quests"):
@@ -1176,3 +1211,113 @@ func set_altitude_layer(target_layer: int) -> Dictionary:
 		"new_meters": get_altitude_meters(altitude_layer),
 		"message": "Đảo Nhà đã tới %s (%dm)!" % [get_altitude_name(altitude_layer), get_altitude_meters(altitude_layer)],
 	}
+
+
+# --- P15: Archipelago Wind-Conduit Synergy (Cộng Hưởng Quần Đảo Neo) ---
+
+func supports_conduit_synergy(data_id: StringName) -> bool:
+	return CONDUIT_SYNERGY_SPECS.has(data_id)
+
+
+func get_conduit_synergy_spec(data_id: StringName) -> Dictionary:
+	return CONDUIT_SYNERGY_SPECS.get(data_id, {}) as Dictionary
+
+
+func is_conduit_linked(instance_id: String) -> bool:
+	return conduit_linked_islands.has(instance_id)
+
+
+func can_link_conduit(instance_id: String) -> Dictionary:
+	if instance_id == HOME_INSTANCE_ID:
+		return { "ok": false, "reason": "Đảo Nhà là trung tâm nhận Dây Gió Cộng Hưởng." }
+	var inst: IslandInstance = get_instance(instance_id)
+	if inst == null:
+		return { "ok": false, "reason": "Không tìm thấy hòn đảo này." }
+	if not supports_conduit_synergy(inst.data_id):
+		return { "ok": false, "reason": "Hòn đảo này không có mạch cộng hưởng Dây Gió." }
+	if inst.state != IslandInstance.IslandState.ANCHORED:
+		return { "ok": false, "reason": "Cần Neo đảo bằng Neo Trời trước khi nối Dây Gió Cộng Hưởng." }
+	return { "ok": true, "reason": "" }
+
+
+func link_conduit(instance_id: String) -> Dictionary:
+	var chk: Dictionary = can_link_conduit(instance_id)
+	if not bool(chk.get("ok", false)):
+		return chk
+	if conduit_linked_islands.has(instance_id):
+		return { "ok": false, "reason": "Dây Gió Cộng Hưởng của đảo này đã được kích hoạt." }
+	conduit_linked_islands.append(instance_id)
+	conduit_links_changed.emit()
+	var inst: IslandInstance = get_instance(instance_id)
+	var spec: Dictionary = get_conduit_synergy_spec(inst.data_id) if inst != null else {}
+	var syn_name: String = String(spec.get("name", "Cộng Hưởng"))
+	var isl_name: String = get_display_name_for_instance(inst)
+	var msg: String = "Đã nối Dây Gió Cộng Hưởng với %s (%s)!" % [isl_name, syn_name]
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "conduit", msg)
+	return { "ok": true, "linked": true, "message": msg }
+
+
+func unlink_conduit(instance_id: String) -> Dictionary:
+	if not conduit_linked_islands.has(instance_id):
+		return { "ok": false, "reason": "Đảo này chưa nối Dây Gió Cộng Hưởng." }
+	conduit_linked_islands.erase(instance_id)
+	conduit_links_changed.emit()
+	var inst: IslandInstance = get_instance(instance_id)
+	var isl_name: String = get_display_name_for_instance(inst) if inst != null else instance_id
+	var msg: String = "Đã ngắt Dây Gió Cộng Hưởng với %s." % isl_name
+	return { "ok": true, "linked": false, "message": msg }
+
+
+func toggle_conduit_link(instance_id: String) -> Dictionary:
+	if is_conduit_linked(instance_id):
+		return unlink_conduit(instance_id)
+	return link_conduit(instance_id)
+
+
+func has_active_synergy(data_id: StringName) -> bool:
+	if not supports_conduit_synergy(data_id):
+		return false
+	for inst_id in conduit_linked_islands:
+		var inst: IslandInstance = get_instance(inst_id)
+		if inst != null and inst.state == IslandInstance.IslandState.ANCHORED and inst.data_id == data_id:
+			return true
+	return false
+
+
+func get_active_synergy_data_ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for key in CONDUIT_SYNERGY_SPECS.keys():
+		var did: StringName = StringName(key)
+		if has_active_synergy(did):
+			out.append(did)
+	return out
+
+
+func get_active_synergy_summaries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for did in get_active_synergy_data_ids():
+		var spec: Dictionary = get_conduit_synergy_spec(did)
+		out.append({
+			"data_id": did,
+			"name": String(spec.get("name", "")),
+			"short_tag": String(spec.get("short_tag", "")),
+			"color": spec.get("color", Color.WHITE) as Color,
+			"description": String(spec.get("description", "")),
+		})
+	return out
+
+
+func get_artisan_speed_multiplier() -> float:
+	return 2.0 if has_active_synergy(&"special_anchorable_island") else 1.0
+
+
+func is_cold_recipes_unlocked() -> bool:
+	return has_active_synergy(&"frost_spire_island")
+
+
+func get_sakura_bonus_harvest_chance() -> float:
+	return 0.35 if has_active_synergy(&"sakura_sanctuary_island") else 0.0
+
+
+func get_ruins_mining_bonus_chance() -> float:
+	return 0.30 if has_active_synergy(&"ancient_ruins_island") else 0.0

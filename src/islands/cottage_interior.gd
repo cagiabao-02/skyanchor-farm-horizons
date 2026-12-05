@@ -1,6 +1,6 @@
 class_name CottageInterior
 extends Node2D
-## Cozy interior of the Sky Cottage on Home Island (16x11 tiles) built with
+## Cozy interior of the Sky Cottage on Home Island (12x9 tiles) built with
 ## official Sprout Lands wooden_house.png tileset & basic_furniture.png sprites:
 ## Bed (sleep), Cottage Kitchen (all Campfire + 2 specialty dishes),
 ## Wardrobe (4 full-body player outfits), Exit Door, and PlacementController furniture.
@@ -17,8 +17,8 @@ const WOODEN_HOUSE_TEX: Texture2D = preload("res://assets/tilesets/wooden_house.
 const BASIC_FURNITURE_TEX: Texture2D = preload("res://assets/sprites/buildings/basic_furniture.png")
 const KITCHEN_TEX: Texture2D = preload("res://assets/sprites/buildings/cottage_kitchen.png")
 
-const ROOM_WIDTH: int = 16
-const ROOM_HEIGHT: int = 11
+const ROOM_WIDTH: int = 12
+const ROOM_HEIGHT: int = 9
 const BUILDABLE_AREA: Rect2i = Rect2i(1, 3, ROOM_WIDTH - 2, ROOM_HEIGHT - 4)
 
 @onready var _floor_root: Node2D = $FloorRoot
@@ -36,7 +36,7 @@ func _ready() -> void:
 	_build_fixed_furniture()
 	_build_placement_controller()
 
-	_player.global_position = GridConstants.cell_to_world_center(Vector2i(7, 8))
+	_player.global_position = GridConstants.cell_to_world_center(Vector2i(5, 6))
 	_player.tool_action_triggered.connect(_on_player_tool_action)
 
 	_tile_targeter.set_player(_player)
@@ -56,9 +56,8 @@ func _build_room_tiles() -> void:
 	var coords: Array[Vector2i] = [
 		Vector2i(1, 0), # Window on wooden wall
 		Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), # Top border & wooden back wall
-		Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), # Side borders & floor plank A
-		Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), # Bottom corners & floor plank B
-		Vector2i(1, 4), # Bottom wall strip
+		Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), # Side borders & warm cream wood floor
+		Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), # Bottom wood trim & corners
 	]
 	for coord in coords:
 		src.create_tile(coord)
@@ -72,7 +71,7 @@ func _build_room_tiles() -> void:
 
 	for y in range(ROOM_HEIGHT):
 		for x in range(ROOM_WIDTH):
-			var atlas: Vector2i = Vector2i(1, 2) if ((x + y) % 2 == 0) else Vector2i(1, 3)
+			var atlas: Vector2i = Vector2i(1, 2) # Uniform warm Sprout Lands cream wood floorboards
 			if y == 0:
 				if x == 0:
 					atlas = Vector2i(0, 1)
@@ -85,7 +84,7 @@ func _build_room_tiles() -> void:
 					atlas = Vector2i(0, 2)
 				elif x == ROOM_WIDTH - 1:
 					atlas = Vector2i(2, 2)
-				elif x == 4 or x == 11:
+				elif x == 3 or x == 8:
 					atlas = Vector2i(1, 0) # Official Sprout Lands wall window
 				else:
 					atlas = Vector2i(1, 1)
@@ -95,7 +94,7 @@ func _build_room_tiles() -> void:
 				elif x == ROOM_WIDTH - 1:
 					atlas = Vector2i(2, 3)
 				else:
-					atlas = Vector2i(1, 4)
+					atlas = Vector2i(1, 3)
 			elif x == 0:
 				atlas = Vector2i(0, 2)
 			elif x == ROOM_WIDTH - 1:
@@ -103,9 +102,9 @@ func _build_room_tiles() -> void:
 			room_layer.set_cell(Vector2i(x, y), 0, atlas)
 
 	# Cozy Sprout Lands wall art & clock (basic_furniture.png)
-	_add_wall_decor(Rect2(16, 0, 16, 16), GridConstants.cell_to_world_center(Vector2i(2, 1)) + Vector2(0, -2)) # Sunny painting
-	_add_wall_decor(Rect2(32, 0, 16, 16), GridConstants.cell_to_world_center(Vector2i(9, 1)) + Vector2(0, -2)) # Starry night painting
-	_add_wall_decor(Rect2(112, 48, 16, 16), GridConstants.cell_to_world_center(Vector2i(13, 1)) + Vector2(0, -2)) # Round wall clock
+	_add_wall_decor(Rect2(16, 0, 16, 16), GridConstants.cell_to_world_center(Vector2i(1, 1)) + Vector2(2, -1)) # Sunny painting
+	_add_wall_decor(Rect2(32, 0, 16, 16), GridConstants.cell_to_world_center(Vector2i(6, 1)) + Vector2(0, -1)) # Starry painting
+	_add_wall_decor(Rect2(112, 48, 16, 16), GridConstants.cell_to_world_center(Vector2i(10, 1)) + Vector2(-2, -1)) # Wall clock
 
 	# Cozy Sprout Lands woven exit rug (32x16 rose rug from basic_furniture.png)
 	var mat: Sprite2D = Sprite2D.new()
@@ -114,7 +113,7 @@ func _build_room_tiles() -> void:
 	mat.region_enabled = true
 	mat.region_rect = Rect2(80, 80, 32, 16)
 	mat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	mat.position = Vector2(float(8 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 2) * GridConstants.TILE_SIZE) + 12.0)
+	mat.position = Vector2(float(6 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 2) * GridConstants.TILE_SIZE) + 10.0)
 	_floor_root.add_child(mat)
 
 
@@ -136,10 +135,10 @@ func _build_perimeter_walls() -> void:
 	var h: float = float(ROOM_HEIGHT * GridConstants.TILE_SIZE)
 	var cam: Camera2D = _player.get_node_or_null("Camera2D") as Camera2D
 	if cam != null:
-		cam.limit_left = -96
-		cam.limit_top = -54
-		cam.limit_right = int(w) + 96
-		cam.limit_bottom = int(h) + 54
+		cam.limit_left = -128
+		cam.limit_top = -64
+		cam.limit_right = int(w) + 128
+		cam.limit_bottom = int(h) + 64
 	_add_wall(walls, Vector2(w * 0.5, 28.0), Vector2(w + 16.0, 16.0))
 	_add_wall(walls, Vector2(w * 0.5, h - 4.0), Vector2(w + 16.0, 16.0))
 	_add_wall(walls, Vector2(8.0, h * 0.5), Vector2(16.0, h + 16.0))
@@ -156,32 +155,32 @@ func _add_wall(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
 
 
 func _build_fixed_furniture() -> void:
-	# 1. Official Sprout Lands Cozy Rose Bed (16x32 from basic_furniture.png)
+	# 1. Official Sprout Lands Cozy Rose Bed (exact bounds Rect2(32, 25, 16, 23))
 	_make_sprite_prop(
 		"CottageBed",
 		&"cottage_bed",
-		Vector2i(2, 3),
+		Vector2i(1, 2),
 		Vector2i(2, 2),
 		"[Chuột phải] Ngủ trên giường (sang ngày mới)",
 		BASIC_FURNITURE_TEX,
-		Rect2(32, 32, 16, 32),
-		Vector2(0.0, -6.0),
-		Vector2(14.0, 22.0)
+		Rect2(32, 25, 16, 23),
+		Vector2(4.0, 2.0),
+		Vector2(14.0, 18.0)
 	)
-	# Bedside lamp & indoor potted flower next to bed
-	_add_cosmetic_prop(Vector2i(3, 2), Rect2(80, 16, 16, 16), Vector2(0.0, -2.0))
-	_add_cosmetic_prop(Vector2i(14, 2), Rect2(48, 0, 16, 16), Vector2(0.0, -2.0))
+	# Bedside lamp & indoor potted flower
+	_add_cosmetic_prop(Vector2i(2, 2), Rect2(80, 16, 16, 16), Vector2(4.0, -2.0))
+	_add_cosmetic_prop(Vector2i(10, 2), Rect2(48, 0, 16, 16), Vector2(-2.0, -2.0))
 
 	# 2. Sprout Lands Cottage Kitchen counter & stove (32x24)
 	_make_sprite_prop(
 		"CottageKitchen",
 		&"cottage_kitchen",
-		Vector2i(7, 2),
+		Vector2i(5, 2),
 		Vector2i(3, 2),
 		"[Chuột phải] Mở Bếp Nhà Trên Mây (Nấu ăn & Đặc sản)",
 		KITCHEN_TEX,
 		Rect2(),
-		Vector2(0.0, -2.0),
+		Vector2(8.0, -2.0),
 		Vector2(28.0, 14.0)
 	)
 
@@ -189,9 +188,9 @@ func _build_fixed_furniture() -> void:
 	_make_sprite_prop(
 		"CottageWardrobe",
 		&"cottage_wardrobe",
-		Vector2i(12, 2),
+		Vector2i(9, 2),
 		Vector2i(2, 2),
-		"[Chuột phải] Mở Tủ Đồ (Đổi trang phục & mũ)",
+		"[Chuột phải] Mở Tủ Trang Phục (Đổi bộ quần áo)",
 		BASIC_FURNITURE_TEX,
 		Rect2(48, 32, 16, 16),
 		Vector2(0.0, -2.0),
@@ -204,12 +203,11 @@ func _build_fixed_furniture() -> void:
 	exit_prop.prop_id = &"cottage_exit"
 	exit_prop.prompt_text = "[Chuột phải] Ra sân Đảo Nhà"
 	exit_prop.footprint_size = Vector2i(2, 1)
-	exit_prop.position = Vector2(float(8 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 2) * GridConstants.TILE_SIZE) + 12.0)
+	exit_prop.position = Vector2(float(6 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 2) * GridConstants.TILE_SIZE) + 10.0)
 	exit_prop.interacted.connect(_on_prop_interacted)
 	_entities.add_child(exit_prop)
-	_fixed_cells[Vector2i(7, ROOM_HEIGHT - 2)] = true
-	_fixed_cells[Vector2i(8, ROOM_HEIGHT - 2)] = true
-	_fixed_cells[Vector2i(7, ROOM_HEIGHT - 3)] = true
+	_fixed_cells[Vector2i(5, ROOM_HEIGHT - 2)] = true
+	_fixed_cells[Vector2i(6, ROOM_HEIGHT - 2)] = true
 
 
 func _add_cosmetic_prop(cell: Vector2i, region: Rect2, off: Vector2) -> void:
@@ -258,6 +256,7 @@ func _make_sprite_prop(
 	var shp: RectangleShape2D = RectangleShape2D.new()
 	shp.size = col_size
 	cs.shape = shp
+	cs.position = Vector2(spr_offset.x, 0.0)
 	sb.add_child(cs)
 	prop.add_child(sb)
 

@@ -16,7 +16,7 @@ const DEFAULT_OUTFIT_ID: StringName = &"default"
 
 const OUTFIT_SPECS: Dictionary = {
 	&"default": {
-		"name": "Nông Dân Mây",
+		"name": "Bộ Nông Dân Mây",
 		"description": "Yếm xanh mây & khăn đỏ thân quen ngày đầu khởi hành.",
 		"hat_tex": "",
 		"walk_tex": "res://assets/sprites/player/player_walk_48x48.png",
@@ -24,24 +24,24 @@ const OUTFIT_SPECS: Dictionary = {
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"sun_straw": {
-		"name": "Mũ Rơm Nắng",
-		"description": "Mũ rơm rộng vành, yếm xanh đồng cỏ & khăn vàng nắng mật ong.",
+		"name": "Bộ Đồng Cỏ Nắng",
+		"description": "Yếm xanh đồng cỏ, khăn vàng nắng & mũ rơm rộng vành.",
 		"hat_tex": "res://assets/sprites/player/hat_sun_straw.png",
 		"walk_tex": "res://assets/sprites/player/player_walk_sun_straw.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_sun_straw.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"aurora_cloak": {
-		"name": "Áo Choàng Cực Quang",
-		"description": "Bộ yếm & mũ choàng tím cực quang khảm sao vàng tầng mây cao.",
+		"name": "Bộ Áo Choàng Cực Quang",
+		"description": "Trang phục tím cực quang, khăn sao vàng & mũ choàng.",
 		"hat_tex": "res://assets/sprites/player/hat_aurora_hood.png",
 		"walk_tex": "res://assets/sprites/player/player_walk_aurora_cloak.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_aurora_cloak.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"sakura_crown": {
-		"name": "Mũ Hoa Anh Đào",
-		"description": "Yếm hồng anh đào, khăn bạc hà & vòng hoa Anh Đào Bất Tử.",
+		"name": "Bộ Hoa Anh Đào",
+		"description": "Yếm hồng anh đào, khăn bạc hà & vòng hoa Anh Đào.",
 		"hat_tex": "res://assets/sprites/player/hat_sakura_blossom.png",
 		"walk_tex": "res://assets/sprites/player/player_walk_sakura_crown.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_sakura_crown.png",

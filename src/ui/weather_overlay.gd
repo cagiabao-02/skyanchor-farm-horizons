@@ -57,6 +57,18 @@ func _ready() -> void:
 		IslandManager.altitude_changed.connect(func(_o: int, _n: int) -> void: _refresh_ambient_effects())
 
 
+var _indoor_suppressed: bool = false
+
+
+func set_indoor_suppressed(suppressed: bool) -> void:
+	_indoor_suppressed = suppressed
+	if _indoor_suppressed:
+		visible = false
+		set_process(false)
+	else:
+		set_weather(_weather)
+
+
 func set_island_bounds(rect: Rect2) -> void:
 	_island_rect = rect
 	_sky_rect = Rect2(
@@ -77,7 +89,7 @@ func set_weather(w: int) -> void:
 	_clouds.clear()
 	_refresh_ambient_effects()
 	var active_weather: bool = (_weather != TimeManager.WeatherType.SUNNY)
-	visible = active_weather or _ambient_mode != &"none"
+	visible = (not _indoor_suppressed) and (active_weather or _ambient_mode != &"none")
 	set_process(visible)
 	if not active_weather:
 		queue_redraw()
@@ -221,7 +233,7 @@ func _refresh_ambient_effects() -> void:
 				"cooldown": _rng.randf_range(0.4, 1.8),
 			})
 
-	visible = (_weather != TimeManager.WeatherType.SUNNY) or (_ambient_mode != &"none")
+	visible = (not _indoor_suppressed) and ((_weather != TimeManager.WeatherType.SUNNY) or (_ambient_mode != &"none"))
 	set_process(visible)
 	queue_redraw()
 

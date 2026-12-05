@@ -472,10 +472,19 @@ func _refresh_buy_list() -> void:
 			r_row.add_theme_constant_override("separation", 4)
 			r_card.add_child(r_row)
 
+			var h_icon: TextureRect = TextureRect.new()
+			h_icon.texture = load("res://assets/ui/icons/icon_heart.png") as Texture2D
+			h_icon.custom_minimum_size = Vector2(10, 10)
+			h_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			h_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			h_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			h_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			r_row.add_child(h_icon)
+
 			var h_lbl: Label = Label.new()
 			h_lbl.add_theme_font_size_override("font_size", 8)
 			h_lbl.add_theme_color_override("font_color", Color(0.72, 0.25, 0.36, 1.0))
-			h_lbl.text = "♥%s" % h_str
+			h_lbl.text = h_str
 			r_row.add_child(h_lbl)
 
 			var name_edit: LineEdit = LineEdit.new()

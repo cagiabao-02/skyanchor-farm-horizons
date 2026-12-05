@@ -541,7 +541,7 @@ func _build_props_and_interactables() -> void:
 		Vector2i(22, 3),
 		Vector2i(25, 2),
 		Vector2i(25, 5),
-		Vector2i(23, 7),
+		Vector2i(21, 5),
 		Vector2i(25, 11),
 		Vector2i(23, 13),
 		Vector2i(25, 15),

@@ -846,7 +846,7 @@ func interact_animal(uid: String) -> Dictionary:
 			animal["has_product"] = false
 			home_animals[i] = animal
 			animals_changed.emit()
-			var col_msg: String = "Thu được x2 %s từ %s (♥ %s thưởng gấp đôi)!" % [prod_name, aname, _format_hearts(hearts)] if qty == 2 else "Thu được +1 %s từ %s!" % [prod_name, aname]
+			var col_msg: String = "Thu được x2 %s từ %s (%s tim thưởng gấp đôi)!" % [prod_name, aname, _format_hearts(hearts)] if qty == 2 else "Thu được +1 %s từ %s!" % [prod_name, aname]
 			return {
 				"ok": true,
 				"collected": true,
@@ -867,21 +867,19 @@ func interact_animal(uid: String) -> Dictionary:
 			return {
 				"ok": true,
 				"petted": true,
-				"message": "Đã vuốt ve %s (♥ %s/%d)! Sáng mai sẽ có %s." % [aname, _format_hearts(float(animal["hearts"])), MAX_ANIMAL_HEARTS, prod_name],
+				"message": "Đã vuốt ve %s (%s/%d tim)! Sáng mai sẽ có %s." % [aname, _format_hearts(float(animal["hearts"])), MAX_ANIMAL_HEARTS, prod_name],
 			}
 
 		return {
 			"ok": true,
 			"already_petted": true,
-			"message": "%s đang rất vui vẻ (♥ %s/%d)! Sáng mai sẽ có %s." % [aname, _format_hearts(float(animal.get("hearts", 1.0))), MAX_ANIMAL_HEARTS, prod_name],
+			"message": "%s đang rất vui vẻ (%s/%d tim)! Sáng mai sẽ có %s." % [aname, _format_hearts(float(animal.get("hearts", 1.0))), MAX_ANIMAL_HEARTS, prod_name],
 		}
 	return { "ok": false, "message": "Không tìm thấy vật nuôi." }
 
 
 static func _format_hearts(h: float) -> String:
-	if is_equal_approx(h, round(h)):
-		return str(int(round(h)))
-	return "%.1f" % h
+	return str(int(floor(h)))
 
 
 func advance_animals_new_day() -> void:

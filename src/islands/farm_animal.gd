@@ -5,6 +5,7 @@ extends InteractableProp
 
 const TEX_CHICKEN: Texture2D = preload("res://assets/sprites/animals/animal_chicken.png")
 const TEX_COW: Texture2D = preload("res://assets/sprites/animals/animal_cow.png")
+const TEX_HEART_ICON: Texture2D = preload("res://assets/ui/icons/icon_heart.png")
 
 const WANDER_BOUNDS: Rect2 = Rect2(44.0, 96.0, 340.0, 156.0)
 
@@ -13,6 +14,7 @@ var species: String = "chicken"
 var _sprite: Sprite2D = null
 var _body_col: CollisionShape2D = null
 var _badge_label: Label = null
+var _heart_badge: Sprite2D = null
 var _anim_time: float = 0.0
 var _move_timer: float = 1.5
 var _move_dir: Vector2 = Vector2.ZERO
@@ -78,6 +80,17 @@ func setup_animal(data: Dictionary) -> void:
 		_badge_label.add_theme_constant_override("shadow_offset_y", 1)
 		add_child(_badge_label)
 
+	if _heart_badge == null:
+		_heart_badge = Sprite2D.new()
+		_heart_badge.name = "HeartBadge"
+		_heart_badge.texture = TEX_HEART_ICON
+		_heart_badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_heart_badge.scale = Vector2(0.75, 0.75)
+		_heart_badge.position = Vector2(0.0, -20.0)
+		_heart_badge.z_index = 15
+		_heart_badge.visible = false
+		add_child(_heart_badge)
+
 	update_from_data(data)
 
 
@@ -87,24 +100,28 @@ func update_from_data(data: Dictionary) -> void:
 	var prod_name: String = String(spec["product_name"])
 	var has_prod: bool = bool(data.get("has_product", false))
 	var petted: bool = bool(data.get("petted_today", false))
-	var hearts: int = int(data.get("hearts", 1))
+	var hearts: int = int(floor(float(data.get("hearts", 1.0))))
 
 	if has_prod:
-		prompt_text = "[Chuột phải] Thu %s từ %s (♥ %d)" % [prod_name, aname, hearts]
+		prompt_text = "[Chuột phải] Thu %s từ %s (%d tim)" % [prod_name, aname, hearts]
 		if _badge_label != null:
 			_badge_label.text = "★"
 			_badge_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32, 1.0))
 			_badge_label.visible = true
+		if _heart_badge != null:
+			_heart_badge.visible = false
 	elif not petted:
-		prompt_text = "[Chuột phải] Vuốt ve %s (♥ %d)" % [aname, hearts]
+		prompt_text = "[Chuột phải] Vuốt ve %s (%d tim)" % [aname, hearts]
 		if _badge_label != null:
 			_badge_label.visible = false
+		if _heart_badge != null:
+			_heart_badge.visible = false
 	else:
-		prompt_text = "[Chuột phải] %s (♥ %d • Đã vuốt ve hôm nay)" % [aname, hearts]
+		prompt_text = "[Chuột phải] %s (%d tim • Đã vuốt ve hôm nay)" % [aname, hearts]
 		if _badge_label != null:
-			_badge_label.text = "♥"
-			_badge_label.add_theme_color_override("font_color", Color(0.98, 0.45, 0.52, 1.0))
-			_badge_label.visible = true
+			_badge_label.visible = false
+		if _heart_badge != null:
+			_heart_badge.visible = true
 
 
 func _process(delta: float) -> void:
@@ -125,6 +142,8 @@ func _process(delta: float) -> void:
 				_sprite.frame = CHICKEN_IDLE_SEQ[int(_anim_time * 2.2) % CHICKEN_IDLE_SEQ.size()]
 	if _badge_label != null and _badge_label.visible:
 		_badge_label.position.y = -24.0 + sin(_anim_time * 3.5) * 1.5
+	if _heart_badge != null and _heart_badge.visible:
+		_heart_badge.position.y = -20.0 + sin(_anim_time * 3.5) * 1.5
 
 	if GameManager.is_control_locked():
 		return

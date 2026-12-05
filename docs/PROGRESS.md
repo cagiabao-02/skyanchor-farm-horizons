@@ -25,6 +25,7 @@
 | **P13** | Post-v1.2.0: Di Động (Touch UI, Android `.apk`/`.aab` & iOS) | 🟢 Done | 3/3 | Hoàn thành trọn bộ P13 (TouchControlsOverlay + Safe Area + Auto-save vào nền, Android `.apk` & iOS unsigned `.ipa` trên `release.yml`) |
 | **P14** | Độc bản: Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây | 🟢 Done | 1/1 | Hoàn thành `Skyheart Core` 3 tầng mây (`1.000m`/`2.500m`/`4.500m`), hiệu ứng chuyển tầng & Sương Tinh Tú (`test_p14_skyheart_altitude.gd`) |
 | **P15** | Độc bản: Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`) | 🟢 Done | 1/1 | Hoàn thành Dây Gió Cộng Hưởng 4 đảo đặc biệt, 2 món Đồ Lạnh mới, sơ đồ Dây Gió lấp lánh trên `WorldMapUI`, badge HUD & `test_p15_archipelago_synergy.gd` |
+| **P16** | Độc bản: Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`) | 🟢 Done | 1/1 | Hoàn thành Chuông Gió Mây, 3 Sinh vật Mây (Sứa Mây, Cừu Sấm, Rùa Đảo Mini), Tơ Ánh Sáng, Đèn Lồng Tơ Sáng, Bách khoa Sinh vật & `test_p16_sky_creatures.gd` |
 
 ---
 
@@ -94,7 +95,7 @@
 ### Lộ trình Độc bản tiếp theo (`P14 → P16`)
 - [x] **P14 (`v1.8.0`)** **Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây** (Tầng Sương Mù `1.000m`, Tầng Nắng Gió `2.500m`, Tầng Cực Quang `4.500m`, hiệu ứng chuyển động nâng/hạ đảo thật `SkyheartTransitionOverlay`, `SkyheartUI`, Sương Tinh Tú `astral_dew` & `test_p14_skyheart_altitude.gd`)
 - [x] **P15 (`v1.9.0`)** **Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`)** (Dây gió nối 4 đảo đã neo về Đảo Nhà, buff sinh thái, Đồ Lạnh *Kem Tuyết Mây* & *Phô Mai Băng*, sơ đồ dây gió trên `WorldMapUI`, badge HUD & `test_p15_archipelago_synergy.gd`)
-- [ ] **P16 (`v2.0.0`)** **Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)** (Chuông Gió dụ Sứa Mây, Cừu Sấm, Rùa Đảo Mini về sống trên Đảo Nhà)
+- [x] **P16 (`v2.0.0`)** **Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)** (Chuông Gió Mây dụ Sứa Mây, Cừu Sấm, Rùa Đảo Mini về sống trên Đảo Nhà, Tơ Ánh Sáng & Đèn Lồng Tơ Sáng, lưu Save JSON v1, Tab Bách khoa Sinh vật & `test_p16_sky_creatures.gd`)
 
 ---
 
@@ -126,4 +127,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ **`Pre-P0 → P15`** (`32/32` test suites = `825/825` pass) đã hoàn thiện. Bước tiếp theo sau khi merge `feat/p15-archipelago-synergy`: bắt đầu **P16 (`v2.0.0`) — Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)**.
+- Không có blocker — toàn bộ **`Pre-P0 → P16`** (`v2.0.0`, `33/33` test suites = `860/860` pass) đã hoàn thiện trọn vẹn toàn bộ lộ trình Độc bản!

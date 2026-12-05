@@ -291,6 +291,11 @@ static func build_snapshot_from_managers(
 		for cid in island_mgr.conduit_linked_islands:
 			conduit_arr.append(String(cid))
 
+	var disc_creatures_arr: Array[String] = []
+	if island_mgr.get("discovered_sky_creatures") is Array:
+		for dc in island_mgr.discovered_sky_creatures:
+			disc_creatures_arr.append(String(dc))
+
 	var islands_out: Dictionary = {}
 	for inst_id in island_mgr.active_instances.keys():
 		var inst: IslandInstance = island_mgr.active_instances[inst_id] as IslandInstance
@@ -329,6 +334,8 @@ static func build_snapshot_from_managers(
 			"altitude_layer": int(island_mgr.get("altitude_layer")) if island_mgr.get("altitude_layer") != null else 1,
 			"skyheart_unlocked": bool(island_mgr.get("skyheart_unlocked")) if island_mgr.get("skyheart_unlocked") != null else false,
 			"conduit_linked_islands": conduit_arr,
+			"sky_creatures": (island_mgr.sky_creatures as Array).duplicate(true) if island_mgr.get("sky_creatures") is Array else [],
+			"discovered_sky_creatures": disc_creatures_arr,
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -481,6 +488,25 @@ static func apply_snapshot_to_managers(
 					island_mgr.conduit_linked_islands.append(cid_s)
 		if island_mgr.has_signal("conduit_links_changed"):
 			island_mgr.conduit_links_changed.emit()
+
+	if island_mgr.get("sky_creatures") is Array:
+		island_mgr.sky_creatures.clear()
+		var raw_creatures: Variant = world_d.get("sky_creatures", [])
+		if raw_creatures is Array:
+			for c in raw_creatures:
+				if c is Dictionary:
+					island_mgr.sky_creatures.append(Dictionary(c).duplicate(true))
+		if island_mgr.get("discovered_sky_creatures") is Array:
+			island_mgr.discovered_sky_creatures.clear()
+			var raw_dc: Variant = world_d.get("discovered_sky_creatures", [])
+			if raw_dc is Array:
+				for dc in raw_dc:
+					island_mgr.record_sky_creature_discovered(String(dc))
+			for c in island_mgr.sky_creatures:
+				if c is Dictionary:
+					island_mgr.record_sky_creature_discovered(String((c as Dictionary).get("species", "")))
+		if island_mgr.has_signal("sky_creatures_changed"):
+			island_mgr.sky_creatures_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

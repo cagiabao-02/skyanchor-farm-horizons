@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_wind_chime"
+display_name = "Chuông Gió Mây"
+description = "Âm thanh thanh thót dùng để dụ Sinh Vật Mây Hoang Dã (Sứa Mây, Cừu Sấm, Rùa Đảo Mini) trên các đảo tầng cao/đảo neo về sống tại Đảo Nhà!"
+station = 0
+effect_type = 0
+ingredients = {
+&"material_wood": 6,
+&"bar_iron": 1,
+&"crystal_amethyst": 1
+}
+coin_cost = 0
+output_item_id = &"item_wind_chime"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &""

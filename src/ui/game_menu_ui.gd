@@ -147,6 +147,17 @@ func _ready() -> void:
 	_tab_buttons = [_tab_bag_btn, _tab_map_btn, _tab_collection_btn, _tab_save_btn, _tab_audio_btn, _tab_controls_btn, _tab_quests_btn]
 	_pages = [_bag_page, _map_page, _collection_page, _save_page, _audio_page, _controls_page, _quests_page]
 	_collection_cat_buttons = [_cat_crops_btn, _cat_food_btn, _cat_materials_btn, _cat_islands_btn, _cat_recipes_btn]
+	# P16: Add Sky Creatures category button dynamically into CollectionTopBar
+	var col_top_bar: HBoxContainer = _cat_recipes_btn.get_parent() as HBoxContainer
+	if col_top_bar != null:
+		var cat_creatures_btn: Button = Button.new()
+		cat_creatures_btn.name = "CatCreaturesBtn"
+		cat_creatures_btn.text = "Sinh vật"
+		cat_creatures_btn.toggle_mode = true
+		cat_creatures_btn.add_theme_font_size_override("font_size", 9)
+		col_top_bar.add_child(cat_creatures_btn)
+		col_top_bar.move_child(cat_creatures_btn, _cat_recipes_btn.get_index() + 1)
+		_collection_cat_buttons.append(cat_creatures_btn)
 	_quest_tier_buttons = [_tier_daily_btn, _tier_story_btn, _tier_perm_btn]
 
 	for q_idx in range(_quest_tier_buttons.size()):
@@ -731,6 +742,11 @@ func _refresh_collection_page() -> void:
 		_collection_island_list.visible = true
 		_refresh_collection_islands()
 		return
+	if _current_collection_cat == 5:
+		_collection_grid.visible = false
+		_collection_island_list.visible = true
+		_refresh_collection_creatures()
+		return
 
 	_collection_grid.visible = true
 	_collection_island_list.visible = false
@@ -899,3 +915,62 @@ func _refresh_collection_islands() -> void:
 
 	var pct: int = int(round(float(discovered_cnt) * 100.0 / float(maxi(1, all_islands.size()))))
 	_collection_progress_label.text = "%d/%d (%d%%)" % [discovered_cnt, all_islands.size(), pct]
+
+
+func _refresh_collection_creatures() -> void:
+	var all_species: Array[String] = IslandManager.get_all_sky_creature_species()
+	var discovered_cnt: int = 0
+	for sp in all_species:
+		var spec: Dictionary = IslandManager.get_sky_creature_spec(sp)
+		var recruited: bool = IslandManager.has_sky_creature_species(sp)
+		var unlocked: bool = recruited or IslandManager.discovered_sky_creatures.has(sp)
+		if unlocked:
+			discovered_cnt += 1
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _sb_normal)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(row)
+
+		var icon_rect: TextureRect = TextureRect.new()
+		icon_rect.custom_minimum_size = Vector2(20, 20)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tex: Texture2D = load(String(spec.get("sprite", ""))) as Texture2D
+		if tex != null:
+			var atlas: AtlasTexture = AtlasTexture.new()
+			atlas.atlas = tex
+			atlas.region = Rect2(0, 0, 32, 32)
+			icon_rect.texture = atlas
+		icon_rect.modulate = Color.WHITE if unlocked else Color(0.18, 0.14, 0.16, 0.65)
+		row.add_child(icon_rect)
+
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0) if unlocked else Color(0.50, 0.40, 0.34, 0.85))
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if unlocked:
+			var status_txt: String = "Đang sống tại Đảo Nhà" if recruited else "Đã gặp (dùng Chuông Gió Mây để dụ)"
+			lbl.text = "%s (%s) — %s" % [String(spec.get("name", sp)), status_txt, String(spec.get("habitat", ""))]
+		else:
+			lbl.text = "??? — Chưa gặp (Khám phá đảo KKC Cấp 2+ / Đảo Neo với Chuông Gió Mây)"
+		row.add_child(lbl)
+
+		var hover_text: String = String(spec.get("ability", "")) if unlocked else "Chế tạo Chuông Gió Mây tại Bàn chế tạo và khám phá các đảo tầng cao để gặp loài sinh vật mây này!"
+		card.mouse_entered.connect(func() -> void:
+			card.add_theme_stylebox_override("panel", _sb_hover)
+			_collection_info_label.text = hover_text
+		)
+		card.mouse_exited.connect(func() -> void:
+			card.add_theme_stylebox_override("panel", _sb_normal)
+		)
+		_collection_island_list.add_child(card)
+
+	var pct: int = int(round(float(discovered_cnt) * 100.0 / float(maxi(1, all_species.size()))))
+	_collection_progress_label.text = "%d/%d (%d%%)" % [discovered_cnt, all_species.size(), pct]

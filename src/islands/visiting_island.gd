@@ -75,6 +75,7 @@ var _farm_controller: FarmLayerController = null
 var _placement_controller: PlacementController = null
 var _anchor_pedestal: InteractableProp = null
 var _anchor_pedestal_sprite: Sprite2D = null
+var _wild_creature: SkyCreatureCompanion = null
 
 
 func hydrate(data: IslandData, instance: IslandInstance) -> void:
@@ -455,6 +456,49 @@ func _populate_from_instance() -> void:
 	_sync_anchored_farming()
 	_refresh_pedestal_prompt()
 	_spawn_seeded_monsters()
+	_spawn_wild_sky_creature()
+
+
+func _spawn_wild_sky_creature() -> void:
+	if _wild_creature != null and is_instance_valid(_wild_creature):
+		_wild_creature.queue_free()
+		_wild_creature = null
+	if island_instance == null or island_data == null:
+		return
+	# Wild sky creatures visit Tier 2+ islands or any permanently ANCHORED island
+	if island_data.required_balloon_tier < 2 and not _is_anchored():
+		return
+	var sp: String = IslandManager.get_wild_creature_species_for_island(island_data.island_id)
+	if sp.is_empty() or IslandManager.has_sky_creature_species(sp):
+		return
+	IslandManager.record_sky_creature_discovered(sp)
+	var pos: Vector2 = GridConstants.cell_to_world_center(Vector2i(island_width - 5, 5))
+	var wild: SkyCreatureCompanion = SkyCreatureCompanion.new()
+	wild.name = "WildSkyCreature_%s" % sp
+	wild.setup_wild(sp, pos)
+	wild.interacted.connect(func(_pid: StringName, _msg: String) -> void:
+		_on_wild_sky_creature_interacted(sp)
+	)
+	_entities.add_child(wild)
+	_wild_creature = wild
+
+
+func _on_wild_sky_creature_interacted(sp: String) -> void:
+	var held_id: StringName = InventoryManager.get_selected_hotbar_item_id()
+	if held_id != &"item_wind_chime" and InventoryManager.count_item(&"item_wind_chime") < 1:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback("Cần chế tạo và mang theo Chuông Gió Mây để dụ sinh vật mây này về Đảo Nhà!")
+		return
+	var res: Dictionary = IslandManager.lure_sky_creature(sp)
+	if bool(res.get("ok", false)):
+		AudioManager.play_sfx(&"pickup")
+		if _wild_creature != null and is_instance_valid(_wild_creature):
+			_wild_creature.queue_free()
+			_wild_creature = null
+		_emit_feedback(String(res.get("message", "")))
+	else:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback(String(res.get("reason", "")))
 
 
 func _spawn_seeded_monsters() -> void:

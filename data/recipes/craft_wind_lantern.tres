@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_wind_lantern"
+display_name = "Đèn Lồng Tơ Sáng"
+description = "Đèn lồng cao cấp dệt từ Tơ Ánh Sáng của Cừu Sấm và Thỏi Vàng, tỏa ánh sáng vàng-tím dịu dàng suốt đêm trên Đảo Nhà & Đảo Neo."
+station = 0
+effect_type = 0
+ingredients = {
+&"rare_light_silk": 2,
+&"bar_gold": 1,
+&"material_wood": 4
+}
+coin_cost = 0
+output_item_id = &"decor_wind_lantern"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &""

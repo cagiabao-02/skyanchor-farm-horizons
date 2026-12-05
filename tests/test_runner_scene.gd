@@ -36,6 +36,7 @@ const TEST_SCRIPTS: Array[String] = [
 	"res://tests/test_p13_mobile_android_ios.gd",
 	"res://tests/test_p14_skyheart_altitude.gd",
 	"res://tests/test_p15_archipelago_synergy.gd",
+	"res://tests/test_p16_sky_creatures.gd",
 ]
 
 

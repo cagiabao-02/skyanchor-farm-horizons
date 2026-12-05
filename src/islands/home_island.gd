@@ -99,6 +99,7 @@ var _helper_npc: WateringHelperNPC = null
 var _skyheart_prop: InteractableProp = null
 var _skyheart_sprite: Sprite2D = null
 var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
+var _sky_creature_nodes: Dictionary = {} # uid -> SkyCreatureCompanion
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
 var _bridge_blockers: Dictionary = {} # StringName -> StaticBody2D
@@ -117,9 +118,12 @@ func _ready() -> void:
 	_build_placement_controller()
 	_build_expansion_bridges()
 	_build_sakura_butterflies()
+	_sync_sky_creatures()
 	_refresh_meteor_stardust()
 	if not IslandManager.conduit_links_changed.is_connected(_refresh_sakura_butterflies_visibility):
 		IslandManager.conduit_links_changed.connect(_refresh_sakura_butterflies_visibility)
+	if not IslandManager.sky_creatures_changed.is_connected(_sync_sky_creatures):
+		IslandManager.sky_creatures_changed.connect(_sync_sky_creatures)
 	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_events):
 		TimeManager.hour_changed.connect(_on_hour_changed_for_events)
 
@@ -937,6 +941,66 @@ func _on_animal_interacted(uid: String) -> void:
 			if item_id != &"":
 				ids.append(item_id)
 			_emit_feedback(msg, ids)
+		else:
+			AudioManager.play_sfx(&"ui_click")
+			_emit_feedback(msg)
+	else:
+		AudioManager.play_sfx(&"error")
+		_emit_feedback(msg)
+
+
+func _sync_sky_creatures() -> void:
+	var active_uids: Dictionary = {}
+	for raw in IslandManager.sky_creatures:
+		if not (raw is Dictionary):
+			continue
+		var data: Dictionary = raw as Dictionary
+		var uid: String = String(data.get("uid", ""))
+		if uid.is_empty():
+			continue
+		active_uids[uid] = true
+		if _sky_creature_nodes.has(uid) and is_instance_valid(_sky_creature_nodes[uid]):
+			(_sky_creature_nodes[uid] as SkyCreatureCompanion).update_from_data(data)
+		else:
+			var comp: SkyCreatureCompanion = SkyCreatureCompanion.new()
+			comp.name = "SkyCreature_%s" % uid
+			comp.setup_companion(data)
+			comp.interacted.connect(func(_pid: StringName, _msg: String) -> void:
+				_on_sky_creature_interacted(uid)
+			)
+			_entities.add_child(comp)
+			_sky_creature_nodes[uid] = comp
+
+	for existing_uid in _sky_creature_nodes.keys().duplicate():
+		if not active_uids.has(existing_uid):
+			var node: Node = _sky_creature_nodes[existing_uid] as Node
+			if node != null and is_instance_valid(node):
+				node.queue_free()
+			_sky_creature_nodes.erase(existing_uid)
+
+
+func _on_sky_creature_interacted(uid: String) -> void:
+	var held_idx: int = InventoryManager.selected_hotbar_index
+	var held_id: StringName = InventoryManager.get_selected_hotbar_item_id()
+	var res: Dictionary = IslandManager.interact_sky_creature(uid, held_id, held_idx)
+	var msg: String = String(res.get("message", ""))
+	if bool(res.get("ok", false)):
+		if int(res.get("watered_plots", 0)) > 0:
+			var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
+			if _farm_controller != null and home_inst != null:
+				_farm_controller.load_from_dict(home_inst.farm_plots)
+			AudioManager.play_sfx(&"water")
+			_emit_feedback(msg)
+		elif bool(res.get("collected", false)) or bool(res.get("harvested", false)):
+			AudioManager.play_sfx(&"pickup")
+			var out_id: StringName = StringName(res.get("item_id", &""))
+			var ids: Array[StringName] = []
+			if out_id != &"":
+				ids.append(out_id)
+			_emit_feedback(msg, ids)
+		elif bool(res.get("planted", false)):
+			AudioManager.play_sfx(&"plant")
+			_emit_feedback(msg)
 		else:
 			AudioManager.play_sfx(&"ui_click")
 			_emit_feedback(msg)

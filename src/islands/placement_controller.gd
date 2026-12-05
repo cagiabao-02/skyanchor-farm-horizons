@@ -185,6 +185,19 @@ const PLACEABLE_SPECS: Dictionary = {
 		"glow_scale": 1.15,
 		"glow_offset": Vector2(0, -5),
 	},
+	&"decor_wind_lantern": {
+		"tex": "res://assets/sprites/items/decor_wind_lantern.png",
+		"region": Rect2(),
+		"offset": Vector2(0, -4),
+		"solid": true,
+		"col_size": Vector2(10, 8),
+		"z_index": 0,
+		"is_chest": false,
+		"glow_night": true,
+		"glow_color": Color(0.96, 0.84, 1.0, 1.0),
+		"glow_scale": 1.65,
+		"glow_offset": Vector2(0, -7),
+	},
 }
 
 var buildable_rect: Rect2i = Rect2i(1, 1, 18, 10)

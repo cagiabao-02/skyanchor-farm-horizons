@@ -129,6 +129,31 @@ signal watering_helper_changed()
 signal altitude_changed(old_layer: int, new_layer: int)
 signal skyheart_unlocked_changed(unlocked: bool)
 signal conduit_links_changed()
+signal sky_creatures_changed()
+
+const SKY_CREATURE_SPECS: Dictionary = {
+	"cloud_jelly": {
+		"name": "Sứa Mây",
+		"habitat": "Thánh Địa Tinh Thể • Đảo Rừng",
+		"ability": "Hút sương đêm tạo Nước Mây tự tưới tối đa 4 ô đất xung quanh mỗi sáng sớm.",
+		"sprite": "res://assets/sprites/animals/creature_cloud_jelly.png",
+		"accent": Color(0.58, 0.88, 0.86, 1.0),
+	},
+	"storm_ram": {
+		"name": "Cừu Sấm",
+		"habitat": "Đảo Đỉnh Băng Tinh • Tàn Tích Cổ • Đảo Vàng",
+		"ability": "Tích điện vào ngày Mưa/Gió hoặc Tầng Cực Quang để nhả ra +1 Tơ Ánh Sáng.",
+		"sprite": "res://assets/sprites/animals/creature_storm_ram.png",
+		"accent": Color(0.76, 0.68, 0.96, 1.0),
+	},
+	"terrapin_isle": {
+		"name": "Rùa Đảo Mini",
+		"habitat": "Thánh Địa Anh Đào • Đảo Đất Màu Mỡ • Đảo Hoang",
+		"ability": "Cõng chậu đất mini trên mai — cầm hạt giống Click phải để trồng trực tiếp, tự tìm nắng và lớn nhanh gấp đôi (x2)!",
+		"sprite": "res://assets/sprites/animals/creature_terrapin_isle.png",
+		"accent": Color(0.68, 0.86, 0.48, 1.0),
+	},
+}
 
 const CONDUIT_SYNERGY_SPECS: Dictionary = {
 	&"special_anchorable_island": {
@@ -178,6 +203,8 @@ var watering_helper_state: Dictionary = { "hired": false, "paid_day": 0 }
 var altitude_layer: int = AltitudeLayer.SUNWIND
 var skyheart_unlocked: bool = false
 var conduit_linked_islands: Array[String] = []
+var sky_creatures: Array[Dictionary] = []
+var discovered_sky_creatures: Array[String] = []
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -330,6 +357,8 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	altitude_layer = AltitudeLayer.SUNWIND
 	skyheart_unlocked = false
 	conduit_linked_islands.clear()
+	sky_creatures.clear()
+	discovered_sky_creatures.clear()
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
@@ -337,6 +366,7 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	watering_helper_changed.emit()
 	skyheart_unlocked_changed.emit(false)
 	conduit_links_changed.emit()
+	sky_creatures_changed.emit()
 	if is_inside_tree():
 		var qm_rst: Node = get_node_or_null("/root/QuestManager")
 		if qm_rst != null and qm_rst.has_method("reset_quests"):
@@ -358,6 +388,7 @@ func _ensure_home_instance() -> void:
 func _on_day_started(new_day: int) -> void:
 	_advance_unloaded_island_crops()
 	advance_animals_new_day()
+	advance_sky_creatures_new_day(TimeManager.current_weather)
 	_reset_helper_bg_timers()
 	var helper_msg: String = process_watering_helper_new_day(new_day, TimeManager.current_weather)
 	if not helper_msg.is_empty():
@@ -1321,3 +1352,272 @@ func get_sakura_bonus_harvest_chance() -> float:
 
 func get_ruins_mining_bonus_chance() -> float:
 	return 0.30 if has_active_synergy(&"ancient_ruins_island") else 0.0
+
+
+# --- P16: Sky-Creature Companions (Hệ Sinh Thái Sinh Vật Mây Hoang Dã) ---
+
+func get_sky_creature_spec(species: String) -> Dictionary:
+	return SKY_CREATURE_SPECS.get(species, {}) as Dictionary
+
+
+func get_all_sky_creature_species() -> Array[String]:
+	return ["cloud_jelly", "storm_ram", "terrapin_isle"]
+
+
+func has_sky_creature_species(species: String) -> bool:
+	for c in sky_creatures:
+		if c is Dictionary and String((c as Dictionary).get("species", "")) == species:
+			return true
+	return false
+
+
+func record_sky_creature_discovered(species: String) -> void:
+	if SKY_CREATURE_SPECS.has(species) and not discovered_sky_creatures.has(species):
+		discovered_sky_creatures.append(species)
+
+
+func get_wild_creature_species_for_island(data_id: StringName) -> String:
+	match data_id:
+		&"special_anchorable_island", &"forest_island":
+			return "cloud_jelly"
+		&"frost_spire_island", &"ancient_ruins_island", &"gold_island":
+			return "storm_ram"
+		&"sakura_sanctuary_island", &"fertile_island", &"wild_island":
+			return "terrapin_isle"
+		_:
+			return ""
+
+
+func can_lure_sky_creature(species: String) -> Dictionary:
+	if not SKY_CREATURE_SPECS.has(species):
+		return { "ok": false, "reason": "Loài sinh vật mây không hợp lệ." }
+	if has_sky_creature_species(species):
+		var nm: String = String(SKY_CREATURE_SPECS[species]["name"])
+		return { "ok": false, "reason": "%s đã chuyển về sống trên Đảo Nhà của bạn rồi!" % nm }
+	if InventoryManager.count_item(&"item_wind_chime") < 1:
+		return { "ok": false, "reason": "Cần có Chuông Gió Mây (chế tạo tại Bàn chế tạo) để dụ sinh vật mây!" }
+	return { "ok": true, "reason": "" }
+
+
+func lure_sky_creature(species: String) -> Dictionary:
+	var chk: Dictionary = can_lure_sky_creature(species)
+	if not bool(chk.get("ok", false)):
+		return chk
+	InventoryManager.remove_item(&"item_wind_chime", 1)
+	var spec: Dictionary = SKY_CREATURE_SPECS[species]
+	var cname: String = String(spec["name"])
+	var spawn_positions: Dictionary = {
+		"cloud_jelly": Vector2(126.0, 142.0),
+		"storm_ram": Vector2(214.0, 166.0),
+		"terrapin_isle": Vector2(174.0, 198.0),
+	}
+	var sp: Vector2 = spawn_positions.get(species, Vector2(160.0, 160.0)) as Vector2
+	var entry: Dictionary = {
+		"uid": "%s_%d" % [species, sky_creatures.size() + 1],
+		"species": species,
+		"name": cname,
+		"x": sp.x,
+		"y": sp.y,
+		"has_product": false,
+		"crop_id": "",
+		"crop_stage": 0,
+		"crop_days": 0,
+	}
+	sky_creatures.append(entry)
+	record_sky_creature_discovered(species)
+	sky_creatures_changed.emit()
+	var msg: String = "Tiếng Chuông Gió vang lên! %s đã bay theo về sinh sống tại Đảo Nhà!" % cname
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "creature", msg)
+	return { "ok": true, "species": species, "uid": entry["uid"], "message": msg }
+
+
+func update_sky_creature_position(uid: String, pos: Vector2) -> void:
+	for i in range(sky_creatures.size()):
+		var c: Dictionary = sky_creatures[i]
+		if String(c.get("uid", "")) == uid:
+			c["x"] = pos.x
+			c["y"] = pos.y
+			sky_creatures[i] = c
+			return
+
+
+func _water_nearby_home_plots_for_jelly(world_pos: Vector2, max_plots: int = 4) -> int:
+	var home_inst: IslandInstance = get_instance(HOME_INSTANCE_ID)
+	if home_inst == null or home_inst.farm_plots.is_empty():
+		return 0
+	var jelly_cell: Vector2i = GridConstants.world_to_cell(world_pos)
+	var candidates: Array[Dictionary] = []
+	for k in home_inst.farm_plots.keys():
+		var raw: Variant = home_inst.farm_plots[k]
+		if not (raw is Dictionary):
+			continue
+		var pd: Dictionary = raw as Dictionary
+		if not bool(pd.get("tilled", false)) or bool(pd.get("watered", false)):
+			continue
+		var parts: PackedStringArray = String(k).split(",")
+		if parts.size() != 2:
+			continue
+		var cell: Vector2i = Vector2i(int(parts[0]), int(parts[1]))
+		var has_crop: bool = not String(pd.get("crop_id", "")).is_empty()
+		var dist: float = jelly_cell.distance_to(cell)
+		candidates.append({ "key": String(k), "dist": dist, "has_crop": has_crop })
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if bool(a["has_crop"]) != bool(b["has_crop"]):
+			return bool(a["has_crop"])
+		return float(a["dist"]) < float(b["dist"])
+	)
+	var watered: int = 0
+	for cand in candidates:
+		if watered >= max_plots:
+			break
+		var key: String = String(cand["key"])
+		var pd: Dictionary = home_inst.farm_plots[key] as Dictionary
+		pd["watered"] = true
+		home_inst.farm_plots[key] = pd
+		watered += 1
+	return watered
+
+
+func advance_sky_creatures_new_day(weather: int = -1) -> void:
+	if sky_creatures.is_empty():
+		return
+	var w: int = weather if weather >= 0 else TimeManager.current_weather
+	var inv_mgr: Node = get_node_or_null("/root/InventoryManager") if is_inside_tree() else null
+	var changed: bool = false
+	for i in range(sky_creatures.size()):
+		var c: Dictionary = sky_creatures[i]
+		var sp: String = String(c.get("species", ""))
+		if sp == "cloud_jelly":
+			var pos: Vector2 = Vector2(float(c.get("x", 126.0)), float(c.get("y", 142.0)))
+			_water_nearby_home_plots_for_jelly(pos, 4)
+		elif sp == "storm_ram":
+			var charged: bool = (
+				w == TimeManager.WeatherType.RAIN
+				or w == TimeManager.WeatherType.WINDY
+				or altitude_layer == AltitudeLayer.AURORA
+			)
+			if charged and not bool(c.get("has_product", false)):
+				c["has_product"] = true
+				changed = true
+		elif sp == "terrapin_isle":
+			var cid_s: String = String(c.get("crop_id", ""))
+			if not cid_s.is_empty() and inv_mgr != null and inv_mgr.has_method("get_crop_data"):
+				var crop_data: CropData = inv_mgr.call("get_crop_data", StringName(cid_s)) as CropData
+				if crop_data != null:
+					var max_stage: int = crop_data.get_max_stage()
+					var stage: int = int(c.get("crop_stage", 0))
+					var days_acc: int = int(c.get("crop_days", 0))
+					if stage < max_stage:
+						# Terrapin Isle finds sunny spots & grows crops at 2x speed (+2 days per morning)
+						days_acc += 2
+						while stage < max_stage:
+							var need: int = maxi(1, int(crop_data.days_per_stage[stage]))
+							if days_acc < need:
+								break
+							days_acc -= need
+							stage += 1
+						c["crop_stage"] = stage
+						c["crop_days"] = days_acc
+						changed = true
+		sky_creatures[i] = c
+	if changed:
+		sky_creatures_changed.emit()
+
+
+func interact_sky_creature(uid: String, held_item_id: StringName = &"", held_slot_index: int = -1) -> Dictionary:
+	for i in range(sky_creatures.size()):
+		var c: Dictionary = sky_creatures[i]
+		if String(c.get("uid", "")) != uid:
+			continue
+		var sp: String = String(c.get("species", ""))
+		var cname: String = String(c.get("name", "Sinh vật mây"))
+		if sp == "cloud_jelly":
+			var pos: Vector2 = Vector2(float(c.get("x", 126.0)), float(c.get("y", 142.0)))
+			var watered_now: int = _water_nearby_home_plots_for_jelly(pos, 1)
+			if watered_now > 0:
+				return {
+					"ok": true,
+					"watered_plots": watered_now,
+					"message": "%s rung dù nhỏ giọt Nước Mây tưới mát +1 ô đất gần đó!" % cname,
+				}
+			return {
+				"ok": true,
+				"message": "%s đang bồng bềnh hút sương mây (tự tưới tối đa 4 ô đất mỗi sáng sớm)!" % cname,
+			}
+		elif sp == "storm_ram":
+			if bool(c.get("has_product", false)):
+				if not InventoryManager.can_add_item(&"rare_light_silk", 1):
+					InventoryManager.inventory_full.emit(&"rare_light_silk")
+					return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu Tơ Ánh Sáng." }
+				InventoryManager.add_item(&"rare_light_silk", 1)
+				c["has_product"] = false
+				sky_creatures[i] = c
+				sky_creatures_changed.emit()
+				return {
+					"ok": true,
+					"collected": true,
+					"item_id": &"rare_light_silk",
+					"message": "Thu được +1 Tơ Ánh Sáng lấp lánh từ %s!" % cname,
+				}
+			return {
+				"ok": true,
+				"message": "%s cần ngày Mưa/Gió hoặc Tầng Cực Quang (4.500m) để tích điện tạo Tơ Ánh Sáng." % cname,
+			}
+		elif sp == "terrapin_isle":
+			var cid_s: String = String(c.get("crop_id", ""))
+			if not cid_s.is_empty():
+				var crop_data: CropData = InventoryManager.get_crop_data(StringName(cid_s))
+				var stage: int = int(c.get("crop_stage", 0))
+				if crop_data != null and stage >= crop_data.get_max_stage():
+					var qty: int = randi_range(crop_data.harvest_min, crop_data.harvest_max)
+					if crop_data.favored_season >= 0 and crop_data.favored_season == int(TimeManager.get_season()):
+						qty += 1
+					if not InventoryManager.can_add_item(crop_data.harvest_item_id, qty):
+						InventoryManager.inventory_full.emit(crop_data.harvest_item_id)
+						return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hoạch trên mai %s." % cname }
+					InventoryManager.add_item(crop_data.harvest_item_id, qty)
+					c["crop_id"] = ""
+					c["crop_stage"] = 0
+					c["crop_days"] = 0
+					sky_creatures[i] = c
+					sky_creatures_changed.emit()
+					return {
+						"ok": true,
+						"harvested": true,
+						"item_id": crop_data.harvest_item_id,
+						"quantity": qty,
+						"message": "Thu hoạch +%d %s chín mọng từ mai %s!" % [qty, crop_data.display_name, cname],
+					}
+				var crop_nm: String = crop_data.display_name if crop_data != null else cid_s
+				var max_st: int = crop_data.get_max_stage() + 1 if crop_data != null else 4
+				return {
+					"ok": true,
+					"message": "%s đang tắm nắng nuôi %s (GĐ %d/%d • lớn nhanh x2)!" % [cname, crop_nm, stage + 1, max_st],
+				}
+			# Empty shell pot -> plant held seed if player holds one
+			if held_item_id != &"":
+				var item_d: ItemData = InventoryManager.get_item_data(held_item_id)
+				if item_d != null and item_d.category == ItemData.ItemCategory.SEED and item_d.crop_id != &"":
+					var consumed: bool = false
+					if held_slot_index >= 0:
+						consumed = InventoryManager.consume_from_slot(held_slot_index, 1)
+					else:
+						consumed = InventoryManager.remove_item(held_item_id, 1)
+					if consumed:
+						c["crop_id"] = String(item_d.crop_id)
+						c["crop_stage"] = 0
+						c["crop_days"] = 0
+						sky_creatures[i] = c
+						sky_creatures_changed.emit()
+						var cd: CropData = InventoryManager.get_crop_data(item_d.crop_id)
+						var c_label: String = cd.display_name if cd != null else item_d.display_name
+						return {
+							"ok": true,
+							"planted": true,
+							"message": "Đã gieo %s lên mai %s! Cây sẽ lớn nhanh gấp đôi (x2)." % [c_label, cname],
+						}
+			return {
+				"ok": true,
+				"message": "Chậu đất trên mai %s đang trống — hãy cầm Hạt giống rồi Click phải để trồng (lớn nhanh x2)!" % cname,
+			}
+	return { "ok": false, "message": "Không tìm thấy sinh vật mây." }

@@ -1,8 +1,9 @@
 class_name CottageInterior
 extends Node2D
-## Cozy interior of the Sky Cottage on Home Island (16x11 tiles):
+## Cozy interior of the Sky Cottage on Home Island (16x11 tiles) built with
+## official Sprout Lands wooden_house.png tileset & basic_furniture.png sprites:
 ## Bed (sleep), Cottage Kitchen (all Campfire + 2 specialty dishes),
-## Wardrobe (4 player outfits/hats), Exit Door, and full PlacementController furniture support.
+## Wardrobe (4 full-body player outfits), Exit Door, and PlacementController furniture.
 
 signal prompt_changed(prompt_text: String)
 signal feedback_emitted(message: String, item_ids: Array[StringName])
@@ -11,6 +12,10 @@ signal crafting_requested(station: RecipeData.StationType)
 signal wardrobe_requested()
 signal storage_requested(chest_id: String)
 signal exit_cottage_requested()
+
+const WOODEN_HOUSE_TEX: Texture2D = preload("res://assets/tilesets/wooden_house.png")
+const BASIC_FURNITURE_TEX: Texture2D = preload("res://assets/sprites/buildings/basic_furniture.png")
+const KITCHEN_TEX: Texture2D = preload("res://assets/sprites/buildings/cottage_kitchen.png")
 
 const ROOM_WIDTH: int = 16
 const ROOM_HEIGHT: int = 11
@@ -26,7 +31,7 @@ var _fixed_cells: Dictionary = {} # Vector2i -> true
 
 
 func _ready() -> void:
-	_build_room_visuals()
+	_build_room_tiles()
 	_build_perimeter_walls()
 	_build_fixed_furniture()
 	_build_placement_controller()
@@ -42,69 +47,85 @@ func _ready() -> void:
 	_tile_targeter.eat_food_requested.connect(_on_eat_food_requested)
 
 
-func _build_room_visuals() -> void:
-	var w: float = float(ROOM_WIDTH * GridConstants.TILE_SIZE)
-	var h: float = float(ROOM_HEIGHT * GridConstants.TILE_SIZE)
+func _build_room_tiles() -> void:
+	var ts: TileSet = TileSet.new()
+	ts.tile_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+	var src: TileSetAtlasSource = TileSetAtlasSource.new()
+	src.texture = WOODEN_HOUSE_TEX
+	src.texture_region_size = Vector2i(GridConstants.TILE_SIZE, GridConstants.TILE_SIZE)
+	var coords: Array[Vector2i] = [
+		Vector2i(1, 0), # Window on wooden wall
+		Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), # Top border & wooden back wall
+		Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), # Side borders & floor plank A
+		Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), # Bottom corners & floor plank B
+		Vector2i(1, 4), # Bottom wall strip
+	]
+	for coord in coords:
+		src.create_tile(coord)
+	ts.add_source(src, 0)
 
-	# Warm Sprout Lands wooden floorboards
-	var floor_base: ColorRect = ColorRect.new()
-	floor_base.position = Vector2(0.0, 32.0)
-	floor_base.size = Vector2(w, h - 32.0)
-	floor_base.color = Color(0.82, 0.67, 0.49, 1.0)
-	floor_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_floor_root.add_child(floor_base)
+	var room_layer: TileMapLayer = TileMapLayer.new()
+	room_layer.name = "CottageTileLayer"
+	room_layer.tile_set = ts
+	room_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_floor_root.add_child(room_layer)
 
-	for row in range(2, ROOM_HEIGHT):
-		var stripe: ColorRect = ColorRect.new()
-		stripe.position = Vector2(0.0, float(row * GridConstants.TILE_SIZE))
-		stripe.size = Vector2(w, 1.0)
-		stripe.color = Color(0.67, 0.47, 0.35, 0.45)
-		stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_floor_root.add_child(stripe)
+	for y in range(ROOM_HEIGHT):
+		for x in range(ROOM_WIDTH):
+			var atlas: Vector2i = Vector2i(1, 2) if ((x + y) % 2 == 0) else Vector2i(1, 3)
+			if y == 0:
+				if x == 0:
+					atlas = Vector2i(0, 1)
+				elif x == ROOM_WIDTH - 1:
+					atlas = Vector2i(2, 1)
+				else:
+					atlas = Vector2i(1, 1)
+			elif y == 1:
+				if x == 0:
+					atlas = Vector2i(0, 2)
+				elif x == ROOM_WIDTH - 1:
+					atlas = Vector2i(2, 2)
+				elif x == 4 or x == 11:
+					atlas = Vector2i(1, 0) # Official Sprout Lands wall window
+				else:
+					atlas = Vector2i(1, 1)
+			elif y == ROOM_HEIGHT - 1:
+				if x == 0:
+					atlas = Vector2i(0, 3)
+				elif x == ROOM_WIDTH - 1:
+					atlas = Vector2i(2, 3)
+				else:
+					atlas = Vector2i(1, 4)
+			elif x == 0:
+				atlas = Vector2i(0, 2)
+			elif x == ROOM_WIDTH - 1:
+				atlas = Vector2i(2, 2)
+			room_layer.set_cell(Vector2i(x, y), 0, atlas)
 
-	# Back wooden wall (top 2 tiles = 32px)
-	var wall_bg: ColorRect = ColorRect.new()
-	wall_bg.position = Vector2.ZERO
-	wall_bg.size = Vector2(w, 32.0)
-	wall_bg.color = Color(0.66, 0.48, 0.37, 1.0)
-	wall_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_floor_root.add_child(wall_bg)
+	# Cozy Sprout Lands wall art & clock (basic_furniture.png)
+	_add_wall_decor(Rect2(16, 0, 16, 16), GridConstants.cell_to_world_center(Vector2i(2, 1)) + Vector2(0, -2)) # Sunny painting
+	_add_wall_decor(Rect2(32, 0, 16, 16), GridConstants.cell_to_world_center(Vector2i(9, 1)) + Vector2(0, -2)) # Starry night painting
+	_add_wall_decor(Rect2(112, 48, 16, 16), GridConstants.cell_to_world_center(Vector2i(13, 1)) + Vector2(0, -2)) # Round wall clock
 
-	var trim: ColorRect = ColorRect.new()
-	trim.position = Vector2(0.0, 30.0)
-	trim.size = Vector2(w, 3.0)
-	trim.color = Color(0.56, 0.38, 0.36, 1.0)
-	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_floor_root.add_child(trim)
-
-	# Two cozy sky windows on the back wall
-	for wx in [74.0, 162.0]:
-		var frame: ColorRect = ColorRect.new()
-		frame.position = Vector2(wx, 6.0)
-		frame.size = Vector2(24.0, 18.0)
-		frame.color = Color(0.56, 0.38, 0.36, 1.0)
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_floor_root.add_child(frame)
-		var sky: ColorRect = ColorRect.new()
-		sky.position = Vector2(wx + 2.0, 8.0)
-		sky.size = Vector2(20.0, 14.0)
-		sky.color = Color(0.60, 0.77, 0.87, 1.0)
-		sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_floor_root.add_child(sky)
-		var mullion_v: ColorRect = ColorRect.new()
-		mullion_v.position = Vector2(wx + 11.0, 8.0)
-		mullion_v.size = Vector2(2.0, 14.0)
-		mullion_v.color = Color(0.86, 0.72, 0.54, 1.0)
-		mullion_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_floor_root.add_child(mullion_v)
-
-	# Warm exit welcome mat at bottom center
-	var mat: ColorRect = ColorRect.new()
-	mat.position = Vector2(float(7 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 1) * GridConstants.TILE_SIZE) + 2.0)
-	mat.size = Vector2(32.0, 12.0)
-	mat.color = Color(0.74, 0.46, 0.49, 0.95)
-	mat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Cozy Sprout Lands woven exit rug (32x16 rose rug from basic_furniture.png)
+	var mat: Sprite2D = Sprite2D.new()
+	mat.name = "ExitRug"
+	mat.texture = BASIC_FURNITURE_TEX
+	mat.region_enabled = true
+	mat.region_rect = Rect2(80, 80, 32, 16)
+	mat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mat.position = Vector2(float(8 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 2) * GridConstants.TILE_SIZE) + 12.0)
 	_floor_root.add_child(mat)
+
+
+func _add_wall_decor(region: Rect2, pos: Vector2) -> void:
+	var spr: Sprite2D = Sprite2D.new()
+	spr.texture = BASIC_FURNITURE_TEX
+	spr.region_enabled = true
+	spr.region_rect = region
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.position = pos
+	_floor_root.add_child(spr)
 
 
 func _build_perimeter_walls() -> void:
@@ -119,10 +140,10 @@ func _build_perimeter_walls() -> void:
 		cam.limit_top = -54
 		cam.limit_right = int(w) + 96
 		cam.limit_bottom = int(h) + 54
-	_add_wall(walls, Vector2(w * 0.5, 24.0), Vector2(w + 16.0, 16.0))
-	_add_wall(walls, Vector2(w * 0.5, h + 6.0), Vector2(w + 16.0, 16.0))
-	_add_wall(walls, Vector2(-6.0, h * 0.5), Vector2(16.0, h + 16.0))
-	_add_wall(walls, Vector2(w + 6.0, h * 0.5), Vector2(16.0, h + 16.0))
+	_add_wall(walls, Vector2(w * 0.5, 28.0), Vector2(w + 16.0, 16.0))
+	_add_wall(walls, Vector2(w * 0.5, h - 4.0), Vector2(w + 16.0, 16.0))
+	_add_wall(walls, Vector2(8.0, h * 0.5), Vector2(16.0, h + 16.0))
+	_add_wall(walls, Vector2(w - 8.0, h * 0.5), Vector2(16.0, h + 16.0))
 
 
 func _add_wall(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
@@ -135,65 +156,86 @@ func _add_wall(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
 
 
 func _build_fixed_furniture() -> void:
-	# 1. Cozy Bed (top-left) -> Sleep to next day
-	_make_fixed_prop(
+	# 1. Official Sprout Lands Cozy Rose Bed (16x32 from basic_furniture.png)
+	_make_sprite_prop(
 		"CottageBed",
 		&"cottage_bed",
-		Vector2i(2, 2),
+		Vector2i(2, 3),
 		Vector2i(2, 2),
 		"[Chuột phải] Ngủ trên giường (sang ngày mới)",
-		Color(0.84, 0.52, 0.56, 1.0),
-		Color(0.95, 0.90, 0.76, 1.0),
-		"Giường"
+		BASIC_FURNITURE_TEX,
+		Rect2(32, 32, 16, 32),
+		Vector2(0.0, -6.0),
+		Vector2(14.0, 22.0)
 	)
+	# Bedside lamp & indoor potted flower next to bed
+	_add_cosmetic_prop(Vector2i(3, 2), Rect2(80, 16, 16, 16), Vector2(0.0, -2.0))
+	_add_cosmetic_prop(Vector2i(14, 2), Rect2(48, 0, 16, 16), Vector2(0.0, -2.0))
 
-	# 2. Cottage Kitchen (top-center) -> Full Campfire + Kitchen specialty dishes
-	_make_fixed_prop(
+	# 2. Sprout Lands Cottage Kitchen counter & stove (32x24)
+	_make_sprite_prop(
 		"CottageKitchen",
 		&"cottage_kitchen",
 		Vector2i(7, 2),
-		Vector2i(2, 2),
+		Vector2i(3, 2),
 		"[Chuột phải] Mở Bếp Nhà Trên Mây (Nấu ăn & Đặc sản)",
-		Color(0.62, 0.66, 0.60, 1.0),
-		Color(0.92, 0.78, 0.52, 1.0),
-		"Bếp"
+		KITCHEN_TEX,
+		Rect2(),
+		Vector2(0.0, -2.0),
+		Vector2(28.0, 14.0)
 	)
 
-	# 3. Wardrobe (top-right) -> Change player outfit / hat
-	_make_fixed_prop(
+	# 3. Official Sprout Lands Wooden Wardrobe / Dresser (16x16 from basic_furniture.png)
+	_make_sprite_prop(
 		"CottageWardrobe",
 		&"cottage_wardrobe",
-		Vector2i(13, 2),
+		Vector2i(12, 2),
 		Vector2i(2, 2),
 		"[Chuột phải] Mở Tủ Đồ (Đổi trang phục & mũ)",
-		Color(0.68, 0.48, 0.36, 1.0),
-		Color(0.86, 0.72, 0.54, 1.0),
-		"Tủ Đồ"
+		BASIC_FURNITURE_TEX,
+		Rect2(48, 32, 16, 16),
+		Vector2(0.0, -2.0),
+		Vector2(14.0, 12.0)
 	)
 
-	# 4. Exit Door (bottom-center) -> Return to Home Island yard
+	# 4. Exit Door Mat (bottom-center) -> Return to Home Island yard
 	var exit_prop: InteractableProp = InteractableProp.new()
 	exit_prop.name = "CottageExitDoor"
 	exit_prop.prop_id = &"cottage_exit"
 	exit_prop.prompt_text = "[Chuột phải] Ra sân Đảo Nhà"
 	exit_prop.footprint_size = Vector2i(2, 1)
-	exit_prop.position = Vector2(float(8 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 1) * GridConstants.TILE_SIZE) + 8.0)
+	exit_prop.position = Vector2(float(8 * GridConstants.TILE_SIZE), float((ROOM_HEIGHT - 2) * GridConstants.TILE_SIZE) + 12.0)
 	exit_prop.interacted.connect(_on_prop_interacted)
 	_entities.add_child(exit_prop)
-	_fixed_cells[Vector2i(7, ROOM_HEIGHT - 1)] = true
-	_fixed_cells[Vector2i(8, ROOM_HEIGHT - 1)] = true
 	_fixed_cells[Vector2i(7, ROOM_HEIGHT - 2)] = true
+	_fixed_cells[Vector2i(8, ROOM_HEIGHT - 2)] = true
+	_fixed_cells[Vector2i(7, ROOM_HEIGHT - 3)] = true
 
 
-func _make_fixed_prop(
+func _add_cosmetic_prop(cell: Vector2i, region: Rect2, off: Vector2) -> void:
+	var n: Node2D = Node2D.new()
+	n.position = GridConstants.cell_to_world_center(cell)
+	var spr: Sprite2D = Sprite2D.new()
+	spr.texture = BASIC_FURNITURE_TEX
+	spr.region_enabled = true
+	spr.region_rect = region
+	spr.offset = off
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	n.add_child(spr)
+	_entities.add_child(n)
+	_fixed_cells[cell] = true
+
+
+func _make_sprite_prop(
 	node_name: String,
 	pid: StringName,
 	cell: Vector2i,
 	fp: Vector2i,
 	prompt: String,
-	body_col: Color,
-	top_col: Color,
-	tag: String
+	tex: Texture2D,
+	region: Rect2,
+	spr_offset: Vector2,
+	col_size: Vector2
 ) -> void:
 	var prop: InteractableProp = InteractableProp.new()
 	prop.name = node_name
@@ -202,41 +244,19 @@ func _make_fixed_prop(
 	prop.footprint_size = fp
 	prop.position = GridConstants.cell_to_world_center(cell)
 
-	var outline: ColorRect = ColorRect.new()
-	outline.position = Vector2(-13.0, -13.0)
-	outline.size = Vector2(26.0, 22.0)
-	outline.color = Color(0.56, 0.38, 0.36, 1.0)
-	outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prop.add_child(outline)
-
-	var body: ColorRect = ColorRect.new()
-	body.position = Vector2(-12.0, -12.0)
-	body.size = Vector2(24.0, 20.0)
-	body.color = body_col
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prop.add_child(body)
-
-	var top: ColorRect = ColorRect.new()
-	top.position = Vector2(-11.0, -11.0)
-	top.size = Vector2(22.0, 7.0)
-	top.color = top_col
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prop.add_child(top)
-
-	var lbl: Label = Label.new()
-	lbl.text = tag
-	lbl.position = Vector2(-16.0, -22.0)
-	lbl.size = Vector2(32.0, 10.0)
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 7)
-	lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.76, 1.0))
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prop.add_child(lbl)
+	var spr: Sprite2D = Sprite2D.new()
+	spr.texture = tex
+	if region.size != Vector2.ZERO:
+		spr.region_enabled = true
+		spr.region_rect = region
+	spr.offset = spr_offset
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	prop.add_child(spr)
 
 	var sb: StaticBody2D = StaticBody2D.new()
 	var cs: CollisionShape2D = CollisionShape2D.new()
 	var shp: RectangleShape2D = RectangleShape2D.new()
-	shp.size = Vector2(24.0, 14.0)
+	shp.size = col_size
 	cs.shape = shp
 	sb.add_child(cs)
 	prop.add_child(sb)

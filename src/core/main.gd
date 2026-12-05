@@ -296,6 +296,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.enter_cottage_requested.connect(_on_enter_cottage_requested)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
+		_weather_overlay.visible = true
 		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(HomeIsland.ISLAND_WIDTH * GridConstants.TILE_SIZE), float(HomeIsland.ISLAND_HEIGHT * GridConstants.TILE_SIZE)))
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
@@ -315,7 +316,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		cottage.exit_cottage_requested.connect(_on_exit_cottage_requested)
 		_current_island_node = cottage
 		GameManager.current_island_id = IslandManager.COTTAGE_INSTANCE_ID
-		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, 1.0, 1.0))
+		_weather_overlay.visible = false
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
 
@@ -331,6 +332,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		expansion.bridge_travel_requested.connect(_on_bridge_travel_requested)
 		_current_island_node = expansion
 		GameManager.current_island_id = instance_id
+		_weather_overlay.visible = true
 		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(HomeExpansionIsland.ISLAND_WIDTH * GridConstants.TILE_SIZE), float(HomeExpansionIsland.ISLAND_HEIGHT * GridConstants.TILE_SIZE)))
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
@@ -355,6 +357,7 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 	visit.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing(false))
 	_current_island_node = visit
 	GameManager.current_island_id = instance_id
+	_weather_overlay.visible = true
 	_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(visit.island_width * GridConstants.TILE_SIZE), float(visit.island_height * GridConstants.TILE_SIZE)))
 	_apply_restored_player_pos_if_needed(restore_saved_pos)
 

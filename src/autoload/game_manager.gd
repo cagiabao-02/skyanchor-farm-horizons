@@ -17,27 +17,35 @@ const DEFAULT_OUTFIT_ID: StringName = &"default"
 const OUTFIT_SPECS: Dictionary = {
 	&"default": {
 		"name": "Nông Dân Mây",
-		"description": "Trang phục nông dân trên mây gọn gàng, thân quen ngày đầu khởi hành.",
+		"description": "Yếm xanh mây & khăn đỏ thân quen ngày đầu khởi hành.",
 		"hat_tex": "",
+		"walk_tex": "res://assets/sprites/player/player_walk_48x48.png",
+		"actions_tex": "res://assets/sprites/player/player_actions_48x48.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"sun_straw": {
 		"name": "Mũ Rơm Nắng",
-		"description": "Mũ rơm đan tay thắt ruy-băng đào, che nắng dịu dàng suốt ngày chăm vườn.",
+		"description": "Mũ rơm rộng vành, yếm xanh đồng cỏ & khăn vàng nắng mật ong.",
 		"hat_tex": "res://assets/sprites/player/hat_sun_straw.png",
-		"tint": Color(1.0, 0.99, 0.95, 1.0),
+		"walk_tex": "res://assets/sprites/player/player_walk_sun_straw.png",
+		"actions_tex": "res://assets/sprites/player/player_actions_sun_straw.png",
+		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"aurora_cloak": {
 		"name": "Áo Choàng Cực Quang",
-		"description": "Mũ choàng dệt sắc tím cực quang khảm sao vàng dành cho nhà thám hiểm tầng mây cao.",
+		"description": "Bộ yếm & mũ choàng tím cực quang khảm sao vàng tầng mây cao.",
 		"hat_tex": "res://assets/sprites/player/hat_aurora_hood.png",
-		"tint": Color(0.93, 0.95, 1.04, 1.0),
+		"walk_tex": "res://assets/sprites/player/player_walk_aurora_cloak.png",
+		"actions_tex": "res://assets/sprites/player/player_actions_aurora_cloak.png",
+		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"sakura_crown": {
 		"name": "Mũ Hoa Anh Đào",
-		"description": "Vòng hoa Anh Đào Bất Tử dịu ngọt mang hương gió mùa xuân quanh nông trại.",
+		"description": "Yếm hồng anh đào, khăn bạc hà & vòng hoa Anh Đào Bất Tử.",
 		"hat_tex": "res://assets/sprites/player/hat_sakura_blossom.png",
-		"tint": Color(1.03, 0.96, 0.98, 1.0),
+		"walk_tex": "res://assets/sprites/player/player_walk_sakura_crown.png",
+		"actions_tex": "res://assets/sprites/player/player_actions_sakura_crown.png",
+		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 }
 

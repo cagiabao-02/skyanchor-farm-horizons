@@ -297,3 +297,38 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
   - **Cừu Sấm (`Storm Ram`):** Tích điện vào ngày Mưa/Gió hoặc Tầng Cực Quang để nhả ra *Tơ Ánh Sáng* dùng chế tạo đồ cao cấp.
   - **Rùa Đảo Mini (`Terrapin Isle`):** Cõng 1 chậu đất mini trên mai, tự đi tìm vùng nắng đẹp trên Đảo Nhà giúp hạt giống trồng trên lưng lớn nhanh gấp đôi.
 - Lưu trạng thái sinh vật mây vào `SaveManager` JSON v1 + tích hợp Bách khoa + unit test `tests/test_p16_sky_creatures.gd`.
+
+---
+
+## Lộ Trình Mở Rộng Post-v2.0 (`P17 → P19`, `v2.1.0 → v2.3.0`)
+
+> **Tầm nhìn:** Tạo vòng lặp liên kết hoàn chỉnh giữa **không gian sống ấm cúng trong nhà (`P17`)**, **thám hiểm chiều sâu hầm mỏ khí quyển (`P18`)** và **cộng đồng du khách bầu trời gắn kết (`P19`)**. Tài nguyên tìm được ở `P18` dùng để trưng bày tại `P17` hoặc rèn bùa công cụ tại `P19`, còn bản vẽ/quà kỷ niệm từ `P19` lại làm đẹp thêm Ngôi Nhà `P17`.
+
+### Mốc P17 (`v2.1.0`) — Nội Thất Nhà Trên Mây & Tủ Đồ (`Sky Cottage & Wardrobe`)
+- **Không gian bên trong Ngôi Nhà (`cottage_interior.tscn`):**
+  - Tương tác cửa Ngôi Nhà trên Đảo Nhà để bước vào bên trong (và bước ra cửa để trở lại sân Đảo Nhà, giữ nguyên đồng hồ & trạng thái thế giới).
+  - **Giường ngủ ấm áp:** Ngủ sang ngày mới ngay trong phòng ngủ.
+  - **Bếp Nấu Chuyên Nghiệp (`Cottage Kitchen`):** Nấu tất cả món Lửa Trại + mở khóa 2 món đặc sản cao cấp (*Bánh Tart Khế Sao*, *Lẩu Mây Bốn Mùa* hồi đầy 100 Năng lượng).
+  - **Tủ Đồ (`Wardrobe`):** Đổi **4 phong cách trang phục / phụ kiện** cho nhân vật (*Nông Dân Mây*, *Mũ Rơm Nắng*, *Áo Choàng Cực Quang*, *Mũ Hoa Anh Đào*) chuẩn pixel art Sprout Lands.
+  - **Trang trí nội thất & Kệ Trưng Bày:** Tận dụng `PlacementController` trong nhà với 5 món nội thất mới (*Thảm Dệt Mây*, *Bàn Trà Gỗ*, *Kệ Sách Nhỏ*, *Chậu Cây Trong Nhà*, *Kệ Trưng Bày Cổ Vật/Cúp*).
+- **Lưu trữ & Kiểm thử:**
+  - Lưu bố cục nội thất nhà (`cottage_interior` instance) và `player_outfit_id` trong `SaveManager` JSON v1 + unit test `tests/test_p17_sky_cottage.gd`.
+
+### Mốc P18 (`v2.2.0`) — Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`)
+- **Lối vào Hầm Mỏ Mây (`Cloud Cavern Entrance`):**
+  - Mở khóa lối xuống hầm mỏ tầng ngầm gồm **10 tầng (`Tầng 1 → Tầng 10`)**, mỗi tầng sinh tài nguyên và quái vật theo `seed` ngày + số tầng (không reroll khi tải lại trong cùng ngày).
+- **Cơ chế thám hiểm Cozy & An toàn:**
+  - Đập đá/quặng tìm **Cầu Thang Mây** đi xuống tầng kế tiếp; **Thang Máy Mây** tự động mở khóa vĩnh viễn tại **Tầng 5** và **Tầng 10** (`cavern_max_floor`) để các ngày sau đi thẳng xuống.
+  - Ánh sáng hang động dịu ấm, **2 khoáng sản độc quyền tầng sâu** (*Tinh Thể Sấm*, *Ngọc Thiên Thanh*), và **Rương Báu Tầng 5 & Tầng 10**.
+  - **Bảo vệ người chơi:** Có thể rút về bất cứ lúc nào bằng Thang Dây; hết HP hoặc chạm 01:00 vẫn giữ nguyên 100% vật phẩm!
+- **Lưu trữ & Kiểm thử:**
+  - Lưu `cavern_max_floor` và trạng thái rương tầng sâu trong `SaveManager` JSON v1 + unit test `tests/test_p18_cloud_cavern.gd`.
+
+### Mốc P19 (`v2.3.0`) — Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`)
+- **2 NPC Du Khách Mây ghé thăm theo lịch chu kỳ** (kèm sprite `32×32` & chân dung `24×24` chuẩn Sprout Lands):
+  - **Lumi — Họa Sĩ Mây** (ghé mỗi 4 ngày): Bán bộ nội thất/tranh phong cảnh độc quyền trang trí Ngôi Nhà (`P17`).
+  - **Bram — Thợ Rèn Bầu Trời** (ghé mỗi 5 ngày): Dùng *Tinh Thể Sấm*, *Ngọc Thiên Thanh* (`P18`) và *Tơ Ánh Sáng* (`P16`) để **Khảm Bùa Công Cụ (`Tool Enchantments`)**: *Bền Bỉ* (`-25%` tiêu hao năng lượng), *Bội Thu* (`+20%` rơi thêm tài nguyên), *Nhanh Nhẹn* (`+12%` tốc độ di chuyển).
+- **Độ Thân Thiết & Quà Tặng Cozy (`0–5 Tim`):**
+  - Tặng tối đa 1 món quà/ngày cho **Pip, Tí Mây, Lumi, Bram**; đạt mốc **3 Tim** & **5 Tim** mở khóa giảm giá 15%, thoại đặc biệt và **Quà Kỷ Niệm** trưng bày được trong Ngôi Nhà.
+- **Lưu trữ & Kiểm thử:**
+  - Lưu `npc_friendships`, `npc_gifted_today`, `tool_enchantments` trong `SaveManager` JSON v1 + unit test `tests/test_p19_sky_visitors.gd`.

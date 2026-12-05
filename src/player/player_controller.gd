@@ -126,6 +126,21 @@ func _apply_outfit_visuals() -> void:
 		var at: Texture2D = load(act_path) as Texture2D
 		if at != null:
 			_action_sprite.texture = at
+	var fish_path: String = String(spec.get("fish_tex", ""))
+	if not fish_path.is_empty() and _fish_sprite != null:
+		var ft: Texture2D = load(fish_path) as Texture2D
+		if ft != null:
+			_fish_sprite.texture = ft
+	var sword_path: String = String(spec.get("sword_tex", ""))
+	if not sword_path.is_empty() and _sword_sprite != null:
+		var st: Texture2D = load(sword_path) as Texture2D
+		if st != null:
+			_sword_sprite.texture = st
+	var eat_path: String = String(spec.get("eat_tex", ""))
+	if not eat_path.is_empty() and _eat_sprite != null:
+		var et: Texture2D = load(eat_path) as Texture2D
+		if et != null:
+			_eat_sprite.texture = et
 
 
 func _physics_process(delta: float) -> void:

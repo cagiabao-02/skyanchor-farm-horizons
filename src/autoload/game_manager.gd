@@ -21,6 +21,9 @@ const OUTFIT_SPECS: Dictionary = {
 		"hat_tex": "",
 		"walk_tex": "res://assets/sprites/player/player_walk_48x48.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_48x48.png",
+		"fish_tex": "res://assets/sprites/player/player_fish_48x48.png",
+		"sword_tex": "res://assets/sprites/player/player_sword_48x48.png",
+		"eat_tex": "res://assets/sprites/player/player_eat_48x48.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"sun_straw": {
@@ -29,6 +32,9 @@ const OUTFIT_SPECS: Dictionary = {
 		"hat_tex": "res://assets/sprites/player/hat_sun_straw.png",
 		"walk_tex": "res://assets/sprites/player/player_walk_sun_straw.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_sun_straw.png",
+		"fish_tex": "res://assets/sprites/player/player_fish_sun_straw.png",
+		"sword_tex": "res://assets/sprites/player/player_sword_sun_straw.png",
+		"eat_tex": "res://assets/sprites/player/player_eat_sun_straw.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"aurora_cloak": {
@@ -37,6 +43,9 @@ const OUTFIT_SPECS: Dictionary = {
 		"hat_tex": "res://assets/sprites/player/hat_aurora_hood.png",
 		"walk_tex": "res://assets/sprites/player/player_walk_aurora_cloak.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_aurora_cloak.png",
+		"fish_tex": "res://assets/sprites/player/player_fish_aurora_cloak.png",
+		"sword_tex": "res://assets/sprites/player/player_sword_aurora_cloak.png",
+		"eat_tex": "res://assets/sprites/player/player_eat_aurora_cloak.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 	&"sakura_crown": {
@@ -45,6 +54,9 @@ const OUTFIT_SPECS: Dictionary = {
 		"hat_tex": "res://assets/sprites/player/hat_sakura_blossom.png",
 		"walk_tex": "res://assets/sprites/player/player_walk_sakura_crown.png",
 		"actions_tex": "res://assets/sprites/player/player_actions_sakura_crown.png",
+		"fish_tex": "res://assets/sprites/player/player_fish_sakura_crown.png",
+		"sword_tex": "res://assets/sprites/player/player_sword_sakura_crown.png",
+		"eat_tex": "res://assets/sprites/player/player_eat_sakura_crown.png",
 		"tint": Color(1.0, 1.0, 1.0, 1.0),
 	},
 }

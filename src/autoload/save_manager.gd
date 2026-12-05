@@ -321,6 +321,8 @@ static func build_snapshot_from_managers(
 			},
 			"home_animals": (island_mgr.home_animals as Array).duplicate(true) if island_mgr.get("home_animals") is Array else [],
 			"watering_helper_state": (island_mgr.watering_helper_state as Dictionary).duplicate(true) if island_mgr.get("watering_helper_state") is Dictionary else { "hired": false, "paid_day": 0 },
+			"altitude_layer": int(island_mgr.get("altitude_layer")) if island_mgr.get("altitude_layer") != null else 1,
+			"skyheart_unlocked": bool(island_mgr.get("skyheart_unlocked")) if island_mgr.get("skyheart_unlocked") != null else false,
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -442,6 +444,14 @@ static func apply_snapshot_to_managers(
 			island_mgr.watering_helper_state = { "hired": false, "paid_day": 0 }
 		if island_mgr.has_signal("watering_helper_changed"):
 			island_mgr.watering_helper_changed.emit()
+
+	if island_mgr.get("altitude_layer") != null:
+		island_mgr.set("altitude_layer", clampi(int(world_d.get("altitude_layer", 1)), 0, 2))
+	if island_mgr.get("skyheart_unlocked") != null:
+		var unlocked_val: bool = bool(world_d.get("skyheart_unlocked", false))
+		island_mgr.set("skyheart_unlocked", unlocked_val)
+		if island_mgr.has_signal("skyheart_unlocked_changed"):
+			island_mgr.skyheart_unlocked_changed.emit(unlocked_val)
 
 	_import_quest_state(island_mgr, world_d.get("quest_state", {}), time_mgr.day)
 

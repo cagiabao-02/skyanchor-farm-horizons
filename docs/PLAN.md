@@ -258,4 +258,42 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
 ### Nguyên Tắc Giữ Hướng (Anti-Scope-Creep Guardrails)
 1. **Mỗi lát cắt P6.x / P7.x = 1 nhánh `feat/...` + 1 PR nhỏ gọn**, có unit test đi kèm và qua sạch **GitHub Actions CI**.
 2. **Không phá vỡ 8 Bất Biến Thiết Kế** trong `AGENTS.md` (1 đảo/ngày không reroll, KKC tự động, không xóa đồ khi đầy túi/01:00, tách `Resource` dữ liệu tĩnh khỏi `IslandInstance`).
-3. **Không làm đồng thời 2 hệ thống lớn** (hoàn thiện & playtest xong P6.1 rồi mới sang P6.2).
+3. **Không làm đồng thời 2 hệ thống lớn** (hoàn thiện & playtest xong từng lát cắt rồi mới sang lát cắt tiếp theo).
+
+---
+
+## Lộ Trình Độc Bản Post-v1.7 (`P14 → P16`, `v1.8.0 → v2.0.0`)
+
+> **Tầm nhìn:** Khai thác bản sắc riêng chỉ game nông trại đảo bay mới có — **khác biệt hoàn toàn với công thức Stardew Valley truyền thống**, xoay quanh **độ cao tầng mây**, **cộng hưởng quần đảo neo** và **hệ sinh thái sinh vật bầu trời**.
+
+### Mốc P14 (`v1.8.0`) — Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây
+- **Cỗ máy trung tâm — Lõi Khinh Đảo (`Skyheart Core`):**
+  - Trụ đá cổ khảm tinh thể gió đặt trên Đảo Nhà (mở khóa bằng công thức chế tạo tại Bàn Chế Tạo / Lò Nung hoặc sửa chữa trên Đảo Nhà), cho phép người chơi chủ động **nâng / hạ toàn bộ Đảo Nhà giữa 3 tầng mây**:
+    1. **Tầng Sương Mù (`1.000m`):** Khí hậu ẩm mát, sương mù dịu; **50% đất đã xới tự giữ ẩm qua đêm**, nấm/rêu phát sáng mọc dồi dào, ưu tiên xuất hiện các đảo Rừng Ẩm.
+    2. **Tầng Nắng Gió (`2.500m`):** Tầng tiêu chuẩn cân bằng cho nông trại, cây trồng 4 mùa và chăn nuôi.
+    3. **Tầng Cực Quang (`4.500m`):** Tầng cao lạnh & quang đãng; ban đêm có **cực quang & mưa sao băng gấp 3 lần**, cây trồng thu hoạch tại đây có tỉ lệ đột biến thành **Biến thể Tinh Tú (`Astral`)** bán giá trị cao (đánh đổi: đất khô nhanh hơn).
+- **Hiệu ứng chuyển động như đang di chuyển hòn đảo thật (`Island Ascent / Descent Sequence`):**
+  - Rung nhẹ địa chấn khởi động (tôn trọng cài đặt `reduce_screen_shake`) kết hợp âm thanh cơ khí trầm ấm + tiếng gió rít xuyên mây.
+  - Các lớp mây nền (`CloudParallax`) **trôi ngược chiều thẳng đứng mạnh** (nâng đảo lên → mây ào ào trôi xuống; hạ đảo xuống → mây vọt ngược lên) kèm các **vệt gió dọc (`WindStreak`)** lướt qua màn hình.
+  - Camera / đảo hơi **nhún xuống lấy đà rồi nâng bổng mượt mà** (`ease-in-out`), bảng màu bầu trời & `DaylightModulate` chuyển dần sang sắc độ tầng mây mới.
+  - Đồng hồ đo độ cao trượt số trực tiếp trên màn hình (`2.500m → 4.500m`) trong suốt ~2.2 giây chuyển tầng.
+- **Lưu trữ & Kiểm thử:**
+  - Lưu trạng thái `altitude_layer` (`0 = Sương Mù`, `1 = Nắng Gió`, `2 = Cực Quang`) và `skyheart_unlocked` vào `SaveManager` JSON v1.
+  - Bổ sung unit test `tests/test_p14_skyheart_altitude.gd`.
+
+### Mốc P15 (`v1.9.0`) — Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`)
+- Các đảo đặc biệt đã được neo bằng **Neo Trời** (*Thánh Địa Tinh Thể*, *Đỉnh Băng Tinh*, *Thánh Địa Anh Đào*, *Tàn Tích Cổ*) có thể kích hoạt **Dây Gió Cộng Hưởng** nối trực tiếp về Đảo Nhà.
+- Hiển thị dây gió lấp lánh trên **Bản Đồ Trời (`WorldMapUI`)** và biểu tượng buff đang kích hoạt trên HUD.
+- Hiệu ứng sinh thái & công thức độc quyền theo từng đảo neo:
+  - **Thánh Địa Tinh Thể:** Năng lượng tinh thể giúp máy chế biến (Phô mai / Mayonnaise) hoạt động nhanh gấp đôi + phát sáng dịu về đêm.
+  - **Đỉnh Băng Tinh:** Luồng khí lạnh thổi về Đảo Nhà, mở khóa chế biến **Đồ Lạnh** (*Kem Tuyết Mây*, *Phô Mai Băng*).
+  - **Thánh Địa Anh Đào:** Hút đàn bướm mây về tự thụ phấn, tăng tỉ lệ thu hoạch nông sản hiếm chất lượng cao.
+  - **Tàn Tích Cổ:** Tăng tỉ lệ rơi cổ vật & quặng quý khi khai thác trên các đảo phụ.
+- Lưu danh sách `conduit_linked_islands` trong `SaveManager` JSON v1 + unit test `tests/test_p15_archipelago_synergy.gd`.
+
+### Mốc P16 (`v2.0.0`) — Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)
+- Chế tạo **Chuông Gió (`Wind Chime`)** để dụ 3 loài sinh vật mây kỳ ảo xuất hiện trên các đảo tầng cao / đảo neo về sinh sống cùng nông trại Đảo Nhà:
+  - **Sứa Mây (`Cloud Jelly`):** Bay lơ lửng hút sương đêm tạo giọt *Nước Mây* tự tưới các ô đất xung quanh vào sáng sớm.
+  - **Cừu Sấm (`Storm Ram`):** Tích điện vào ngày Mưa/Gió hoặc Tầng Cực Quang để nhả ra *Tơ Ánh Sáng* dùng chế tạo đồ cao cấp.
+  - **Rùa Đảo Mini (`Terrapin Isle`):** Cõng 1 chậu đất mini trên mai, tự đi tìm vùng nắng đẹp trên Đảo Nhà giúp hạt giống trồng trên lưng lớn nhanh gấp đôi.
+- Lưu trạng thái sinh vật mây vào `SaveManager` JSON v1 + tích hợp Bách khoa + unit test `tests/test_p16_sky_creatures.gd`.

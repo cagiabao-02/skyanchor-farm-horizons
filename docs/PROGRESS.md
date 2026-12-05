@@ -83,6 +83,16 @@
 - [x] **P8.2** Mùa vụ nhẹ (Xuân / Hạ / Thu / Đông — 7 ngày/mùa, đổi tint ánh sáng, tỉ lệ thời tiết theo mùa, thưởng `+1` sản lượng cây đúng mùa & `test_p8_2_seasons.gd`)
 - [x] **P8.3** Câu cá trên mây (Sky Fishing): Cần câu mây (`tool_fishing_rod` + công thức Bàn chế tạo + bán tại Cửa hàng), 5 loài Cá Mây theo mùa/thời tiết/giờ, `FishingUI` timing minigame, tích hợp Bách khoa & `test_p8_3_sky_fishing.gd`
 - [x] **P8.4** Hệ thống Chăn nuôi Cozy trên Đảo Nhà: Gà Mây, Bò Sữa, Heo Đất (mua tại Cửa hàng, tự đi dạo, vuốt ve hàng ngày → sáng hôm sau thu Trứng / Sữa / Nấm Cục Quý, lưu Save JSON v1 & `test_p8_4_livestock.gd`)
+- [x] **P9 (`v1.3.0`)** Tí Mây tưới cây (`WateringHelperNPC`), Máy Phô mai / Mayonnaise, 3 món Cá Mây, Bảng Nhiệm vụ 3 tầng (`QuestManager`), Câu cá định hướng chờ cá cắn
+- [x] **P10 (`v1.4.0`)** QoL Sắp xếp/Cất nhanh Túi & Kho, Ghim nhiệm vụ HUD, Lễ hội Chợ Mây Ngày 7 (`x2.0`), Mưa Sao Băng 19:00, Mở rộng Chuồng thú & Đổi tên, Nhạc nền/VFX theo mùa
+- [x] **P11 (`v1.5.0`)** Chiến đấu nhẹ Cozy (HP, 3 Kiếm, i-frames, mất 20% Xu không mất đồ), 3 Quái vật đảo bay theo seed, 3 Đảo KKC Cấp 3 (`Tàn Tích Cổ`, `Đỉnh Băng Tinh`, `Thánh Địa Anh Đào`)
+- [x] **P12 (`v1.6.0`)** Nhiệm vụ Endgame + Cúp Kỷ Niệm, Hỗ trợ Tay cầm (Gamepad), Xuất bản Web HTML5 PWA
+- [x] **P13 (`v1.7.0 → v1.7.6`)** Mobile Touch Controls (Floating Joystick, Pinch-to-Zoom 2 ngón, Tap-to-Interact, 4 nút gỗ pixel Sprout Lands, tùy chỉnh vị trí nút, Safe Area, xoay ngang `sensor_landscape`), CI/CD tự động đủ 5 nền tảng (Windows, Linux, Web PWA, Android APK, iOS Unsigned IPA)
+
+### Lộ trình Độc bản tiếp theo (`P14 → P16`)
+- [x] **P14 (`v1.8.0`)** **Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây** (Tầng Sương Mù `1.000m`, Tầng Nắng Gió `2.500m`, Tầng Cực Quang `4.500m`, hiệu ứng chuyển động nâng/hạ đảo thật `SkyheartTransitionOverlay`, `SkyheartUI`, Sương Tinh Tú `astral_dew` & `test_p14_skyheart_altitude.gd`)
+- [ ] **P15 (`v1.9.0`)** **Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`)** (Dây gió nối đảo đã neo về Đảo Nhà, buff sinh thái & công thức độc quyền)
+- [ ] **P16 (`v2.0.0`)** **Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`)** (Chuông Gió dụ Sứa Mây, Cừu Sấm, Rùa Đảo Mini về sống trên Đảo Nhà)
 
 ---
 
@@ -102,6 +112,7 @@
 
 | 2026-11-30 | Thiết lập **GitHub Actions CI (`ci.yml`)** & nâng cấp `tests/test_runner.tscn` chạy đủ 10/10 test suite có Autoloads (151/151 pass), đồng thời chốt lộ trình **Post-MVP P6 → P8** trong `PLAN.md` | Đảm bảo mọi PR sau MVP đều được kiểm thử tự động trên Godot 4.7.2 và phát triển tiếp có lộ trình rõ ràng, tránh phình scope. |
 | 2026-12-04 | Bổ sung **Mốc P13 (`v1.7.0`) — Hỗ trợ Di động (Android & iOS)** vào `PLAN.md` & `PROGRESS.md` | Tận dụng renderer `GL Compatibility` sẵn có để hỗ trợ điều khiển cảm ứng, Safe Area, auto-save khi vào nền và xuất bản tự động Android `.apk`/`.aab` + iOS Xcode project qua `release.yml`. |
+| 2026-12-05 | Chốt lộ trình độc bản **`P14 → P16`** (`Lõi Khinh Đảo 3 Tầng Mây`, `Cộng Hưởng Quần Đảo Neo`, `Sinh Vật Mây Hoang Dã`) | Tạo bản sắc gameplay độc nhất vô nhị cho game đảo bay, khác biệt rõ rệt với công thức Stardew Valley truyền thống; ưu tiên hiệu ứng chuyển động nâng/hạ đảo chân thực ở P14. |
 
 ---
 
@@ -113,4 +124,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — **Alpha MVP (Pre-P0 → P5)** đã merge vào `main`. Bước tiếp theo sau khi merge PR CI & Docs: tách nhánh `feat/p6-1-food-energy` để bắt đầu **P6.1**.
+- Không có blocker — toàn bộ **`Pre-P0 → P13`** (`v1.7.6`, `30/30` test suites = `753/753` pass) đã hoàn thiện trên đủ 5 nền tảng. Bước tiếp theo sau khi merge `fix/animal-heart-and-helper-spawn`: bắt đầu **P14 — Lõi Khinh Đảo (`Skyheart Core`) & 3 Tầng Độ Cao Mây**.

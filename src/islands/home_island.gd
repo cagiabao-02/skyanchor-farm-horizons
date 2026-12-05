@@ -15,6 +15,7 @@ signal helper_interact_requested()
 signal fishing_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
+signal skyheart_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -63,6 +64,8 @@ const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes
 const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_iron.png")
 const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
 const STARDUST_TEX: Texture2D = preload("res://assets/sprites/items/rare_stardust.png")
+const SKYHEART_CORE_TEX: Texture2D = preload("res://assets/sprites/props/skyheart_core.png")
+const SKYHEART_CORE_CELL: Vector2i = Vector2i(18, 4)
 const STARDUST_CELLS: Array[Vector2i] = [
 	Vector2i(5, 13),
 	Vector2i(13, 14),
@@ -93,6 +96,8 @@ var _balloon_time: float = 0.0
 var _merchant_prop: InteractableProp = null
 var _merchant_sprite: Sprite2D = null
 var _helper_npc: WateringHelperNPC = null
+var _skyheart_prop: InteractableProp = null
+var _skyheart_sprite: Sprite2D = null
 var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
 var _bridge_visuals: Dictionary = {} # StringName -> Sprite2D
@@ -522,6 +527,34 @@ func _build_props_and_interactables() -> void:
 	if not TimeManager.day_started.is_connected(_on_day_started_for_helper):
 		TimeManager.day_started.connect(_on_day_started_for_helper)
 
+	# 2d. P14 Ancient Skyheart Core (Lõi Khinh Đảo) at open northern meadow (18, 4)
+	_skyheart_prop = InteractableProp.new()
+	_skyheart_prop.name = "SkyheartCore"
+	_skyheart_prop.prop_id = &"skyheart_core"
+	_skyheart_prop.footprint_size = Vector2i(2, 2)
+	_skyheart_prop.position = GridConstants.cell_to_world_center(SKYHEART_CORE_CELL)
+	_skyheart_sprite = Sprite2D.new()
+	_skyheart_sprite.texture = SKYHEART_CORE_TEX
+	_skyheart_sprite.hframes = 2
+	_skyheart_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_skyheart_sprite.position = Vector2(0.0, -14.0)
+	_skyheart_prop.add_child(_skyheart_sprite)
+	var sh_body: StaticBody2D = StaticBody2D.new()
+	var sh_col: CollisionShape2D = CollisionShape2D.new()
+	var sh_rect: RectangleShape2D = RectangleShape2D.new()
+	sh_rect.size = Vector2(20.0, 14.0)
+	sh_col.shape = sh_rect
+	sh_col.position = Vector2(0.0, 2.0)
+	sh_body.add_child(sh_col)
+	_skyheart_prop.add_child(sh_body)
+	_skyheart_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_skyheart_prop)
+	_refresh_skyheart_visual()
+	if not IslandManager.skyheart_unlocked_changed.is_connected(_on_skyheart_unlocked_changed):
+		IslandManager.skyheart_unlocked_changed.connect(_on_skyheart_unlocked_changed)
+	if not IslandManager.altitude_changed.is_connected(_on_altitude_changed_for_home):
+		IslandManager.altitude_changed.connect(_on_altitude_changed_for_home)
+
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
@@ -897,7 +930,8 @@ func _refresh_meteor_stardust() -> void:
 
 	var cur_day: int = TimeManager.day
 	var cur_hour: int = TimeManager.get_hour()
-	if not IslandManager.is_meteor_shower_active(cur_day, cur_hour):
+	var aurora_night: bool = IslandManager.altitude_layer == IslandManager.AltitudeLayer.AURORA and (cur_hour >= 19 or cur_hour < 5)
+	if not IslandManager.is_meteor_shower_active(cur_day, cur_hour) and not aurora_night:
 		return
 
 	for i in range(STARDUST_CELLS.size()):
@@ -941,6 +975,9 @@ func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
 		sleep_requested.emit()
+		return
+	if prop_id == &"skyheart_core":
+		skyheart_requested.emit()
 		return
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()
@@ -1224,14 +1261,22 @@ func _on_seed_plant_requested(seed_item_id: StringName, slot_index: int, target_
 
 func _on_crop_harvest_requested(target_cell: Vector2i) -> void:
 	var res: Dictionary = _farm_controller.try_harvest(target_cell)
-	if res["ok"]:
-		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
-		AudioManager.play_sfx(&"pickup")
 	var items: Array[StringName] = []
 	var harvested_id: StringName = StringName(res.get("item_id", &""))
 	if harvested_id != &"":
 		items.append(harvested_id)
-	_emit_feedback(String(res["message"]), items)
+	var feedback_msg: String = String(res["message"])
+	if res["ok"]:
+		_spawn_fx(target_cell, Color(1.0, 0.88, 0.42))
+		AudioManager.play_sfx(&"pickup")
+		# P14: Aurora Layer (4,500m) 35% Astral Dew mutation bonus on harvest
+		var astral_chance: float = IslandManager.get_aurora_astral_harvest_chance()
+		if astral_chance > 0.0 and randf() < astral_chance and InventoryManager.can_add_item(&"astral_dew", 1):
+			InventoryManager.add_item(&"astral_dew", 1)
+			items.append(&"astral_dew")
+			_spawn_fx(target_cell, Color(0.76, 0.66, 0.98))
+			feedback_msg += " +1 Sương Tinh Tú!"
+	_emit_feedback(feedback_msg, items)
 
 
 func _on_place_item_requested(item_id: StringName, slot_index: int, target_cell: Vector2i) -> void:
@@ -1312,3 +1357,28 @@ func _on_eat_food_requested(_item_id: StringName, slot_index: int) -> void:
 	else:
 		AudioManager.play_sfx(&"error")
 		_emit_feedback(String(res.get("message", "")))
+
+
+func _refresh_skyheart_visual() -> void:
+	if _skyheart_prop == null or not is_instance_valid(_skyheart_prop):
+		return
+	var unlocked: bool = IslandManager.skyheart_unlocked
+	if _skyheart_sprite != null and is_instance_valid(_skyheart_sprite):
+		_skyheart_sprite.frame = 1 if unlocked else 0
+	if unlocked:
+		_skyheart_prop.prompt_text = "[Chuột phải] Lõi Khinh Đảo (%s • %dm)" % [IslandManager.get_altitude_name(), IslandManager.get_altitude_meters()]
+	else:
+		_skyheart_prop.prompt_text = "[Chuột phải] Sửa Lõi Khinh Đảo (Mở khóa 3 Tầng Mây)"
+
+
+func _on_skyheart_unlocked_changed(_unlocked: bool) -> void:
+	if not is_instance_valid(self):
+		return
+	_refresh_skyheart_visual()
+
+
+func _on_altitude_changed_for_home(_old_layer: int, _new_layer: int) -> void:
+	if not is_instance_valid(self):
+		return
+	_refresh_skyheart_visual()
+	_refresh_meteor_stardust()

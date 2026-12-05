@@ -26,11 +26,16 @@ var _particles: Array[Dictionary] = []
 var _splashes: Array[Dictionary] = []
 var _gusts: Array[Dictionary] = []
 var _clouds: Array[Dictionary] = []
+var _aurora_time: float = 0.0
 
 
 static func get_ambient_mode(season: int, weather: int, day: int, hour: int) -> StringName:
 	if IslandManager.is_meteor_shower_active(day, hour):
 		return &"meteor_shower"
+	if IslandManager != null and IslandManager.altitude_layer == IslandManager.AltitudeLayer.AURORA and (hour >= 19 or hour < 5):
+		return &"meteor_shower"
+	if IslandManager != null and IslandManager.altitude_layer == IslandManager.AltitudeLayer.MIST and weather == 0:
+		return &"cloud_mist"
 	if (hour >= 19 or hour < 5) and (season == 0 or season == 1) and weather != 1 and weather != 3:
 		return &"fireflies"
 	if weather == 0 and hour >= 6 and hour < 19:
@@ -48,6 +53,8 @@ func _ready() -> void:
 	TimeManager.weather_changed.connect(set_weather)
 	TimeManager.hour_changed.connect(func(_d: int, _h: int) -> void: _refresh_ambient_effects())
 	TimeManager.season_changed.connect(func(_s: int) -> void: _refresh_ambient_effects())
+	if IslandManager != null and IslandManager.has_signal("altitude_changed"):
+		IslandManager.altitude_changed.connect(func(_o: int, _n: int) -> void: _refresh_ambient_effects())
 
 
 func set_island_bounds(rect: Rect2) -> void:
@@ -190,8 +197,20 @@ func _refresh_ambient_effects() -> void:
 				"vy": _rng.randf_range(-8.0, 8.0),
 				"phase": _rng.randf_range(0.0, TAU),
 			})
+	elif mode == &"cloud_mist":
+		for _i in range(10):
+			_ambient_particles.append({
+				"x": _rng.randf_range(_sky_rect.position.x, _sky_rect.end.x),
+				"y": _rng.randf_range(gy0 - 8.0, gy1 + 8.0),
+				"vx": _rng.randf_range(8.0, 18.0),
+				"w": _rng.randf_range(44.0, 88.0),
+				"h": _rng.randf_range(10.0, 18.0),
+				"alpha": _rng.randf_range(0.14, 0.24),
+			})
 	elif mode == &"meteor_shower":
-		for _i in range(METEOR_COUNT):
+		var mult: int = maxi(1, int(round(IslandManager.get_altitude_meteor_multiplier()))) if IslandManager != null else 1
+		var total_meteors: int = METEOR_COUNT * mult
+		for _i in range(total_meteors):
 			_meteors.append({
 				"x": _rng.randf_range(_sky_rect.position.x + 40.0, _sky_rect.end.x),
 				"y": _rng.randf_range(_sky_rect.position.y, _sky_rect.position.y + 120.0),
@@ -199,7 +218,7 @@ func _refresh_ambient_effects() -> void:
 				"vy": _rng.randf_range(110.0, 165.0),
 				"life": _rng.randf_range(0.0, 2.4),
 				"max_life": _rng.randf_range(0.55, 0.95),
-				"cooldown": _rng.randf_range(0.6, 2.2),
+				"cooldown": _rng.randf_range(0.4, 1.8),
 			})
 
 	visible = (_weather != TimeManager.WeatherType.SUNNY) or (_ambient_mode != &"none")
@@ -208,6 +227,7 @@ func _refresh_ambient_effects() -> void:
 
 
 func _process(delta: float) -> void:
+	_aurora_time += delta
 	var sx0: float = _sky_rect.position.x
 	var sy0: float = _sky_rect.position.y
 	var sx1: float = _sky_rect.end.x
@@ -290,6 +310,12 @@ func _process(delta: float) -> void:
 				ny = clampf(ny, gy0, gy1)
 			ff["x"] = nx
 			ff["y"] = ny
+	elif _ambient_mode == &"cloud_mist":
+		for mp in _ambient_particles:
+			var nx: float = float(mp["x"]) + float(mp["vx"]) * delta
+			if nx > sx1 + 50.0:
+				nx = sx0 - 50.0
+			mp["x"] = nx
 	elif _ambient_mode == &"meteor_shower":
 		for mt in _meteors:
 			var cd: float = float(mt["cooldown"])
@@ -377,7 +403,21 @@ func _draw() -> void:
 			var fy: float = floor(float(ff["y"]))
 			draw_circle(Vector2(fx, fy), 3.0, Color(0.92, 0.96, 0.54, glow * 0.28))
 			draw_rect(Rect2(fx - 1.0, fy - 1.0, 2.0, 2.0), Color(0.98, 0.98, 0.76, glow), true)
+	elif _ambient_mode == &"cloud_mist":
+		for mp in _ambient_particles:
+			var mx: float = float(mp["x"])
+			var my: float = float(mp["y"])
+			var mw: float = float(mp["w"])
+			var mh: float = float(mp["h"])
+			var ma: float = float(mp["alpha"])
+			draw_rect(Rect2(mx - mw * 0.5, my - mh * 0.5, mw, mh), Color(0.90, 0.97, 0.96, ma), true)
 	elif _ambient_mode == &"meteor_shower":
+		# Shimmering Aurora ribbons across the upper sky when on the Aurora Layer (4,500m)
+		if IslandManager != null and IslandManager.altitude_layer == IslandManager.AltitudeLayer.AURORA:
+			for band in range(3):
+				var by: float = _sky_rect.position.y + 34.0 + float(band) * 20.0 + sin(_aurora_time * 0.9 + float(band)) * 6.0
+				var col: Color = Color(0.44, 0.92, 0.80, 0.14) if band % 2 == 0 else Color(0.68, 0.56, 0.96, 0.14)
+				draw_rect(Rect2(_sky_rect.position.x, by, _sky_rect.size.x, 12.0), col, true)
 		for mt in _meteors:
 			if float(mt["cooldown"]) > 0.0:
 				continue

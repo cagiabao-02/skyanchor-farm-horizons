@@ -249,6 +249,11 @@ func _on_day_started(_new_day: int) -> void:
 			continue
 		if is_raining and plot.tilled:
 			plot.watered = true
+		elif plot.tilled and IslandManager != null and IslandManager.get_overnight_mist_moisture_chance() > 0.0:
+			var mist_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			mist_rng.seed = int(TimeManager.day * 7919 + cell.x * 131 + cell.y * 37)
+			if mist_rng.randf() < IslandManager.get_overnight_mist_moisture_chance():
+				plot.watered = true
 		_refresh_cell_visual(cell)
 
 

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/resources/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_astral_dew.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"astral_dew"
+display_name = "Sương Tinh Tú"
+description = "Giọt sương lấp lánh kết tinh khi thu hoạch nông sản trên Tầng Cực Quang (4.500m). Bán giá rất cao hoặc uống hồi nhiều năng lượng."
+category = 6
+tool_type = 0
+icon = ExtResource("2_icon")
+max_stack = 20
+buy_price = 0
+sell_price = 140
+energy_restore = 45
+is_key_item = false

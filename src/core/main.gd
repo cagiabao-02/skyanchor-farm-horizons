@@ -73,6 +73,8 @@ signal _pass_out_confirmed()
 @onready var _welcome_panel: PanelContainer = $UI/WelcomeOverlay/WelcomeCenter/WelcomePanel
 
 var _current_island_node: Node2D = null
+var _skyheart_ui: SkyheartUI = null
+var _skyheart_transition: SkyheartTransitionOverlay = null
 const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
 
 var _toast_timer: float = 0.0
@@ -168,6 +170,21 @@ func _ready() -> void:
 	var touch_overlay: TouchControlsOverlay = TouchControlsOverlay.new()
 	touch_overlay.name = "TouchControlsOverlay"
 	_hud.add_child(touch_overlay)
+	_skyheart_ui = SkyheartUI.new()
+	_skyheart_ui.name = "SkyheartUI"
+	_skyheart_ui.altitude_change_requested.connect(_on_altitude_change_requested)
+	_skyheart_ui.feedback_message.connect(func(msg: String) -> void: _on_feedback_emitted(msg))
+	$UI.add_child(_skyheart_ui)
+	_skyheart_transition = SkyheartTransitionOverlay.new()
+	_skyheart_transition.name = "SkyheartTransitionOverlay"
+	$UI.add_child(_skyheart_transition)
+	if IslandManager.has_signal("skyheart_unlocked_changed"):
+		IslandManager.skyheart_unlocked_changed.connect(func(_u: bool) -> void: _refresh_status_hud())
+	if IslandManager.has_signal("altitude_changed"):
+		IslandManager.altitude_changed.connect(func(_o: int, _n: int) -> void:
+			_refresh_status_hud()
+			_update_daylight()
+		)
 	get_viewport().size_changed.connect(_apply_mobile_safe_area)
 	if AudioManager != null and AudioManager.has_signal("settings_changed"):
 		AudioManager.settings_changed.connect(_apply_mobile_hud_sizing)
@@ -259,6 +276,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing(false))
 		home.bridge_repair_requested.connect(_on_bridge_repair_requested)
 		home.bridge_travel_requested.connect(_on_bridge_travel_requested)
+		home.skyheart_requested.connect(func() -> void:
+			if _skyheart_ui != null:
+				_skyheart_ui.open_panel()
+		)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
 		_weather_overlay.set_island_bounds(Rect2(0.0, 0.0, float(HomeIsland.ISLAND_WIDTH * GridConstants.TILE_SIZE), float(HomeIsland.ISLAND_HEIGHT * GridConstants.TILE_SIZE)))
@@ -315,7 +336,8 @@ func _apply_restored_player_pos_if_needed(restore_saved_pos: bool) -> void:
 
 func _refresh_status_hud() -> void:
 	_refresh_pinned_quest_hud()
-	_clock_label.text = "%s N%d • %s" % [TimeManager.get_season_name(), TimeManager.get_day_in_season(), TimeManager.format_time()]
+	var alt_suffix: String = " • %s" % IslandManager.get_altitude_short_name() if IslandManager.skyheart_unlocked else ""
+	_clock_label.text = "%s N%d • %s%s" % [TimeManager.get_season_name(), TimeManager.get_day_in_season(), TimeManager.format_time(), alt_suffix]
 	_coins_label.text = "%d" % InventoryManager.coins
 	_update_weather_icon()
 	_on_energy_changed(GameManager.energy, GameManager.max_energy)
@@ -453,7 +475,41 @@ func _on_weather_changed(_w: int) -> void:
 
 func _update_daylight() -> void:
 	if _daylight_modulate != null:
-		_daylight_modulate.color = TimeManager.get_daylight_tint()
+		var base_tint: Color = TimeManager.get_daylight_tint()
+		if GameManager.current_island_id == IslandManager.HOME_INSTANCE_ID and IslandManager.skyheart_unlocked:
+			var alt_tint: Color = IslandManager.get_altitude_sky_tint()
+			_daylight_modulate.color = Color(
+				clampf(base_tint.r * alt_tint.r, 0.0, 1.0),
+				clampf(base_tint.g * alt_tint.g, 0.0, 1.0),
+				clampf(base_tint.b * alt_tint.b, 0.0, 1.0),
+				1.0
+			)
+		else:
+			_daylight_modulate.color = base_tint
+
+
+func _on_altitude_change_requested(target_layer: int) -> void:
+	if _is_traveling or _is_sleeping or _skyheart_transition == null:
+		return
+	if not IslandManager.skyheart_unlocked or target_layer == IslandManager.altitude_layer:
+		return
+	var from_m: int = IslandManager.get_altitude_meters()
+	var to_m: int = IslandManager.get_altitude_meters(target_layer)
+	var dest_nm: String = IslandManager.get_altitude_name(target_layer)
+	_is_traveling = true
+	GameManager.set_session_state(GameManager.SessionState.TRAVELING)
+
+	_skyheart_transition.play_altitude_shift(from_m, to_m, dest_nm)
+	await _skyheart_transition.midpoint_reached
+	var res: Dictionary = IslandManager.set_altitude_layer(target_layer)
+	_update_daylight()
+	_refresh_status_hud()
+	await _skyheart_transition.sequence_finished
+
+	GameManager.set_session_state(GameManager.SessionState.PLAYING)
+	_is_traveling = false
+	if bool(res.get("ok", false)):
+		_on_feedback_emitted(String(res.get("message", "")))
 
 
 func _on_time_changed(_day: int, _hour: int, _minute: int) -> void:

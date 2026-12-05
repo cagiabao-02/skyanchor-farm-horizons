@@ -71,6 +71,52 @@ const MERCHANT_ORDER_POOL: Array[Dictionary] = [
 	{ "item_id": "forage_mushroom", "min_qty": 3, "max_qty": 5 },
 ]
 
+enum AltitudeLayer {
+	MIST = 0,
+	SUNWIND = 1,
+	AURORA = 2,
+}
+
+const SKYHEART_REPAIR_COST: Array[Dictionary] = [
+	{ "item_id": &"material_wood", "count": 12 },
+	{ "item_id": &"material_stone", "count": 10 },
+	{ "item_id": &"bar_iron", "count": 2 },
+	{ "item_id": &"crystal_amethyst", "count": 2 },
+]
+
+const ALTITUDE_SPECS: Dictionary = {
+	AltitudeLayer.MIST: {
+		"name": "Tầng Sương Mù",
+		"short_name": "Sương Mù",
+		"meters": 1000,
+		"description": "Sương ẩm dày đặc: 50% ô đất đã xới tự giữ ẩm qua đêm, ánh sáng xanh dịu mát.",
+		"sky_tint": Color(0.86, 0.96, 0.93, 1.0),
+		"overnight_moisture_chance": 0.50,
+		"astral_harvest_chance": 0.0,
+		"meteor_rate_mult": 1.0,
+	},
+	AltitudeLayer.SUNWIND: {
+		"name": "Tầng Nắng Gió",
+		"short_name": "Nắng Gió",
+		"meters": 2500,
+		"description": "Độ cao tiêu chuẩn ôn hòa, cân bằng cho cây trồng 4 mùa và chăn nuôi.",
+		"sky_tint": Color(1.0, 1.0, 1.0, 1.0),
+		"overnight_moisture_chance": 0.0,
+		"astral_harvest_chance": 0.0,
+		"meteor_rate_mult": 1.0,
+	},
+	AltitudeLayer.AURORA: {
+		"name": "Tầng Cực Quang",
+		"short_name": "Cực Quang",
+		"meters": 4500,
+		"description": "Cực quang đêm & Mưa Sao Băng gấp 3 lần! Thu hoạch có 35% rơi thêm Sương Tinh Tú (+140 Xu).",
+		"sky_tint": Color(0.90, 0.92, 1.08, 1.0),
+		"overnight_moisture_chance": 0.0,
+		"astral_harvest_chance": 0.35,
+		"meteor_rate_mult": 3.0,
+	},
+}
+
 signal island_spawned(instance: IslandInstance)
 signal island_state_changed(instance_id: String, old_state: IslandInstance.IslandState, new_state: IslandInstance.IslandState)
 signal island_warning(instance_id: String, reason: String)
@@ -80,6 +126,8 @@ signal merchant_arrived(day: int)
 signal merchant_state_changed()
 signal animals_changed()
 signal watering_helper_changed()
+signal altitude_changed(old_layer: int, new_layer: int)
+signal skyheart_unlocked_changed(unlocked: bool)
 
 var world_seed: int = 20261129
 var last_spawned_day: int = 0
@@ -95,6 +143,8 @@ var merchant_offers: Array[Dictionary] = []
 var merchant_orders: Array[Dictionary] = []
 var home_animals: Array[Dictionary] = []
 var watering_helper_state: Dictionary = { "hired": false, "paid_day": 0 }
+var altitude_layer: int = AltitudeLayer.SUNWIND
+var skyheart_unlocked: bool = false
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -244,11 +294,14 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	merchant_orders.clear()
 	home_animals.clear()
 	watering_helper_state = { "hired": false, "paid_day": 0 }
+	altitude_layer = AltitudeLayer.SUNWIND
+	skyheart_unlocked = false
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
 	animals_changed.emit()
 	watering_helper_changed.emit()
+	skyheart_unlocked_changed.emit(false)
 	if is_inside_tree():
 		var qm_rst: Node = get_node_or_null("/root/QuestManager")
 		if qm_rst != null and qm_rst.has_method("reset_quests"):
@@ -1039,3 +1092,87 @@ func _water_one_home_plot_in_background() -> bool:
 		home_inst.farm_plots[fallback_key] = fb
 		return true
 	return false
+
+
+# --- P14: Skyheart Core (Lõi Khinh Đảo) & 3 Cloud Altitude Layers ---
+
+func get_altitude_spec(layer: int = -1) -> Dictionary:
+	var idx: int = clampi(layer if layer >= 0 else altitude_layer, 0, 2)
+	return ALTITUDE_SPECS.get(idx, ALTITUDE_SPECS[AltitudeLayer.SUNWIND]) as Dictionary
+
+
+func get_altitude_meters(layer: int = -1) -> int:
+	return int(get_altitude_spec(layer).get("meters", 2500))
+
+
+func get_altitude_name(layer: int = -1) -> String:
+	return String(get_altitude_spec(layer).get("name", "Tầng Nắng Gió"))
+
+
+func get_altitude_short_name(layer: int = -1) -> String:
+	return String(get_altitude_spec(layer).get("short_name", "Nắng Gió"))
+
+
+func get_altitude_sky_tint(layer: int = -1) -> Color:
+	return get_altitude_spec(layer).get("sky_tint", Color.WHITE) as Color
+
+
+func get_overnight_mist_moisture_chance() -> float:
+	return float(get_altitude_spec().get("overnight_moisture_chance", 0.0))
+
+
+func get_aurora_astral_harvest_chance() -> float:
+	return float(get_altitude_spec().get("astral_harvest_chance", 0.0))
+
+
+func get_altitude_meteor_multiplier() -> float:
+	return float(get_altitude_spec().get("meteor_rate_mult", 1.0))
+
+
+func can_repair_skyheart() -> Dictionary:
+	if skyheart_unlocked:
+		return { "ok": false, "reason": "Lõi Khinh Đảo đã được đánh thức rồi." }
+	var missing: Array[String] = []
+	for req in SKYHEART_REPAIR_COST:
+		var item_id: StringName = StringName(req["item_id"])
+		var need: int = int(req["count"])
+		var have: int = InventoryManager.count_item(item_id)
+		if have < need:
+			var item_data: ItemData = InventoryManager.get_item_data(item_id)
+			var nm: String = item_data.display_name if item_data != null else String(item_id)
+			missing.append("%s (%d/%d)" % [nm, have, need])
+	if not missing.is_empty():
+		return { "ok": false, "reason": "Thiếu nguyên liệu: %s" % ", ".join(missing) }
+	return { "ok": true, "reason": "" }
+
+
+func repair_skyheart_core() -> Dictionary:
+	var chk: Dictionary = can_repair_skyheart()
+	if not bool(chk.get("ok", false)):
+		return chk
+	for req in SKYHEART_REPAIR_COST:
+		InventoryManager.remove_item(StringName(req["item_id"]), int(req["count"]))
+	skyheart_unlocked = true
+	skyheart_unlocked_changed.emit(true)
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "skyheart", "Đã đánh thức Lõi Khinh Đảo! Giờ bạn có thể nâng/hạ Đảo Nhà giữa 3 tầng mây.")
+	return { "ok": true, "message": "Đã đánh thức Lõi Khinh Đảo! Chạm lại để chọn tầng mây." }
+
+
+func set_altitude_layer(target_layer: int) -> Dictionary:
+	if not skyheart_unlocked:
+		return { "ok": false, "reason": "Hãy sửa chữa và đánh thức Lõi Khinh Đảo trước." }
+	var clamped: int = clampi(target_layer, 0, 2)
+	if clamped == altitude_layer:
+		return { "ok": false, "reason": "Đảo Nhà đang ở %s (%dm) rồi." % [get_altitude_name(clamped), get_altitude_meters(clamped)] }
+	var old_layer: int = altitude_layer
+	altitude_layer = clamped
+	altitude_changed.emit(old_layer, altitude_layer)
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "skyheart", "Đảo Nhà đã di chuyển tới %s (%dm)!" % [get_altitude_name(altitude_layer), get_altitude_meters(altitude_layer)])
+	return {
+		"ok": true,
+		"old_layer": old_layer,
+		"new_layer": altitude_layer,
+		"old_meters": get_altitude_meters(old_layer),
+		"new_meters": get_altitude_meters(altitude_layer),
+		"message": "Đảo Nhà đã tới %s (%dm)!" % [get_altitude_name(altitude_layer), get_altitude_meters(altitude_layer)],
+	}

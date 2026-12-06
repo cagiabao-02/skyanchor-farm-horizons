@@ -601,7 +601,7 @@ func _build_props_and_interactables() -> void:
 		"SkyPainterLumi",
 		&"visitor_lumi",
 		"[Chuột phải] Nói chuyện với Lumi — Họa Sĩ Mây",
-		Vector2(float((ISLAND_WIDTH - 3) * GridConstants.TILE_SIZE) + 8.0, pier_y + 24.0),
+		GridConstants.cell_to_world_center(Vector2i(22, 10)),
 		LUMI_TEXTURE
 	)
 	_lumi_sprite = _lumi_prop.get_node_or_null("VisitorSprite") as Sprite2D
@@ -611,7 +611,7 @@ func _build_props_and_interactables() -> void:
 		"SkyBlacksmithBram",
 		&"visitor_bram",
 		"[Chuột phải] Nói chuyện với Bram — Thợ Rèn Bầu Trời",
-		Vector2(float((ISLAND_WIDTH - 5) * GridConstants.TILE_SIZE) + 8.0, pier_y - 24.0),
+		GridConstants.cell_to_world_center(Vector2i(21, 8)),
 		BRAM_TEXTURE
 	)
 	_bram_sprite = _bram_prop.get_node_or_null("VisitorSprite") as Sprite2D

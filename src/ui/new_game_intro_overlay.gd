@@ -30,6 +30,7 @@ var _stage_actors: Control = null
 var _chapter_lbl: Label = null
 var _story_lbl: Label = null
 var _dots_lbl: Label = null
+var _prev_btn: Button = null
 var _next_btn: Button = null
 var _skip_btn: Button = null
 
@@ -123,8 +124,9 @@ func _build_ui() -> void:
 	_story_lbl.add_theme_color_override("font_color", Color(0.26, 0.16, 0.12, 1.0))
 	root_vb.add_child(_story_lbl)
 
-	# Bottom Row: Slide progress indicator + Next button
+	# Bottom Row: Slide progress indicator + Back & Next buttons
 	var footer: HBoxContainer = HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 6)
 	root_vb.add_child(footer)
 
 	_dots_lbl = Label.new()
@@ -134,9 +136,17 @@ func _build_ui() -> void:
 	_dots_lbl.add_theme_color_override("font_color", Color(0.46, 0.30, 0.22, 1.0))
 	footer.add_child(_dots_lbl)
 
+	_prev_btn = Button.new()
+	_prev_btn.text = "< Quay lại"
+	_prev_btn.custom_minimum_size = Vector2(74, 22)
+	_prev_btn.focus_mode = Control.FOCUS_NONE
+	_style_button(_prev_btn, 9)
+	_prev_btn.pressed.connect(_on_prev_pressed)
+	footer.add_child(_prev_btn)
+
 	_next_btn = Button.new()
 	_next_btn.text = "Tiếp theo >"
-	_next_btn.custom_minimum_size = Vector2(96, 22)
+	_next_btn.custom_minimum_size = Vector2(92, 22)
 	_next_btn.focus_mode = Control.FOCUS_NONE
 	_style_button(_next_btn, 9)
 	_next_btn.pressed.connect(_on_advance_pressed)
@@ -221,7 +231,9 @@ func _show_slide(idx: int) -> void:
 	var dot_parts: Array[String] = []
 	for i in range(_slides.size()):
 		dot_parts.append("●" if i == _slide_index else "○")
-	_dots_lbl.text = " ".join(dot_parts) + "   (Nhấn Space / Chạm để tiếp tục)"
+	_dots_lbl.text = " ".join(dot_parts) + "   (Space / Chạm để tiếp tục)"
+	if _prev_btn != null:
+		_prev_btn.visible = _slide_index > 0
 	_next_btn.text = "Bắt đầu ngay!" if _slide_index >= _slides.size() - 1 else "Tiếp theo >"
 
 	_build_stage_for_slide(String(slide["id"]))
@@ -298,23 +310,26 @@ func _build_stage_for_slide(slide_id: String) -> void:
 		grass.color = Color(0.65, 0.77, 0.42, 1.0)
 		_stage_actors.add_child(grass)
 
-		# Small Cottage on the floating island
+		# Single Small Cottage cropped cleanly from small_house.png (64x64 region)
+		var house_atlas: AtlasTexture = AtlasTexture.new()
+		house_atlas.atlas = HOUSE_TEX
+		house_atlas.region = Rect2(64.0, 128.0, 64.0, 64.0)
 		var house_rect: TextureRect = TextureRect.new()
-		house_rect.texture = HOUSE_TEX
-		house_rect.position = Vector2(126, 22)
-		house_rect.size = Vector2(54, 48)
+		house_rect.texture = house_atlas
+		house_rect.position = Vector2(118, 18)
+		house_rect.size = Vector2(56, 56)
 		house_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		house_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		house_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_stage_actors.add_child(house_rect)
 
-		# Awakened Skyheart Core pillar beside the house
+		# Awakened Skyheart Core pillar cleanly beside the house
 		var core_atlas: AtlasTexture = AtlasTexture.new()
 		core_atlas.atlas = SKYHEART_TEX
 		core_atlas.region = Rect2(32.0, 0.0, 32.0, 48.0)
 		_secondary_actor = TextureRect.new()
 		_secondary_actor.texture = core_atlas
-		_secondary_actor.position = Vector2(204, 24)
+		_secondary_actor.position = Vector2(214, 24)
 		_secondary_actor.size = Vector2(30, 45)
 		_secondary_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_secondary_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -341,20 +356,36 @@ func _build_stage_for_slide(slide_id: String) -> void:
 			isl_d.color = Color(0.58, 0.45, 0.38, 0.88)
 			_stage_actors.add_child(isl_d)
 
-		# Foreground pier + player + moored hot-air balloon
+		# Foreground grassy ledge + wooden pier + player standing firmly on pier + moored hot-air balloon
+		var pier_post_l: ColorRect = ColorRect.new()
+		pier_post_l.position = Vector2(138, 84)
+		pier_post_l.size = Vector2(6, 12)
+		pier_post_l.color = Color(0.56, 0.38, 0.28, 1.0)
+		_stage_actors.add_child(pier_post_l)
+		var pier_post_r: ColorRect = ColorRect.new()
+		pier_post_r.position = Vector2(228, 84)
+		pier_post_r.size = Vector2(6, 12)
+		pier_post_r.color = Color(0.56, 0.38, 0.28, 1.0)
+		_stage_actors.add_child(pier_post_r)
+
 		var pier: ColorRect = ColorRect.new()
 		pier.position = Vector2(128, 76)
 		pier.size = Vector2(116, 10)
 		pier.color = Color(0.74, 0.52, 0.36, 1.0)
 		_stage_actors.add_child(pier)
+		var pier_hi: ColorRect = ColorRect.new()
+		pier_hi.position = Vector2(128, 76)
+		pier_hi.size = Vector2(116, 2)
+		pier_hi.color = Color(0.86, 0.66, 0.46, 1.0)
+		_stage_actors.add_child(pier_hi)
 
 		var p_atlas: AtlasTexture = AtlasTexture.new()
 		p_atlas.atlas = PLAYER_TEX
 		p_atlas.region = Rect2(0.0, 0.0, 48.0, 48.0)
 		var player_rect: TextureRect = TextureRect.new()
 		player_rect.texture = p_atlas
-		player_rect.position = Vector2(142, 38)
-		player_rect.size = Vector2(44, 44)
+		player_rect.position = Vector2(146, 48)
+		player_rect.size = Vector2(42, 42)
 		player_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		player_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		player_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -365,7 +396,7 @@ func _build_stage_for_slide(slide_id: String) -> void:
 		_balloon_atlas.region = Rect2(0.0, 0.0, float(BALLOON_TEX.get_width()) * 0.5, float(BALLOON_TEX.get_height()))
 		_main_actor = TextureRect.new()
 		_main_actor.texture = _balloon_atlas
-		_main_actor.position = Vector2(204, 18)
+		_main_actor.position = Vector2(204, 24)
 		_main_actor.size = Vector2(54, 54)
 		_main_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_main_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -422,6 +453,13 @@ func _process(delta: float) -> void:
 		_balloon_atlas.region = Rect2(float(frame_idx) * fw, 0.0, fw, fh)
 
 
+func _on_prev_pressed() -> void:
+	if not _active or _finishing or _slide_index <= 0:
+		return
+	AudioManager.play_sfx(&"ui_click")
+	_show_slide(_slide_index - 1)
+
+
 func _on_advance_pressed() -> void:
 	if not _active or _finishing:
 		return
@@ -451,6 +489,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.keycode == KEY_ESCAPE:
 			skip_intro()
+			get_viewport().set_input_as_handled()
+		elif kev.keycode == KEY_LEFT or kev.keycode == KEY_BACKSPACE:
+			_on_prev_pressed()
 			get_viewport().set_input_as_handled()
 		elif kev.keycode == KEY_SPACE or kev.keycode == KEY_ENTER or kev.keycode == KEY_KP_ENTER:
 			_on_advance_pressed()

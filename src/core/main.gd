@@ -656,7 +656,9 @@ func _on_time_changed(_day: int, _hour: int, _minute: int) -> void:
 
 func _on_hour_changed(_day: int, hour: int) -> void:
 	if hour != TimeManager.START_HOUR and GameManager.energy < GameManager.max_energy:
-		GameManager.add_energy(2)
+		var regen_mult: float = IslandManager.get_altitude_passive_energy_multiplier() if IslandManager != null else 1.0
+		var regen_amt: int = maxi(2, int(round(2.0 * regen_mult)))
+		GameManager.add_energy(regen_amt)
 
 
 func _on_coins_changed(_amount: int) -> void:

@@ -93,9 +93,13 @@ const ALTITUDE_SPECS: Dictionary = {
 		"name": "Tầng Sương Mù",
 		"short_name": "Sương Mù",
 		"meters": 1000,
-		"description": "Sương ẩm dày đặc: 50% ô đất đã xới tự giữ ẩm qua đêm, ánh sáng xanh dịu mát.",
+		"description": "Sương mát dịu: 50% đất tự giữ ẩm qua đêm, máy chế biến nhanh hơn 30% & hồi năng lượng gấp đôi.",
 		"sky_tint": Color(0.86, 0.96, 0.93, 1.0),
 		"overnight_moisture_chance": 0.50,
+		"artisan_speed_mult": 1.30,
+		"passive_energy_mult": 2.0,
+		"animal_double_bonus": 0.0,
+		"sun_growth_bonus_chance": 0.0,
 		"astral_harvest_chance": 0.0,
 		"meteor_rate_mult": 1.0,
 	},
@@ -103,9 +107,13 @@ const ALTITUDE_SPECS: Dictionary = {
 		"name": "Tầng Nắng Gió",
 		"short_name": "Nắng Gió",
 		"meters": 2500,
-		"description": "Độ cao tiêu chuẩn ôn hòa, cân bằng cho cây trồng 4 mùa và chăn nuôi.",
+		"description": "Nắng gió ôn hòa: Vật nuôi +50% cơ hội ra sản phẩm đôi (x2) & cây trồng 25% cơ hội lớn nhanh gấp đôi.",
 		"sky_tint": Color(1.0, 1.0, 1.0, 1.0),
 		"overnight_moisture_chance": 0.0,
+		"artisan_speed_mult": 1.0,
+		"passive_energy_mult": 1.0,
+		"animal_double_bonus": 0.50,
+		"sun_growth_bonus_chance": 0.25,
 		"astral_harvest_chance": 0.0,
 		"meteor_rate_mult": 1.0,
 	},
@@ -116,6 +124,10 @@ const ALTITUDE_SPECS: Dictionary = {
 		"description": "Cực quang đêm & Mưa Sao Băng gấp 3 lần! Thu hoạch có 35% rơi thêm Sương Tinh Tú (+140 Xu).",
 		"sky_tint": Color(0.90, 0.92, 1.08, 1.0),
 		"overnight_moisture_chance": 0.0,
+		"artisan_speed_mult": 1.0,
+		"passive_energy_mult": 1.0,
+		"animal_double_bonus": 0.0,
+		"sun_growth_bonus_chance": 0.0,
 		"astral_harvest_chance": 0.35,
 		"meteor_rate_mult": 3.0,
 	},
@@ -581,7 +593,13 @@ func _advance_unloaded_island_crops() -> void:
 			var crop_data: CropData = null
 			if plot.has_crop() and inv != null:
 				crop_data = inv.call("get_crop_data", plot.crop_id) as CropData
+			var was_watered: bool = plot.watered
 			plot.advance_day(crop_data)
+			if was_watered and plot.has_crop() and crop_data != null and not plot.is_mature(crop_data):
+				var sun_chance: float = get_altitude_sun_growth_bonus_chance()
+				if sun_chance > 0.0 and randf() < sun_chance:
+					plot.watered = true
+					plot.advance_day(crop_data)
 			if not plot.tilled:
 				inst.farm_plots.erase(k)
 				continue
@@ -1114,7 +1132,9 @@ func interact_animal(uid: String) -> Dictionary:
 		if bool(animal.get("has_product", false)):
 			var hearts: float = float(animal.get("hearts", 1.0))
 			var qty: int = 1
-			if hearts >= float(MAX_ANIMAL_HEARTS) and randf() < ANIMAL_DOUBLE_DROP_CHANCE:
+			var base_dbl: float = ANIMAL_DOUBLE_DROP_CHANCE if hearts >= float(MAX_ANIMAL_HEARTS) else 0.0
+			var total_dbl: float = clampf(base_dbl + get_altitude_animal_double_bonus(), 0.0, 1.0)
+			if total_dbl > 0.0 and randf() < total_dbl:
 				qty = 2
 			if not InventoryManager.can_add_item(prod_id, qty):
 				if qty > 1 and InventoryManager.can_add_item(prod_id, 1):
@@ -1356,6 +1376,26 @@ func get_altitude_meteor_multiplier() -> float:
 	return float(get_altitude_spec().get("meteor_rate_mult", 1.0))
 
 
+func get_altitude_artisan_speed_multiplier() -> float:
+	return float(get_altitude_spec().get("artisan_speed_mult", 1.0))
+
+
+func get_altitude_passive_energy_multiplier() -> float:
+	return float(get_altitude_spec().get("passive_energy_mult", 1.0))
+
+
+func get_altitude_animal_double_bonus() -> float:
+	if not skyheart_unlocked:
+		return 0.0
+	return float(get_altitude_spec().get("animal_double_bonus", 0.0))
+
+
+func get_altitude_sun_growth_bonus_chance() -> float:
+	if not skyheart_unlocked:
+		return 0.0
+	return float(get_altitude_spec().get("sun_growth_bonus_chance", 0.0))
+
+
 func can_repair_skyheart() -> Dictionary:
 	if skyheart_unlocked:
 		return { "ok": false, "reason": "Lõi Khinh Đảo đã được đánh thức rồi." }
@@ -1500,7 +1540,8 @@ func get_active_synergy_summaries() -> Array[Dictionary]:
 
 
 func get_artisan_speed_multiplier() -> float:
-	return 2.0 if has_active_synergy(&"special_anchorable_island") else 1.0
+	var base_mult: float = 2.0 if has_active_synergy(&"special_anchorable_island") else 1.0
+	return base_mult * get_altitude_artisan_speed_multiplier()
 
 
 func is_cold_recipes_unlocked() -> bool:

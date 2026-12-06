@@ -79,6 +79,7 @@ var _skyheart_ui: SkyheartUI = null
 var _skyheart_transition: SkyheartTransitionOverlay = null
 var _wardrobe_ui: WardrobeUI = null
 var _cavern_elevator_ui: CavernElevatorUI = null
+var _visitor_ui: VisitorUI = null
 var _synergy_hud_panel: PanelContainer = null
 var _synergy_hud_row: HBoxContainer = null
 const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
@@ -196,6 +197,15 @@ func _ready() -> void:
 	_cavern_elevator_ui.floor_selected.connect(_on_cavern_floor_selected)
 	_cavern_elevator_ui.feedback_message.connect(func(msg: String) -> void: _on_feedback_emitted(msg))
 	$UI.add_child(_cavern_elevator_ui)
+	_visitor_ui = VisitorUI.new()
+	_visitor_ui.name = "VisitorUI"
+	_visitor_ui.feedback_emitted.connect(_on_feedback_emitted)
+	$UI.add_child(_visitor_ui)
+	if _merchant_ui.has_signal("gift_pip_requested"):
+		_merchant_ui.gift_pip_requested.connect(func() -> void:
+			if _visitor_ui != null:
+				_visitor_ui.open_for_npc(&"pip")
+		)
 	if IslandManager.has_signal("skyheart_unlocked_changed"):
 		IslandManager.skyheart_unlocked_changed.connect(func(_u: bool) -> void: _refresh_status_hud())
 	if IslandManager.has_signal("altitude_changed"):
@@ -305,6 +315,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.cavern_entrance_requested.connect(func() -> void:
 			if _cavern_elevator_ui != null:
 				_cavern_elevator_ui.open_panel()
+		)
+		home.visitor_interact_requested.connect(func(npc_id: StringName) -> void:
+			if _visitor_ui != null:
+				_visitor_ui.open_for_npc(npc_id)
 		)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
@@ -663,6 +677,10 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 		_game_menu_ui.close_menu()
 	if _merchant_ui.visible:
 		_merchant_ui.close_merchant()
+	if _visitor_ui != null and _visitor_ui.visible:
+		_visitor_ui.close_menu()
+		get_viewport().set_input_as_handled()
+		return
 	if _fishing_ui.visible:
 		_fishing_ui.cancel_fishing()
 
@@ -911,6 +929,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_game_menu_ui.close_menu()
 	if _merchant_ui.visible:
 		_merchant_ui.close_merchant()
+	if _visitor_ui != null and _visitor_ui.visible:
+		_visitor_ui.close_menu()
+		get_viewport().set_input_as_handled()
+		return
 	if _fishing_ui.visible:
 		_fishing_ui.cancel_fishing()
 		get_viewport().set_input_as_handled()
@@ -1312,6 +1334,15 @@ func _on_helper_interact_requested() -> void:
 
 	_bridge_confirm_overlay.visible = true
 	GameManager.push_control_lock()
+	var helper_gift_btn: Button = Button.new()
+	helper_gift_btn.text = "Tặng Quà / Tình Bạn Tí Mây (%d/5 Tim)" % IslandManager.get_npc_hearts(&"ti_may")
+	helper_gift_btn.add_theme_font_size_override("font_size", 10)
+	helper_gift_btn.pressed.connect(func() -> void:
+		_close_bridge_confirm()
+		if _visitor_ui != null:
+			_visitor_ui.open_for_npc(&"ti_may")
+	)
+	_bridge_cost_box.add_child(helper_gift_btn)
 
 
 func _on_bridge_confirm_ok() -> void:

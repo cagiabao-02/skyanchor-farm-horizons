@@ -103,7 +103,7 @@
 ### Lộ trình Mở rộng Post-v2.0 (`P17 → P19`)
 - [x] **P17 (`v2.1.0`)** **Nội Thất Nhà Trên Mây & Tủ Đồ (`Sky Cottage & Wardrobe`)** (`cottage_interior.tscn`, Bếp nấu + Bánh Tart Khế Sao & Lẩu Mây Bốn Mùa, Tủ đồ 4 trang phục/mũ, 5 món nội thất & Kệ trưng bày, lưu Save JSON v1 & `test_p17_sky_cottage.gd`)
 - [x] **P18 (`v2.2.0`)** **Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`)** (`cloud_cavern.tscn`, Cổng Hầm Mỏ Đảo Nhà, Thang Máy Tầng 1/5/10, Tinh Thể Sấm & Ngọc Thiên Thanh, Rương báu mốc Tầng 5/10, lưu Save JSON v1 & `test_p18_cloud_cavern.gd`)
-- [ ] **P19 (`v2.3.0`)** **Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`)** (Lumi Họa Sĩ Mây, Bram Thợ Rèn Bầu Trời, Khảm Bùa Công Cụ & Hệ thống Độ Thân Thiết 0–5 Tim)
+- [x] **P19 (`v2.3.0`)** **Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`)** (Lumi Họa Sĩ Mây mỗi 4 ngày + 3 món tranh/nội thất độc quyền, Bram Thợ Rèn Bầu Trời mỗi 5 ngày + 3 Bùa Công Cụ *Bền Bỉ / Bội Thu / Nhanh Nhẹn*, Hệ thống Độ Thân Thiết 0–5 Tim & Quà Kỷ Niệm cho Pip/Tí Mây/Lumi/Bram, `VisitorUI`, lưu Save JSON v1 & `test_p19_sky_visitors.gd`)
 
 ---
 
@@ -136,4 +136,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ **`Pre-P0 → P18`** (`35/35` test suites = `933/933` pass) đã hoàn thiện. Bước tiếp theo sau khi merge `feat/p18-cloud-cavern`: triển khai **P19 (`v2.3.0`) — Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`)**.
+- Không có blocker — toàn bộ **`Pre-P0 → P19`** (`36/36` test suites = `993/993` pass) đã hoàn thiện! Sẵn sàng playtest P19, merge vào `main` và chuẩn bị phát hành **`v2.3.0`**.

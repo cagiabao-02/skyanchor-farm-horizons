@@ -18,6 +18,7 @@ signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 signal skyheart_requested()
 signal enter_cottage_requested()
 signal cavern_entrance_requested()
+signal visitor_interact_requested(npc_id: StringName)
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -60,6 +61,8 @@ const FURNACE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/stati
 const UPGRADE_BENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_upgrade_bench.png")
 const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
 const MERCHANT_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
+const LUMI_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_painter_lumi.png")
+const BRAM_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_blacksmith_bram.png")
 const PROPS_TEXTURE: Texture2D = preload("res://assets/sprites/resources/grass_biome_props.png")
 const ROCK_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/rock_stone_1.png")
 const LARGE_STONE_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/large_rock_stone.png")
@@ -99,6 +102,10 @@ var _balloon_base_y: float = 0.0
 var _balloon_time: float = 0.0
 var _merchant_prop: InteractableProp = null
 var _merchant_sprite: Sprite2D = null
+var _lumi_prop: InteractableProp = null
+var _lumi_sprite: Sprite2D = null
+var _bram_prop: InteractableProp = null
+var _bram_sprite: Sprite2D = null
 var _helper_npc: WateringHelperNPC = null
 var _skyheart_prop: InteractableProp = null
 var _skyheart_sprite: Sprite2D = null
@@ -180,6 +187,10 @@ func _process(delta: float) -> void:
 		_balloon_sprite.frame = int(_balloon_time * 4.0) % 2
 	if _merchant_sprite != null and _merchant_prop != null and _merchant_prop.visible:
 		_merchant_sprite.frame = int(_balloon_time * 2.0) % 2
+	if _lumi_sprite != null and _lumi_prop != null and _lumi_prop.visible:
+		_lumi_sprite.frame = int(_balloon_time * 2.0) % 2
+	if _bram_sprite != null and _bram_prop != null and _bram_prop.visible:
+		_bram_sprite.frame = int(_balloon_time * 2.0) % 2
 
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
@@ -584,6 +595,30 @@ func _build_props_and_interactables() -> void:
 	_refresh_merchant_presence()
 	if not IslandManager.merchant_state_changed.is_connected(_refresh_merchant_presence):
 		IslandManager.merchant_state_changed.connect(_refresh_merchant_presence)
+
+	# 2b2. P19 Sky Port Visitors: Lumi (Cloud Painter, every 4 days) & Bram (Sky Blacksmith, every 5 days)
+	_lumi_prop = _create_visitor_prop(
+		"SkyPainterLumi",
+		&"visitor_lumi",
+		"[Chuột phải] Nói chuyện với Lumi — Họa Sĩ Mây",
+		Vector2(float((ISLAND_WIDTH - 3) * GridConstants.TILE_SIZE) + 8.0, pier_y + 24.0),
+		LUMI_TEXTURE
+	)
+	_lumi_sprite = _lumi_prop.get_node_or_null("VisitorSprite") as Sprite2D
+	_entities.add_child(_lumi_prop)
+
+	_bram_prop = _create_visitor_prop(
+		"SkyBlacksmithBram",
+		&"visitor_bram",
+		"[Chuột phải] Nói chuyện với Bram — Thợ Rèn Bầu Trời",
+		Vector2(float((ISLAND_WIDTH - 5) * GridConstants.TILE_SIZE) + 8.0, pier_y - 24.0),
+		BRAM_TEXTURE
+	)
+	_bram_sprite = _bram_prop.get_node_or_null("VisitorSprite") as Sprite2D
+	_entities.add_child(_bram_prop)
+	_refresh_visitors_presence()
+	if not IslandManager.visitor_state_changed.is_connected(_refresh_visitors_presence):
+		IslandManager.visitor_state_changed.connect(_refresh_visitors_presence)
 	_sync_home_animals()
 	if not IslandManager.animals_changed.is_connected(_sync_home_animals):
 		IslandManager.animals_changed.connect(_sync_home_animals)
@@ -692,7 +727,7 @@ func _build_props_and_interactables() -> void:
 		{ "id": "home_stone_01", "cell": Vector2i(3, 7), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_02", "cell": Vector2i(7, 7), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_03", "cell": Vector2i(11, 9), "kind": ResourceNode.NodeKind.STONE },
-		{ "id": "home_stone_04", "cell": Vector2i(18, 4), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_04", "cell": Vector2i(17, 8), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_05", "cell": Vector2i(21, 6), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_06", "cell": Vector2i(9, 15), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_07", "cell": Vector2i(5, 12), "kind": ResourceNode.NodeKind.STONE },
@@ -1042,6 +1077,54 @@ func _refresh_merchant_presence() -> void:
 			_merchant_prop.remove_from_group("interactable")
 
 
+func _create_visitor_prop(node_name: String, prop_id: StringName, prompt: String, pos: Vector2, tex: Texture2D) -> InteractableProp:
+	var vp: InteractableProp = InteractableProp.new()
+	vp.name = node_name
+	vp.prop_id = prop_id
+	vp.prompt_text = prompt
+	vp.footprint_size = Vector2i(1, 1)
+	vp.position = pos
+	vp.interacted.connect(_on_prop_interacted)
+	var spr: Sprite2D = Sprite2D.new()
+	spr.name = "VisitorSprite"
+	spr.texture = tex
+	spr.hframes = 2
+	spr.position = Vector2(0.0, -8.0)
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	vp.add_child(spr)
+	var body: StaticBody2D = StaticBody2D.new()
+	body.name = "VisitorBody"
+	var col: CollisionShape2D = CollisionShape2D.new()
+	col.name = "VisitorCollision"
+	var shp: RectangleShape2D = RectangleShape2D.new()
+	shp.size = Vector2(12.0, 8.0)
+	col.shape = shp
+	col.position = Vector2(0.0, 2.0)
+	body.add_child(col)
+	vp.add_child(body)
+	return vp
+
+
+func _refresh_visitors_presence() -> void:
+	_set_visitor_visible(_lumi_prop, IslandManager.is_lumi_present(TimeManager.day))
+	_set_visitor_visible(_bram_prop, IslandManager.is_bram_present(TimeManager.day))
+
+
+func _set_visitor_visible(vp: InteractableProp, present: bool) -> void:
+	if vp == null or not is_instance_valid(vp):
+		return
+	vp.visible = present
+	var col: CollisionShape2D = vp.get_node_or_null("VisitorBody/VisitorCollision") as CollisionShape2D
+	if col != null:
+		col.set_deferred("disabled", not present)
+	if present:
+		if not vp.is_in_group("interactable"):
+			vp.add_to_group("interactable")
+	else:
+		if vp.is_in_group("interactable"):
+			vp.remove_from_group("interactable")
+
+
 func _refresh_helper_presence() -> void:
 	if _helper_npc != null and is_instance_valid(_helper_npc):
 		_helper_npc.refresh_presence()
@@ -1142,6 +1225,12 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"sky_merchant":
 		merchant_requested.emit()
+		return
+	if prop_id == &"visitor_lumi":
+		visitor_interact_requested.emit(&"lumi")
+		return
+	if prop_id == &"visitor_bram":
+		visitor_interact_requested.emit(&"bram")
 		return
 	if prop_id == &"watering_helper":
 		helper_interact_requested.emit()

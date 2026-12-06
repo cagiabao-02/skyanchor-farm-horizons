@@ -135,6 +135,120 @@ signal skyheart_unlocked_changed(unlocked: bool)
 signal conduit_links_changed()
 signal sky_creatures_changed()
 signal cavern_state_changed()
+signal visitor_state_changed()
+signal friendship_changed(npc_id: StringName, hearts: int)
+signal tool_enchantments_changed()
+
+const LUMI_FIRST_DAY: int = 2
+const LUMI_INTERVAL_DAYS: int = 4
+const BRAM_FIRST_DAY: int = 3
+const BRAM_INTERVAL_DAYS: int = 5
+const MAX_FRIENDSHIP_HEARTS: int = 5
+const FRIENDSHIP_DISCOUNT_HEARTS: int = 3
+const FRIENDSHIP_DISCOUNT_RATE: float = 0.15
+
+const NPC_SPECS: Dictionary = {
+	&"pip": {
+		"name": "Pip — Thương Nhân KKC",
+		"short_name": "Pip",
+		"role": "Thương nhân Khinh khí cầu",
+		"portrait": "res://assets/sprites/npc/sky_merchant_portrait.png",
+		"favorite_items": [&"crop_starfruit", &"crystal_amethyst", &"food_berry_jam"],
+		"keepsake_id": &"decor_keepsake_pip",
+		"dialogues": [
+			"Chào bạn! Mình vừa lái khinh khí cầu qua vùng mây gió, ghé xem hàng mới nhé!",
+			"Bạn thân mến! Vì tình bạn của chúng ta, mình giảm 15% giá hàng & ưu đãi đặc biệt cho bạn!",
+			"Tri kỷ bầu trời! Đây là Mô Hình Khinh Khí Cầu quý nhất của mình — hãy trưng trong nhà nhé!",
+		],
+	},
+	&"ti_may": {
+		"name": "Tí Mây — Trợ Lý Tưới Cây",
+		"short_name": "Tí Mây",
+		"role": "Trợ lý nông trại mây",
+		"portrait": "res://assets/sprites/npc/portrait_ti_may.png",
+		"favorite_items": [&"crop_carrot", &"animal_milk", &"food_cloud_soup"],
+		"keepsake_id": &"decor_keepsake_timay",
+		"dialogues": [
+			"Hihi~ Tí Mây luôn sẵn sàng tưới đẫm mọi luống cây trên Đảo Nhà!",
+			"Thân thiết quá đi! Từ giờ Tí Mây giảm 15% phí chăm sóc vườn cho bạn nha~",
+			"Bạn là chủ nông trại tuyệt nhất bầu trời! Tặng bạn chiếc Ô Mây Kỷ Niệm của mình!",
+		],
+	},
+	&"lumi": {
+		"name": "Lumi — Họa Sĩ Mây",
+		"short_name": "Lumi",
+		"role": "Họa sĩ phong cảnh bầu trời",
+		"portrait": "res://assets/sprites/npc/portrait_lumi.png",
+		"favorite_items": [&"rare_light_silk", &"crop_starfruit", &"rare_stardust"],
+		"keepsake_id": &"decor_keepsake_lumi",
+		"dialogues": [
+			"Ánh nắng trên đảo bạn đẹp quá! Mình mang theo vài bức tranh vẽ giữa biển mây nè.",
+			"Cảm ơn bạn đã luôn ủng hộ nghệ thuật! Mình giảm 15% toàn bộ tranh trang trí cho bạn nhé.",
+			"Bạn chính là nguồn cảm hứng lớn nhất của mình! Hãy nhận Bảng Màu Cầu Vồng này làm kỷ niệm!",
+		],
+	},
+	&"bram": {
+		"name": "Bram — Thợ Rèn Bầu Trời",
+		"short_name": "Bram",
+		"role": "Thợ rèn cổ ngữ & phù phép công cụ",
+		"portrait": "res://assets/sprites/npc/portrait_bram.png",
+		"favorite_items": [&"ore_thunder_shard", &"ore_celestial_jade", &"bar_gold"],
+		"keepsake_id": &"decor_keepsake_bram",
+		"dialogues": [
+			"Hừm! Mang Tinh Thể Sấm và Ngọc Thiên Thanh từ Tháp Mây tới đây, ta sẽ khảm bùa vào công cụ cho!",
+			"Tay nghề của ngươi khá lắm! Vì tình bằng hữu, ta giảm 15% phí Xu khảm bùa!",
+			"Một người bạn xứng tầm thợ rèn bầu trời! Đe Tinh Thể này là kỷ vật quý nhất của ta — hãy giữ lấy!",
+		],
+	},
+}
+
+const LUMI_SHOP_OFFERS: Array[Dictionary] = [
+	{
+		"item_id": &"decor_cloud_painting",
+		"base_price": 260,
+		"desc": "Bức tranh phong cảnh đảo bay khung gỗ vàng, treo hoặc đặt trong Nhà Trên Mây.",
+	},
+	{
+		"item_id": &"decor_aurora_tapestry",
+		"base_price": 340,
+		"desc": "Tấm tranh thêu dải cực quang phát sáng dịu vào ban đêm.",
+	},
+	{
+		"item_id": &"decor_sky_easel",
+		"base_price": 220,
+		"desc": "Giá vẽ gỗ kèm bức họa biển mây nhỏ xinh cho góc sáng tạo trong nhà.",
+	},
+]
+
+const TOOL_ENCHANTMENT_SPECS: Dictionary = {
+	&"durable": {
+		"name": "Bùa Bền Bỉ",
+		"desc": "Giảm 25% tiêu hao năng lượng khi dùng công cụ & câu cá.",
+		"coins": 450,
+		"materials": [
+			{ "item_id": &"ore_thunder_shard", "count": 2 },
+			{ "item_id": &"rare_light_silk", "count": 1 },
+		],
+	},
+	&"bountiful": {
+		"name": "Bùa Bội Thu",
+		"desc": "+20% cơ hội rơi thêm +1 tài nguyên khi chặt cây, đập đá & đào quặng.",
+		"coins": 650,
+		"materials": [
+			{ "item_id": &"ore_celestial_jade", "count": 2 },
+			{ "item_id": &"ore_thunder_shard", "count": 2 },
+		],
+	},
+	&"swift": {
+		"name": "Bùa Nhanh Nhẹn",
+		"desc": "Tăng +12% tốc độ di chuyển trên mọi hòn đảo và trong Tháp Mây.",
+		"coins": 550,
+		"materials": [
+			{ "item_id": &"ore_celestial_jade", "count": 1 },
+			{ "item_id": &"rare_light_silk", "count": 2 },
+		],
+	},
+}
 
 const SKY_CREATURE_SPECS: Dictionary = {
 	"cloud_jelly": {
@@ -213,6 +327,10 @@ var discovered_sky_creatures: Array[String] = []
 var cavern_max_floor: int = 0
 var cavern_current_floor: int = 1
 var cavern_claimed_chests: Array[int] = []
+var npc_friendships: Dictionary = {} # npc_id (String) -> int hearts (0..5)
+var npc_gifted_today: Array[String] = []
+var npc_keepsakes_claimed: Array[String] = []
+var tool_enchantments: Array[String] = [] # "durable", "bountiful", "swift"
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -391,6 +509,10 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	cavern_max_floor = 0
 	cavern_current_floor = 1
 	cavern_claimed_chests.clear()
+	npc_friendships.clear()
+	npc_gifted_today.clear()
+	npc_keepsakes_claimed.clear()
+	tool_enchantments.clear()
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
@@ -433,6 +555,12 @@ func _on_day_started(new_day: int) -> void:
 		merchant_arrived.emit(new_day)
 		_log_notification(new_day, TimeManager.START_HOUR, "merchant", "Thương nhân Khinh khí cầu Pip đã ghé bến Đảo Nhà!")
 	merchant_state_changed.emit()
+	npc_gifted_today.clear()
+	if is_lumi_present(new_day):
+		_log_notification(new_day, TimeManager.START_HOUR, "visitor", "Họa sĩ Mây Lumi đã cập Bến Cảng Mây Đảo Nhà!")
+	if is_bram_present(new_day):
+		_log_notification(new_day, TimeManager.START_HOUR, "visitor", "Thợ rèn Bầu Trời Bram đã cập Bến Cảng Mây Đảo Nhà!")
+	visitor_state_changed.emit()
 
 
 func _advance_unloaded_island_crops() -> void:
@@ -826,7 +954,7 @@ func buy_merchant_offer(offer_index: int) -> Dictionary:
 	var stock: int = int(offer.get("stock", 0))
 	if stock <= 0:
 		return { "ok": false, "message": "Món này đã hết hàng trong chuyến này!" }
-	var price: int = int(offer.get("price", 0))
+	var price: int = get_discounted_price(&"pip", int(offer.get("price", 0)))
 	var item_id: StringName = StringName(String(offer.get("item_id", "")))
 	if InventoryManager.coins < price:
 		return { "ok": false, "message": "Không đủ Xu (cần %d Xu)." % price }
@@ -1750,4 +1878,242 @@ func claim_cavern_milestone_chest(floor_num: int) -> Dictionary:
 		"ok": true,
 		"item_ids": gained_ids,
 		"message": "Mở Rương Báu Tầng %d: %s!" % [floor_num, ", ".join(parts)],
+	}
+
+
+# --- P19: Sky Port Visitors (Lumi & Bram), Friendship (0-5 Hearts) & Tool Enchantments ---
+
+func is_lumi_present(day: int) -> bool:
+	return day >= LUMI_FIRST_DAY and ((day - LUMI_FIRST_DAY) % LUMI_INTERVAL_DAYS == 0 or is_season_festival_day(day))
+
+
+func get_next_lumi_day(current_day: int) -> int:
+	if current_day < LUMI_FIRST_DAY:
+		return LUMI_FIRST_DAY
+	var d: int = current_day + 1
+	while not is_lumi_present(d):
+		d += 1
+	return d
+
+
+func is_bram_present(day: int) -> bool:
+	return day >= BRAM_FIRST_DAY and ((day - BRAM_FIRST_DAY) % BRAM_INTERVAL_DAYS == 0 or is_season_festival_day(day))
+
+
+func get_next_bram_day(current_day: int) -> int:
+	if current_day < BRAM_FIRST_DAY:
+		return BRAM_FIRST_DAY
+	var d: int = current_day + 1
+	while not is_bram_present(d):
+		d += 1
+	return d
+
+
+func get_npc_spec(npc_id: StringName) -> Dictionary:
+	return NPC_SPECS.get(npc_id, {}) as Dictionary
+
+
+func get_npc_hearts(npc_id: StringName) -> int:
+	return clampi(int(npc_friendships.get(String(npc_id), 0)), 0, MAX_FRIENDSHIP_HEARTS)
+
+
+func has_gifted_npc_today(npc_id: StringName) -> bool:
+	return npc_gifted_today.has(String(npc_id))
+
+
+func has_npc_discount(npc_id: StringName) -> bool:
+	return get_npc_hearts(npc_id) >= FRIENDSHIP_DISCOUNT_HEARTS
+
+
+func get_discounted_price(npc_id: StringName, base_price: int) -> int:
+	if base_price <= 0:
+		return 0
+	if has_npc_discount(npc_id):
+		return maxi(1, int(round(float(base_price) * (1.0 - FRIENDSHIP_DISCOUNT_RATE))))
+	return base_price
+
+
+func get_npc_dialogue(npc_id: StringName) -> String:
+	var spec: Dictionary = get_npc_spec(npc_id)
+	var lines: Array = spec.get("dialogues", []) as Array
+	if lines.is_empty():
+		return "Chào bạn!"
+	var hearts: int = get_npc_hearts(npc_id)
+	if hearts >= MAX_FRIENDSHIP_HEARTS and lines.size() >= 3:
+		return String(lines[2])
+	if hearts >= FRIENDSHIP_DISCOUNT_HEARTS and lines.size() >= 2:
+		return String(lines[1])
+	return String(lines[0])
+
+
+func is_keepsake_claimed(npc_id: StringName) -> bool:
+	return npc_keepsakes_claimed.has(String(npc_id))
+
+
+func try_claim_npc_keepsake(npc_id: StringName) -> Dictionary:
+	var spec: Dictionary = get_npc_spec(npc_id)
+	if spec.is_empty():
+		return { "ok": false, "message": "Không tìm thấy NPC này." }
+	if get_npc_hearts(npc_id) < MAX_FRIENDSHIP_HEARTS:
+		return { "ok": false, "message": "Cần đạt 5 Tim để nhận Quà Kỷ Niệm." }
+	if is_keepsake_claimed(npc_id):
+		return { "ok": false, "message": "Bạn đã nhận Quà Kỷ Niệm của NPC này rồi." }
+	var ks_id: StringName = spec.get("keepsake_id", &"") as StringName
+	if ks_id == &"":
+		return { "ok": false, "message": "NPC này không có Quà Kỷ Niệm." }
+	if not InventoryManager.can_add_item(ks_id, 1):
+		InventoryManager.inventory_full.emit(ks_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy dọn 1 ô để nhận Quà Kỷ Niệm." }
+	InventoryManager.add_item(ks_id, 1)
+	npc_keepsakes_claimed.append(String(npc_id))
+	friendship_changed.emit(npc_id, get_npc_hearts(npc_id))
+	var kd: ItemData = InventoryManager.get_item_data(ks_id)
+	var knm: String = kd.display_name if kd != null else String(ks_id)
+	return {
+		"ok": true,
+		"item_id": ks_id,
+		"message": "Nhận Quà Kỷ Niệm 5 Tim: +1 %s! Có thể trưng bày trong Nhà Trên Mây." % knm,
+	}
+
+
+func give_gift_to_npc(npc_id: StringName, item_id: StringName) -> Dictionary:
+	var spec: Dictionary = get_npc_spec(npc_id)
+	if spec.is_empty():
+		return { "ok": false, "message": "Không tìm thấy NPC này." }
+	var key: String = String(npc_id)
+	if npc_gifted_today.has(key):
+		return { "ok": false, "message": "Hôm nay bạn đã tặng quà cho %s rồi! Hãy quay lại ngày mai." % String(spec.get("short_name", key)) }
+	if item_id == &"":
+		return { "ok": false, "message": "Hãy chọn một vật phẩm trên Hotbar để tặng quà." }
+	var data: ItemData = InventoryManager.get_item_data(item_id)
+	if data == null:
+		return { "ok": false, "message": "Vật phẩm không hợp lệ." }
+	if data.category == ItemData.ItemCategory.TOOL or data.is_protected_from_sell:
+		return { "ok": false, "message": "Không thể tặng công cụ hoặc vật phẩm kỷ niệm!" }
+	if InventoryManager.count_item(item_id) < 1:
+		return { "ok": false, "message": "Bạn không có %s trong túi đồ." % data.display_name }
+
+	InventoryManager.remove_item(item_id, 1)
+	npc_gifted_today.append(key)
+
+	var favs: Array = spec.get("favorite_items", []) as Array
+	var is_fav: bool = favs.has(item_id)
+	var gain: int = 2 if is_fav else 1
+	var old_hearts: int = get_npc_hearts(npc_id)
+	var new_hearts: int = clampi(old_hearts + gain, 0, MAX_FRIENDSHIP_HEARTS)
+	npc_friendships[key] = new_hearts
+	friendship_changed.emit(npc_id, new_hearts)
+
+	var npc_short: String = String(spec.get("short_name", key))
+	var msg: String = "%s rất thích %s! (+%d Tim • %d/%d)" % [npc_short, data.display_name, gain, new_hearts, MAX_FRIENDSHIP_HEARTS] if is_fav else "%s cảm ơn món quà %s! (+%d Tim • %d/%d)" % [npc_short, data.display_name, gain, new_hearts, MAX_FRIENDSHIP_HEARTS]
+	var extra_ids: Array[StringName] = []
+
+	if old_hearts < FRIENDSHIP_DISCOUNT_HEARTS and new_hearts >= FRIENDSHIP_DISCOUNT_HEARTS:
+		msg += " • Mở khóa giảm giá 15%!"
+		_log_notification(TimeManager.day, TimeManager.get_hour(), "friendship", "Đạt 3 Tim với %s — mở khóa giảm giá 15%%!" % npc_short)
+
+	if new_hearts >= MAX_FRIENDSHIP_HEARTS and not is_keepsake_claimed(npc_id):
+		var ks_res: Dictionary = try_claim_npc_keepsake(npc_id)
+		if bool(ks_res.get("ok", false)):
+			var k_id: StringName = ks_res.get("item_id", &"") as StringName
+			if k_id != &"":
+				extra_ids.append(k_id)
+			msg += " • " + String(ks_res.get("message", ""))
+		else:
+			msg += " • Đạt 5 Tim! Dọn 1 ô túi để nhận Quà Kỷ Niệm."
+
+	return {
+		"ok": true,
+		"is_favorite": is_fav,
+		"hearts": new_hearts,
+		"item_ids": extra_ids,
+		"message": msg,
+	}
+
+
+func buy_lumi_decor(item_id: StringName) -> Dictionary:
+	var offer: Dictionary = {}
+	for entry in LUMI_SHOP_OFFERS:
+		if StringName(entry["item_id"]) == item_id:
+			offer = entry
+			break
+	if offer.is_empty():
+		return { "ok": false, "message": "Lumi không bán món trang trí này." }
+	var price: int = get_discounted_price(&"lumi", int(offer["base_price"]))
+	if InventoryManager.coins < price:
+		return { "ok": false, "message": "Không đủ Xu! Cần %d Xu." % price }
+	if not InventoryManager.can_add_item(item_id, 1):
+		InventoryManager.inventory_full.emit(item_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước." }
+	InventoryManager.add_coins(-price)
+	InventoryManager.add_item(item_id, 1)
+	var d: ItemData = InventoryManager.get_item_data(item_id)
+	var nm: String = d.display_name if d != null else String(item_id)
+	return {
+		"ok": true,
+		"item_id": item_id,
+		"price": price,
+		"message": "Đã mua %s từ Lumi (-%d Xu)!" % [nm, price],
+	}
+
+
+func has_tool_enchantment(enchant_id: StringName) -> bool:
+	return tool_enchantments.has(String(enchant_id))
+
+
+func get_energy_cost_multiplier() -> float:
+	return 0.75 if has_tool_enchantment(&"durable") else 1.0
+
+
+func get_bountiful_bonus_chance() -> float:
+	return 0.20 if has_tool_enchantment(&"bountiful") else 0.0
+
+
+func get_move_speed_multiplier() -> float:
+	return 1.12 if has_tool_enchantment(&"swift") else 1.0
+
+
+func can_enchant_tools(enchant_id: StringName) -> Dictionary:
+	if not TOOL_ENCHANTMENT_SPECS.has(enchant_id):
+		return { "ok": false, "reason": "Bùa công cụ không hợp lệ." }
+	if has_tool_enchantment(enchant_id):
+		return { "ok": false, "reason": "Bạn đã khảm bùa này rồi!" }
+	var spec: Dictionary = TOOL_ENCHANTMENT_SPECS[enchant_id] as Dictionary
+	var coin_cost: int = get_discounted_price(&"bram", int(spec.get("coins", 0)))
+	var missing: Array[String] = []
+	if InventoryManager.coins < coin_cost:
+		missing.append("%d Xu" % coin_cost)
+	var mats: Array = spec.get("materials", []) as Array
+	for m in mats:
+		var mid: StringName = StringName(m["item_id"])
+		var need: int = int(m["count"])
+		var have: int = InventoryManager.count_item(mid)
+		if have < need:
+			var md: ItemData = InventoryManager.get_item_data(mid)
+			var mnm: String = md.display_name if md != null else String(mid)
+			missing.append("%s (%d/%d)" % [mnm, have, need])
+	if not missing.is_empty():
+		return { "ok": false, "reason": "Thiếu: %s" % ", ".join(missing) }
+	return { "ok": true, "reason": "", "coin_cost": coin_cost }
+
+
+func enchant_tools(enchant_id: StringName) -> Dictionary:
+	var chk: Dictionary = can_enchant_tools(enchant_id)
+	if not bool(chk.get("ok", false)):
+		return { "ok": false, "message": String(chk.get("reason", "Không thể khảm bùa.")) }
+	var spec: Dictionary = TOOL_ENCHANTMENT_SPECS[enchant_id] as Dictionary
+	var coin_cost: int = int(chk.get("coin_cost", 0))
+	if coin_cost > 0:
+		InventoryManager.add_coins(-coin_cost)
+	var mats: Array = spec.get("materials", []) as Array
+	for m in mats:
+		InventoryManager.remove_item(StringName(m["item_id"]), int(m["count"]))
+	tool_enchantments.append(String(enchant_id))
+	tool_enchantments_changed.emit()
+	var ename: String = String(spec.get("name", String(enchant_id)))
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "enchant", "Bram đã khảm %s vào bộ công cụ của bạn!" % ename)
+	return {
+		"ok": true,
+		"enchant_id": enchant_id,
+		"message": "Đã khảm %s thành công! (%s)" % [ename, String(spec.get("desc", ""))],
 	}

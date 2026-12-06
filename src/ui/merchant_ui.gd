@@ -5,6 +5,7 @@ extends Control
 ## Tab 1: Sky Orders (3 high-value delivery requests at 1.6x base sell price)
 
 signal feedback_emitted(message: String)
+signal gift_pip_requested()
 
 const SLOT_TEX_NORMAL: Texture2D = preload("res://assets/ui/panels/slot_wood_normal.png")
 const TAB_TEX_ACTIVE: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
@@ -50,6 +51,17 @@ func _ready() -> void:
 		AudioManager.play_sfx(&"ui_click")
 		_select_tab(1)
 	)
+	var tab_row: HBoxContainer = _tab_orders_btn.get_parent() as HBoxContainer
+	if tab_row != null:
+		var gift_btn: Button = Button.new()
+		gift_btn.text = "Tình Bạn"
+		gift_btn.custom_minimum_size = Vector2(78, 24)
+		gift_btn.add_theme_font_size_override("font_size", 10)
+		gift_btn.pressed.connect(func() -> void:
+			close_merchant()
+			gift_pip_requested.emit()
+		)
+		tab_row.add_child(gift_btn)
 
 	InventoryManager.coins_changed.connect(func(_c: int) -> void:
 		if visible:

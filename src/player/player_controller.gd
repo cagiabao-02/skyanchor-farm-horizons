@@ -193,7 +193,11 @@ func _physics_process(delta: float) -> void:
 	_knockback_vel = _knockback_vel.lerp(Vector2.ZERO, clampf(delta * KNOCKBACK_DECAY, 0.0, 1.0))
 	if _knockback_vel.length_squared() < 4.0:
 		_knockback_vel = Vector2.ZERO
-	velocity = input_dir * move_speed + _knockback_vel
+	var eff_speed: float = move_speed
+	var im_spd: Node = get_node_or_null("/root/IslandManager")
+	if im_spd != null and im_spd.has_method("get_move_speed_multiplier"):
+		eff_speed *= float(im_spd.call("get_move_speed_multiplier"))
+	velocity = input_dir * eff_speed + _knockback_vel
 	move_and_slide()
 
 	if input_dir.length_squared() > 0.001:

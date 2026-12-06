@@ -206,6 +206,11 @@ func hit_by_tool(tool_id: StringName, tool_tier: int) -> Dictionary:
 
 	# Final hit: check bag space BEFORE granting drop (GDD Invariant #3)
 	var qty: int = randi_range(drop_min, drop_max)
+	var im_b: Node = get_node_or_null("/root/IslandManager")
+	if im_b != null and im_b.has_method("get_bountiful_bonus_chance"):
+		var b_chance: float = float(im_b.call("get_bountiful_bonus_chance"))
+		if b_chance > 0.0 and randf() < b_chance:
+			qty += 1
 	if not InventoryManager.can_add_item(drop_item_id, qty):
 		InventoryManager.inventory_full.emit(drop_item_id)
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ hoặc về đảo chính." }

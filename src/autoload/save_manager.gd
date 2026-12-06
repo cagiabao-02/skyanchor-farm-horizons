@@ -339,6 +339,10 @@ static func build_snapshot_from_managers(
 			"discovered_sky_creatures": disc_creatures_arr,
 			"cavern_max_floor": int(island_mgr.get("cavern_max_floor")) if island_mgr.get("cavern_max_floor") != null else 0,
 			"cavern_claimed_chests": (island_mgr.cavern_claimed_chests as Array).duplicate(true) if island_mgr.get("cavern_claimed_chests") is Array else [],
+			"npc_friendships": (island_mgr.npc_friendships as Dictionary).duplicate(true) if island_mgr.get("npc_friendships") is Dictionary else {},
+			"npc_gifted_today": (island_mgr.npc_gifted_today as Array).duplicate(true) if island_mgr.get("npc_gifted_today") is Array else [],
+			"npc_keepsakes_claimed": (island_mgr.npc_keepsakes_claimed as Array).duplicate(true) if island_mgr.get("npc_keepsakes_claimed") is Array else [],
+			"tool_enchantments": (island_mgr.tool_enchantments as Array).duplicate(true) if island_mgr.get("tool_enchantments") is Array else [],
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -523,6 +527,41 @@ static func apply_snapshot_to_managers(
 					island_mgr.cavern_claimed_chests.append(fl_i)
 		if island_mgr.has_signal("cavern_state_changed"):
 			island_mgr.cavern_state_changed.emit()
+
+	if island_mgr.get("npc_friendships") is Dictionary:
+		island_mgr.npc_friendships.clear()
+		var raw_fr: Variant = world_d.get("npc_friendships", {})
+		if raw_fr is Dictionary:
+			for nk in (raw_fr as Dictionary).keys():
+				island_mgr.npc_friendships[String(nk)] = clampi(int((raw_fr as Dictionary)[nk]), 0, 5)
+	if island_mgr.get("npc_gifted_today") is Array:
+		island_mgr.npc_gifted_today.clear()
+		var raw_gt: Variant = world_d.get("npc_gifted_today", [])
+		if raw_gt is Array:
+			for gv in raw_gt:
+				var gs: String = String(gv)
+				if not gs.is_empty() and not island_mgr.npc_gifted_today.has(gs):
+					island_mgr.npc_gifted_today.append(gs)
+	if island_mgr.get("npc_keepsakes_claimed") is Array:
+		island_mgr.npc_keepsakes_claimed.clear()
+		var raw_ks: Variant = world_d.get("npc_keepsakes_claimed", [])
+		if raw_ks is Array:
+			for kv in raw_ks:
+				var kstr: String = String(kv)
+				if not kstr.is_empty() and not island_mgr.npc_keepsakes_claimed.has(kstr):
+					island_mgr.npc_keepsakes_claimed.append(kstr)
+	if island_mgr.get("tool_enchantments") is Array:
+		island_mgr.tool_enchantments.clear()
+		var raw_enc: Variant = world_d.get("tool_enchantments", [])
+		if raw_enc is Array:
+			for ev in raw_enc:
+				var es: String = String(ev)
+				if not es.is_empty() and not island_mgr.tool_enchantments.has(es):
+					island_mgr.tool_enchantments.append(es)
+	if island_mgr.has_signal("visitor_state_changed"):
+		island_mgr.visitor_state_changed.emit()
+	if island_mgr.has_signal("tool_enchantments_changed"):
+		island_mgr.tool_enchantments_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

@@ -87,10 +87,16 @@ var _control_lock_count: int = 0
 func consume_energy(amount: int) -> bool:
 	if amount <= 0:
 		return true
-	if energy < amount:
+	var effective_amount: int = amount
+	var im: Node = get_node_or_null("/root/IslandManager")
+	if im != null and im.has_method("get_energy_cost_multiplier"):
+		var mult: float = float(im.call("get_energy_cost_multiplier"))
+		if mult < 0.999:
+			effective_amount = maxi(1, int(round(float(amount) * mult)))
+	if energy < effective_amount:
 		energy_depleted.emit()
 		return false
-	energy = maxi(0, energy - amount)
+	energy = maxi(0, energy - effective_amount)
 	energy_changed.emit(energy, max_energy)
 	return true
 

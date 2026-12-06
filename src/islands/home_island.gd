@@ -43,8 +43,8 @@ const BRIDGE_SPECS: Dictionary = {
 		"dest_name": "Đảo Phía Nam",
 		"target_instance_id": "home_south_garden",
 		"min_balloon_tier": 2,
-		"ingredients": { &"material_wood": 45, &"material_stone": 30, &"bar_iron": 5 },
-		"coins": 350,
+		"ingredients": { &"material_wood": 135, &"material_stone": 90, &"bar_iron": 15 },
+		"coins": 1050,
 		"world_pos": Vector2(224.0, 288.0),
 	},
 }
@@ -518,27 +518,6 @@ func _build_props_and_interactables() -> void:
 	shop_hut.interacted.connect(_on_prop_interacted)
 	_entities.add_child(shop_hut)
 
-	# 1c. Cloud Cavern Entrance (10-Floor Expedition) at northeast rocky edge
-	var cavern_prop: InteractableProp = InteractableProp.new()
-	cavern_prop.name = "CloudCavernEntrance"
-	cavern_prop.prop_id = &"cavern_entrance"
-	cavern_prop.prompt_text = "[Chuột phải] Bước vào Cổng Tháp Mây Cổ (10 Tầng)"
-	cavern_prop.footprint_size = Vector2i(2, 2)
-	cavern_prop.position = GridConstants.cell_to_world_center(CAVERN_ENTRANCE_CELL)
-	var cav_spr: Sprite2D = Sprite2D.new()
-	cav_spr.texture = CAVERN_ENTRANCE_TEX
-	cav_spr.offset = Vector2(0, -6)
-	cav_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	cavern_prop.add_child(cav_spr)
-	var cav_col: CollisionShape2D = CollisionShape2D.new()
-	var cav_shp: RectangleShape2D = RectangleShape2D.new()
-	cav_shp.size = Vector2(26, 16)
-	cav_col.shape = cav_shp
-	cav_col.position = Vector2(0, -2)
-	cavern_prop.add_child(cav_col)
-	cavern_prop.interacted.connect(_on_prop_interacted)
-	_entities.add_child(cavern_prop)
-
 	# 2. East Balloon Dock Pier
 	var pier_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
 	var pier_sprite: Sprite2D = Sprite2D.new()
@@ -821,7 +800,7 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 				continue
 			if cx >= 11 and cx <= 15 and cy >= 1 and cy <= 5:
 				continue
-			if cx >= 17 and cx <= 25 and cy >= 1 and cy <= 5:
+			if cx >= 17 and cx <= 20 and cy >= 2 and cy <= 5:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue

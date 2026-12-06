@@ -21,7 +21,7 @@ var _sb_selected: StyleBoxTexture = null
 
 func _ready() -> void:
 	visible = false
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_sb_normal = _make_box(BTN_TEX_NORMAL, 6.0, 5.0)
 	_sb_selected = _make_box(BTN_TEX_SELECTED, 6.0, 5.0)
@@ -44,13 +44,13 @@ func _make_box(tex: Texture2D, mh: float, mv: float) -> StyleBoxTexture:
 
 func _build_ui() -> void:
 	_dimmer = ColorRect.new()
-	_dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dimmer.color = Color(0.06, 0.08, 0.14, 0.58)
 	_dimmer.gui_input.connect(_on_backdrop_input)
 	add_child(_dimmer)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 

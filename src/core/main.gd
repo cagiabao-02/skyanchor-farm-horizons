@@ -355,6 +355,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		expansion.crafting_requested.connect(func(st: RecipeData.StationType) -> void: _crafting_ui.open_station(st))
 		expansion.fishing_requested.connect(func() -> void: _fishing_ui.start_fishing(false))
 		expansion.bridge_travel_requested.connect(_on_bridge_travel_requested)
+		expansion.cavern_entrance_requested.connect(func() -> void:
+			if _cavern_elevator_ui != null:
+				_cavern_elevator_ui.open_panel()
+		)
 		_current_island_node = expansion
 		GameManager.current_island_id = instance_id
 		_weather_overlay.set_indoor_suppressed(false)
@@ -1445,12 +1449,12 @@ func _on_exit_cavern_requested() -> void:
 	var t_out: Tween = create_tween()
 	t_out.tween_property(_fade_overlay, "color:a", 1.0, 0.16)
 	await t_out.finished
-	_load_island_instance(IslandManager.HOME_INSTANCE_ID)
-	if _current_island_node is HomeIsland:
-		(_current_island_node as HomeIsland).move_player_to_entry(&"cavern_entrance")
+	_load_island_instance("home_south_garden")
+	if _current_island_node is HomeExpansionIsland:
+		(_current_island_node as HomeExpansionIsland).move_player_to_portal_entry()
 	var t_in: Tween = create_tween()
 	t_in.tween_property(_fade_overlay, "color:a", 0.0, 0.18)
 	await t_in.finished
 	GameManager.pop_control_lock()
 	_is_traveling = false
-	_on_feedback_emitted("Đã dịch chuyển trở về Đảo Nhà an toàn!")
+	_on_feedback_emitted("Đã dịch chuyển trở về Đảo Phía Nam an toàn!")

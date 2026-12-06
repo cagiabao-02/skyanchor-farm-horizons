@@ -67,12 +67,21 @@ func run() -> Dictionary:
 	var dup_shift: Dictionary = ism.call("set_altitude_layer", 2) as Dictionary
 	_assert(not bool(dup_shift.get("ok", true)), "Switching to already-active layer should be rejected")
 
-	# 4. Switch to Mist Layer (1,000m) & verify moisture bonus
+	# 4. Switch to Mist Layer (1,000m) & verify moisture + artisan + passive energy bonuses
 	var to_mist: Dictionary = ism.call("set_altitude_layer", 0) as Dictionary
 	_assert(bool(to_mist.get("ok", false)), "Switching to Mist layer should succeed")
 	_assert(int(ism.call("get_altitude_meters")) == 1000, "Mist layer should be 1000m")
 	_assert(is_equal_approx(float(ism.call("get_overnight_mist_moisture_chance")), 0.50), "Mist layer should grant 50% overnight soil moisture")
+	_assert(is_equal_approx(float(ism.call("get_altitude_artisan_speed_multiplier")), 1.30), "Mist layer should grant +30% artisan speed")
+	_assert(is_equal_approx(float(ism.call("get_altitude_passive_energy_multiplier")), 2.0), "Mist layer should grant 2x passive energy regen")
 	_assert(is_equal_approx(float(ism.call("get_aurora_astral_harvest_chance")), 0.0), "Mist layer should have 0% Astral Dew chance")
+
+	# 4b. Switch to Sunwind Layer (2,500m) & verify animal double-drop + sun crop growth bonuses
+	var to_sun: Dictionary = ism.call("set_altitude_layer", 1) as Dictionary
+	_assert(bool(to_sun.get("ok", false)), "Switching to Sunwind layer should succeed")
+	_assert(is_equal_approx(float(ism.call("get_altitude_animal_double_bonus")), 0.50), "Sunwind layer should grant +50% animal double drop bonus")
+	_assert(is_equal_approx(float(ism.call("get_altitude_sun_growth_bonus_chance")), 0.25), "Sunwind layer should grant 25% double crop growth chance")
+	_assert(is_equal_approx(float(ism.call("get_altitude_artisan_speed_multiplier")), 1.0), "Sunwind layer should have 1.0 artisan speed")
 
 	# 5. SaveManager JSON v1 round-trip
 	ism.call("set_altitude_layer", 2)

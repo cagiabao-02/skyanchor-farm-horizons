@@ -80,6 +80,8 @@ var _skyheart_transition: SkyheartTransitionOverlay = null
 var _wardrobe_ui: WardrobeUI = null
 var _cavern_elevator_ui: CavernElevatorUI = null
 var _visitor_ui: VisitorUI = null
+var _startup_splash: StartupSplashOverlay = null
+var _new_game_intro: NewGameIntroOverlay = null
 var _synergy_hud_panel: PanelContainer = null
 var _synergy_hud_row: HBoxContainer = null
 const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
@@ -201,6 +203,13 @@ func _ready() -> void:
 	_visitor_ui.name = "VisitorUI"
 	_visitor_ui.feedback_emitted.connect(_on_feedback_emitted)
 	$UI.add_child(_visitor_ui)
+	_new_game_intro = NewGameIntroOverlay.new()
+	_new_game_intro.name = "NewGameIntroOverlay"
+	_new_game_intro.intro_finished.connect(_on_new_game_intro_finished)
+	$UI.add_child(_new_game_intro)
+	_startup_splash = StartupSplashOverlay.new()
+	_startup_splash.name = "StartupSplashOverlay"
+	$UI.add_child(_startup_splash)
 	if _merchant_ui.has_signal("gift_pip_requested"):
 		_merchant_ui.gift_pip_requested.connect(func() -> void:
 			if _visitor_ui != null:
@@ -224,6 +233,8 @@ func _ready() -> void:
 	_refresh_status_hud()
 	_update_daylight()
 	_open_title_screen()
+	if _startup_splash != null:
+		_startup_splash.start_splash()
 
 
 func _apply_mobile_hud_sizing() -> void:
@@ -645,7 +656,9 @@ func _on_time_changed(_day: int, _hour: int, _minute: int) -> void:
 
 func _on_hour_changed(_day: int, hour: int) -> void:
 	if hour != TimeManager.START_HOUR and GameManager.energy < GameManager.max_energy:
-		GameManager.add_energy(2)
+		var regen_mult: float = IslandManager.get_altitude_passive_energy_multiplier() if IslandManager != null else 1.0
+		var regen_amt: int = maxi(2, int(round(2.0 * regen_mult)))
+		GameManager.add_energy(regen_amt)
 
 
 func _on_coins_changed(_amount: int) -> void:
@@ -1162,8 +1175,17 @@ func _execute_new_game() -> void:
 	_load_island_instance(IslandManager.HOME_INSTANCE_ID, false, true)
 	_refresh_status_hud()
 	_update_daylight()
-	_open_welcome_overlay()
-	_on_feedback_emitted("Đã bắt đầu lượt chơi mới từ Ngày 1!")
+	if _new_game_intro != null:
+		_new_game_intro.start_intro(GameManager.farm_name)
+	else:
+		_open_welcome_overlay()
+		_on_feedback_emitted("Đã bắt đầu lượt chơi mới từ Ngày 1!")
+
+
+func _on_new_game_intro_finished() -> void:
+	if not IslandManager.unlock_flags.has(&"seen_welcome_letter"):
+		IslandManager.unlock_flags.append(&"seen_welcome_letter")
+	_on_feedback_emitted("Chào mừng bạn đến với %s — Ngày 1 bắt đầu!" % GameManager.farm_name)
 
 
 func _on_bridge_repair_requested(bridge_key: StringName, spec: Dictionary) -> void:

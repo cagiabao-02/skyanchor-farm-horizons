@@ -242,7 +242,14 @@ func _on_day_started(_new_day: int) -> void:
 			plots.erase(cell)
 			continue
 		var crop_data: CropData = InventoryManager.get_crop_data(plot.crop_id) if plot.has_crop() else null
+		var was_watered: bool = plot.watered
 		plot.advance_day(crop_data)
+		if was_watered and plot.has_crop() and crop_data != null and not plot.is_mature(crop_data) and IslandManager != null and IslandManager.get_altitude_sun_growth_bonus_chance() > 0.0:
+			var sun_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			sun_rng.seed = int(TimeManager.day * 5413 + cell.x * 97 + cell.y * 53)
+			if sun_rng.randf() < IslandManager.get_altitude_sun_growth_bonus_chance():
+				plot.watered = true
+				plot.advance_day(crop_data)
 		if not plot.tilled:
 			plots.erase(cell)
 			_refresh_cell_visual(cell)

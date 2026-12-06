@@ -596,12 +596,12 @@ func _build_props_and_interactables() -> void:
 	if not IslandManager.merchant_state_changed.is_connected(_refresh_merchant_presence):
 		IslandManager.merchant_state_changed.connect(_refresh_merchant_presence)
 
-	# 2b2. P19 Sky Port Visitors: Lumi (Cloud Painter, every 4 days) & Bram (Sky Blacksmith, every 5 days)
+	# 2b2. P19 Sky Port Visitors lined up horizontally with Tí Mây (23,7) & Pip (25,7) on row y=7
 	_lumi_prop = _create_visitor_prop(
 		"SkyPainterLumi",
 		&"visitor_lumi",
 		"[Chuột phải] Nói chuyện với Lumi — Họa Sĩ Mây",
-		GridConstants.cell_to_world_center(Vector2i(22, 10)),
+		GridConstants.cell_to_world_center(Vector2i(21, 7)),
 		LUMI_TEXTURE
 	)
 	_lumi_sprite = _lumi_prop.get_node_or_null("VisitorSprite") as Sprite2D
@@ -611,7 +611,7 @@ func _build_props_and_interactables() -> void:
 		"SkyBlacksmithBram",
 		&"visitor_bram",
 		"[Chuột phải] Nói chuyện với Bram — Thợ Rèn Bầu Trời",
-		GridConstants.cell_to_world_center(Vector2i(21, 8)),
+		GridConstants.cell_to_world_center(Vector2i(19, 7)),
 		BRAM_TEXTURE
 	)
 	_bram_sprite = _bram_prop.get_node_or_null("VisitorSprite") as Sprite2D
@@ -728,7 +728,7 @@ func _build_props_and_interactables() -> void:
 		{ "id": "home_stone_02", "cell": Vector2i(7, 7), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_03", "cell": Vector2i(11, 9), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_04", "cell": Vector2i(17, 8), "kind": ResourceNode.NodeKind.STONE },
-		{ "id": "home_stone_05", "cell": Vector2i(21, 6), "kind": ResourceNode.NodeKind.STONE },
+		{ "id": "home_stone_05", "cell": Vector2i(15, 6), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_06", "cell": Vector2i(9, 15), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_07", "cell": Vector2i(5, 12), "kind": ResourceNode.NodeKind.STONE },
 		{ "id": "home_stone_08", "cell": Vector2i(17, 13), "kind": ResourceNode.NodeKind.STONE },
@@ -836,6 +836,9 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 			if cx >= 11 and cx <= 15 and cy >= 1 and cy <= 5:
 				continue
 			if cx >= 17 and cx <= 20 and cy >= 2 and cy <= 5:
+				continue
+			# Keep East Sky Port NPC row (Bram 19,7 / Lumi 21,7 / Ti May 23,7 / Pip 25,7) clear of trees/rocks
+			if cx >= 18 and cx <= 26 and cy >= 6 and cy <= 9:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue

@@ -9,10 +9,10 @@ const PANEL_WOOD_TEX: Texture2D = preload("res://assets/ui/panels/panel_wood_mai
 const BTN_LIGHT_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
 const BTN_MED_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
 const BALLOON_TEX: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
-const HOUSE_TEX: Texture2D = preload("res://assets/sprites/buildings/small_house.png")
-const SKYHEART_TEX: Texture2D = preload("res://assets/sprites/props/skyheart_core.png")
 const LETTER_TEX: Texture2D = preload("res://assets/ui/icons/icon_menu_letter.png")
-const PLAYER_TEX: Texture2D = preload("res://assets/sprites/player/player_walk_48x48.png")
+const SLIDE3_TEX: Texture2D = preload("res://assets/ui/intro/slide3_home_island.png")
+const SLIDE4_TEX: Texture2D = preload("res://assets/ui/intro/slide4_horizons.png")
+const CLOUD_PUFF_TEX: Texture2D = preload("res://assets/ui/intro/cloud_puff.png")
 
 const TYPE_SPEED: float = 44.0 # characters per second
 
@@ -35,7 +35,7 @@ var _next_btn: Button = null
 var _skip_btn: Button = null
 
 # Animated actor refs per slide
-var _clouds: Array[ColorRect] = []
+var _clouds: Array[TextureRect] = []
 var _stars: Array[ColorRect] = []
 var _main_actor: TextureRect = null
 var _secondary_actor: TextureRect = null
@@ -296,107 +296,31 @@ func _build_stage_for_slide(slide_id: String) -> void:
 		_main_base_pos = _main_actor.position
 
 	elif slide_id == "home_island":
-		_add_stage_clouds(Color(0.97, 0.98, 0.96, 0.78))
-		# Mini floating grassy island silhouette
-		var dirt: ColorRect = ColorRect.new()
-		dirt.position = Vector2(106, 78)
-		dirt.size = Vector2(160, 14)
-		dirt.color = Color(0.62, 0.44, 0.34, 1.0)
-		_stage_actors.add_child(dirt)
-
-		var grass: ColorRect = ColorRect.new()
-		grass.position = Vector2(96, 66)
-		grass.size = Vector2(180, 14)
-		grass.color = Color(0.65, 0.77, 0.42, 1.0)
-		_stage_actors.add_child(grass)
-
-		# Single Small Cottage cropped cleanly from small_house.png (64x64 region)
-		var house_atlas: AtlasTexture = AtlasTexture.new()
-		house_atlas.atlas = HOUSE_TEX
-		house_atlas.region = Rect2(64.0, 128.0, 64.0, 64.0)
-		var house_rect: TextureRect = TextureRect.new()
-		house_rect.texture = house_atlas
-		house_rect.position = Vector2(118, 18)
-		house_rect.size = Vector2(56, 56)
-		house_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		house_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		house_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_stage_actors.add_child(house_rect)
-
-		# Awakened Skyheart Core pillar cleanly beside the house
-		var core_atlas: AtlasTexture = AtlasTexture.new()
-		core_atlas.atlas = SKYHEART_TEX
-		core_atlas.region = Rect2(32.0, 0.0, 32.0, 48.0)
-		_secondary_actor = TextureRect.new()
-		_secondary_actor.texture = core_atlas
-		_secondary_actor.position = Vector2(214, 24)
-		_secondary_actor.size = Vector2(30, 45)
-		_secondary_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_secondary_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_secondary_actor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_stage_actors.add_child(_secondary_actor)
+		var bg_rect: TextureRect = TextureRect.new()
+		bg_rect.texture = SLIDE3_TEX
+		bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_stage_actors.add_child(bg_rect)
+		_add_stage_clouds(Color(1.0, 1.0, 1.0, 0.42), 2)
 
 	elif slide_id == "horizons":
-		_add_stage_clouds(Color(0.99, 0.97, 0.92, 0.80))
-		# Distant drifting islands on the horizon
-		for d_spec in [
-			{ "pos": Vector2(42, 62), "w": 44 },
-			{ "pos": Vector2(286, 54), "w": 52 },
-		]:
-			var dw: float = float(d_spec["w"])
-			var dp: Vector2 = d_spec["pos"] as Vector2
-			var isl_g: ColorRect = ColorRect.new()
-			isl_g.position = dp
-			isl_g.size = Vector2(dw, 7)
-			isl_g.color = Color(0.56, 0.73, 0.48, 0.92)
-			_stage_actors.add_child(isl_g)
-			var isl_d: ColorRect = ColorRect.new()
-			isl_d.position = dp + Vector2(6, 7)
-			isl_d.size = Vector2(dw - 12, 6)
-			isl_d.color = Color(0.58, 0.45, 0.38, 0.88)
-			_stage_actors.add_child(isl_d)
-
-		# Foreground grassy ledge + wooden pier + player standing firmly on pier + moored hot-air balloon
-		var pier_post_l: ColorRect = ColorRect.new()
-		pier_post_l.position = Vector2(138, 84)
-		pier_post_l.size = Vector2(6, 12)
-		pier_post_l.color = Color(0.56, 0.38, 0.28, 1.0)
-		_stage_actors.add_child(pier_post_l)
-		var pier_post_r: ColorRect = ColorRect.new()
-		pier_post_r.position = Vector2(228, 84)
-		pier_post_r.size = Vector2(6, 12)
-		pier_post_r.color = Color(0.56, 0.38, 0.28, 1.0)
-		_stage_actors.add_child(pier_post_r)
-
-		var pier: ColorRect = ColorRect.new()
-		pier.position = Vector2(128, 76)
-		pier.size = Vector2(116, 10)
-		pier.color = Color(0.74, 0.52, 0.36, 1.0)
-		_stage_actors.add_child(pier)
-		var pier_hi: ColorRect = ColorRect.new()
-		pier_hi.position = Vector2(128, 76)
-		pier_hi.size = Vector2(116, 2)
-		pier_hi.color = Color(0.86, 0.66, 0.46, 1.0)
-		_stage_actors.add_child(pier_hi)
-
-		var p_atlas: AtlasTexture = AtlasTexture.new()
-		p_atlas.atlas = PLAYER_TEX
-		p_atlas.region = Rect2(0.0, 0.0, 48.0, 48.0)
-		var player_rect: TextureRect = TextureRect.new()
-		player_rect.texture = p_atlas
-		player_rect.position = Vector2(146, 48)
-		player_rect.size = Vector2(42, 42)
-		player_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		player_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		player_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_stage_actors.add_child(player_rect)
+		var bg_rect: TextureRect = TextureRect.new()
+		bg_rect.texture = SLIDE4_TEX
+		bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_stage_actors.add_child(bg_rect)
+		_add_stage_clouds(Color(1.0, 0.98, 0.94, 0.36), 2)
 
 		_balloon_atlas = AtlasTexture.new()
 		_balloon_atlas.atlas = BALLOON_TEX
 		_balloon_atlas.region = Rect2(0.0, 0.0, float(BALLOON_TEX.get_width()) * 0.5, float(BALLOON_TEX.get_height()))
 		_main_actor = TextureRect.new()
 		_main_actor.texture = _balloon_atlas
-		_main_actor.position = Vector2(204, 24)
+		_main_actor.position = Vector2(228, 12)
 		_main_actor.size = Vector2(54, 54)
 		_main_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_main_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -405,18 +329,23 @@ func _build_stage_for_slide(slide_id: String) -> void:
 		_main_base_pos = _main_actor.position
 
 
-func _add_stage_clouds(col: Color) -> void:
+func _add_stage_clouds(col: Color, count: int = 4) -> void:
 	var specs: Array[Dictionary] = [
-		{ "pos": Vector2(18, 16), "size": Vector2(56, 12) },
-		{ "pos": Vector2(164, 10), "size": Vector2(72, 13) },
-		{ "pos": Vector2(292, 24), "size": Vector2(60, 12) },
-		{ "pos": Vector2(64, 84), "size": Vector2(84, 14) },
+		{ "pos": Vector2(16, 12), "size": Vector2(56, 26) },
+		{ "pos": Vector2(268, 18), "size": Vector2(52, 24) },
+		{ "pos": Vector2(142, 6), "size": Vector2(62, 28) },
+		{ "pos": Vector2(58, 72), "size": Vector2(68, 30) },
 	]
-	for sp in specs:
-		var cl: ColorRect = ColorRect.new()
+	for i in range(mini(count, specs.size())):
+		var sp: Dictionary = specs[i]
+		var cl: TextureRect = TextureRect.new()
+		cl.texture = CLOUD_PUFF_TEX
 		cl.position = sp["pos"] as Vector2
 		cl.size = sp["size"] as Vector2
-		cl.color = col
+		cl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cl.modulate = col
 		_stage_actors.add_child(cl)
 		_clouds.append(cl)
 
@@ -433,7 +362,7 @@ func _process(delta: float) -> void:
 
 	# Animate clouds
 	for i in range(_clouds.size()):
-		var cl: ColorRect = _clouds[i]
+		var cl: TextureRect = _clouds[i]
 		cl.position.x += (10.0 + float(i % 3) * 4.5) * delta
 		if cl.position.x > 390.0:
 			cl.position.x = -cl.size.x - 10.0

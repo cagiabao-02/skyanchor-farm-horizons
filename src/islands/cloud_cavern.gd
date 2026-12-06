@@ -55,7 +55,7 @@ func _ready() -> void:
 
 	_player.global_position = GridConstants.cell_to_world_center(Vector2i(3, 3))
 	_player.tool_action_triggered.connect(_on_player_tool_action)
-	_player.sword_swing_hit.connect(_on_player_sword_swing_hit)
+	# Note: SkyMonster joins group "enemy" and is damaged directly by PlayerController.play_sword_attack().
 
 	_tile_targeter.set_player(_player)
 	_tile_targeter.hovered_prompt_changed.connect(func(text: String) -> void: prompt_changed.emit(text))
@@ -437,18 +437,6 @@ func _on_player_tool_action(tool_id: StringName, target_cell: Vector2i) -> void:
 	if not msg.is_empty():
 		var empty_ids: Array[StringName] = []
 		feedback_emitted.emit(msg, empty_ids)
-
-
-func _on_player_sword_swing_hit(origin: Vector2, aim_dir: Vector2, damage: int, knockback: float, reach: float) -> void:
-	for child in _entities.get_children():
-		if child is SkyMonster:
-			var mon: SkyMonster = child as SkyMonster
-			var to_mon: Vector2 = mon.global_position - origin
-			var dist: float = to_mon.length()
-			if dist <= reach + 10.0:
-				var dot_val: float = aim_dir.dot(to_mon.normalized()) if dist > 0.01 else 1.0
-				if dot_val >= 0.2:
-					mon.take_hit(damage, aim_dir * knockback)
 
 
 func _on_resource_interact_requested(target_cell: Vector2i) -> void:

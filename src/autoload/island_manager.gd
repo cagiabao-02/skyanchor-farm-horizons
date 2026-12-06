@@ -5,6 +5,9 @@ extends Node
 const ISLANDS_DIR: String = "res://data/islands"
 const HOME_INSTANCE_ID: String = "home"
 const COTTAGE_INSTANCE_ID: String = "home_cottage"
+const CAVERN_INSTANCE_ID: String = "cloud_cavern"
+const CAVERN_MAX_FLOORS: int = 10
+const CAVERN_ELEVATOR_FLOORS: Array[int] = [1, 5, 10]
 const HOME_DATA_ID: StringName = &"home_island"
 const SPAWN_HOUR: int = 7
 const ACCESSIBLE_HOUR: int = 8
@@ -131,6 +134,7 @@ signal altitude_changed(old_layer: int, new_layer: int)
 signal skyheart_unlocked_changed(unlocked: bool)
 signal conduit_links_changed()
 signal sky_creatures_changed()
+signal cavern_state_changed()
 
 const SKY_CREATURE_SPECS: Dictionary = {
 	"cloud_jelly": {
@@ -206,6 +210,9 @@ var skyheart_unlocked: bool = false
 var conduit_linked_islands: Array[String] = []
 var sky_creatures: Array[Dictionary] = []
 var discovered_sky_creatures: Array[String] = []
+var cavern_max_floor: int = 0
+var cavern_current_floor: int = 1
+var cavern_claimed_chests: Array[int] = []
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -289,6 +296,10 @@ func is_home_expansion_id(instance_id: String) -> bool:
 
 func is_cottage_id(instance_id: String) -> bool:
 	return instance_id == COTTAGE_INSTANCE_ID
+
+
+func is_cavern_id(instance_id: String) -> bool:
+	return instance_id == CAVERN_INSTANCE_ID
 
 
 func get_or_create_cottage_instance() -> IslandInstance:
@@ -377,6 +388,9 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	conduit_linked_islands.clear()
 	sky_creatures.clear()
 	discovered_sky_creatures.clear()
+	cavern_max_floor = 0
+	cavern_current_floor = 1
+	cavern_claimed_chests.clear()
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
@@ -385,6 +399,7 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	skyheart_unlocked_changed.emit(false)
 	conduit_links_changed.emit()
 	sky_creatures_changed.emit()
+	cavern_state_changed.emit()
 	if is_inside_tree():
 		var qm_rst: Node = get_node_or_null("/root/QuestManager")
 		if qm_rst != null and qm_rst.has_method("reset_quests"):
@@ -1639,3 +1654,100 @@ func interact_sky_creature(uid: String, held_item_id: StringName = &"", held_slo
 				"message": "Chậu đất trên mai %s đang trống — hãy cầm Hạt giống rồi Click phải để trồng (lớn nhanh x2)!" % cname,
 			}
 	return { "ok": false, "message": "Không tìm thấy sinh vật mây." }
+
+
+# --- P18: Cloud Cavern Expedition (Hầm Mỏ Khí Quyển 10 Tầng) ---
+
+func get_cavern_floor_seed(day: int, floor_num: int) -> int:
+	return int(world_seed) ^ int(day * 31337) ^ int(floor_num * 9973)
+
+
+func get_unlocked_elevator_floors() -> Array[int]:
+	var out: Array[int] = [1]
+	if cavern_max_floor >= 5:
+		out.append(5)
+	if cavern_max_floor >= 10:
+		out.append(10)
+	return out
+
+
+func can_enter_cavern_floor(floor_num: int, from_ladder: bool = false) -> Dictionary:
+	if floor_num < 1 or floor_num > CAVERN_MAX_FLOORS:
+		return { "ok": false, "reason": "Tầng hầm mỏ không hợp lệ (1–%d)." % CAVERN_MAX_FLOORS }
+	if from_ladder:
+		return { "ok": true, "reason": "" }
+	if floor_num == 1:
+		return { "ok": true, "reason": "" }
+	if floor_num in CAVERN_ELEVATOR_FLOORS and cavern_max_floor >= floor_num:
+		return { "ok": true, "reason": "" }
+	return { "ok": false, "reason": "Hãy thám hiểm tới Tầng %d để mở khóa Thang Máy Mây!" % floor_num }
+
+
+func record_cavern_floor_reached(floor_num: int) -> bool:
+	var clamped: int = clampi(floor_num, 1, CAVERN_MAX_FLOORS)
+	cavern_current_floor = clamped
+	if clamped > cavern_max_floor:
+		var old_max: int = cavern_max_floor
+		cavern_max_floor = clamped
+		if old_max < 5 and cavern_max_floor >= 5:
+			_log_notification(TimeManager.day, TimeManager.get_hour(), "cavern", "Đã mở khóa Thang Máy Mây Tầng 5 trong Hầm Mỏ Khí Quyển!")
+		elif old_max < 10 and cavern_max_floor >= 10:
+			_log_notification(TimeManager.day, TimeManager.get_hour(), "cavern", "Chinh phục Tầng 10! Đã mở khóa Thang Máy Mây Tầng 10!")
+		cavern_state_changed.emit()
+		return true
+	cavern_state_changed.emit()
+	return false
+
+
+func is_cavern_chest_claimed(floor_num: int) -> bool:
+	return cavern_claimed_chests.has(floor_num)
+
+
+func claim_cavern_milestone_chest(floor_num: int) -> Dictionary:
+	if floor_num != 5 and floor_num != 10:
+		return { "ok": false, "message": "Tầng này không có Rương Báu mốc." }
+	if is_cavern_chest_claimed(floor_num):
+		return { "ok": false, "message": "Rương Báu Tầng %d đã được mở rồi!" % floor_num }
+
+	var rewards: Array[Dictionary] = []
+	var bonus_coins: int = 0
+	if floor_num == 5:
+		rewards = [
+			{ "item_id": &"ore_thunder_shard", "count": 3 },
+			{ "item_id": &"bar_gold", "count": 2 },
+		]
+		bonus_coins = 250
+	else:
+		rewards = [
+			{ "item_id": &"ore_celestial_jade", "count": 3 },
+			{ "item_id": &"ore_thunder_shard", "count": 2 },
+		]
+		bonus_coins = 600
+
+	for r in rewards:
+		var iid: StringName = r["item_id"] as StringName
+		var cnt: int = int(r["count"])
+		if not InventoryManager.can_add_item(iid, cnt):
+			InventoryManager.inventory_full.emit(iid)
+			return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi mở Rương Báu Tầng %d." % floor_num }
+
+	var parts: Array[String] = []
+	var gained_ids: Array[StringName] = []
+	for r in rewards:
+		var iid: StringName = r["item_id"] as StringName
+		var cnt: int = int(r["count"])
+		InventoryManager.add_item(iid, cnt)
+		gained_ids.append(iid)
+		var d: ItemData = InventoryManager.get_item_data(iid)
+		parts.append("+%d %s" % [cnt, d.display_name if d != null else String(iid)])
+	if bonus_coins > 0:
+		InventoryManager.add_coins(bonus_coins)
+		parts.append("+%d Xu" % bonus_coins)
+
+	cavern_claimed_chests.append(floor_num)
+	cavern_state_changed.emit()
+	return {
+		"ok": true,
+		"item_ids": gained_ids,
+		"message": "Mở Rương Báu Tầng %d: %s!" % [floor_num, ", ".join(parts)],
+	}

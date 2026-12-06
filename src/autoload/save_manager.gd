@@ -337,6 +337,8 @@ static func build_snapshot_from_managers(
 			"conduit_linked_islands": conduit_arr,
 			"sky_creatures": (island_mgr.sky_creatures as Array).duplicate(true) if island_mgr.get("sky_creatures") is Array else [],
 			"discovered_sky_creatures": disc_creatures_arr,
+			"cavern_max_floor": int(island_mgr.get("cavern_max_floor")) if island_mgr.get("cavern_max_floor") != null else 0,
+			"cavern_claimed_chests": (island_mgr.cavern_claimed_chests as Array).duplicate(true) if island_mgr.get("cavern_claimed_chests") is Array else [],
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -508,6 +510,19 @@ static func apply_snapshot_to_managers(
 					island_mgr.record_sky_creature_discovered(String((c as Dictionary).get("species", "")))
 		if island_mgr.has_signal("sky_creatures_changed"):
 			island_mgr.sky_creatures_changed.emit()
+
+	if island_mgr.get("cavern_max_floor") != null:
+		island_mgr.set("cavern_max_floor", clampi(int(world_d.get("cavern_max_floor", 0)), 0, 10))
+	if island_mgr.get("cavern_claimed_chests") is Array:
+		island_mgr.cavern_claimed_chests.clear()
+		var raw_cch: Variant = world_d.get("cavern_claimed_chests", [])
+		if raw_cch is Array:
+			for fl_v in raw_cch:
+				var fl_i: int = int(fl_v)
+				if not island_mgr.cavern_claimed_chests.has(fl_i):
+					island_mgr.cavern_claimed_chests.append(fl_i)
+		if island_mgr.has_signal("cavern_state_changed"):
+			island_mgr.cavern_state_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

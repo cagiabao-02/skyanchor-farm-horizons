@@ -7,6 +7,7 @@ extends Node
 const HOME_ISLAND_SCENE: PackedScene = preload("res://scenes/islands/home_island.tscn")
 const HOME_EXPANSION_SCENE: PackedScene = preload("res://scenes/islands/home_expansion_island.tscn")
 const COTTAGE_INTERIOR_SCENE: PackedScene = preload("res://scenes/islands/cottage_interior.tscn")
+const CLOUD_CAVERN_SCENE: PackedScene = preload("res://scenes/islands/cloud_cavern.tscn")
 const FALLBACK_VISITING_SCENE: PackedScene = preload("res://scenes/islands/forest_01.tscn")
 const COIN_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_coin.png")
 const WEATHER_ICON_SUNNY: Texture2D = preload("res://assets/ui/icons/icon_weather_sunny.png")
@@ -77,6 +78,7 @@ var _current_island_node: Node2D = null
 var _skyheart_ui: SkyheartUI = null
 var _skyheart_transition: SkyheartTransitionOverlay = null
 var _wardrobe_ui: WardrobeUI = null
+var _cavern_elevator_ui: CavernElevatorUI = null
 var _synergy_hud_panel: PanelContainer = null
 var _synergy_hud_row: HBoxContainer = null
 const BACK_ARROW_ICON: Texture2D = preload("res://assets/ui/icons/icon_back_arrow.tres")
@@ -188,6 +190,11 @@ func _ready() -> void:
 	_wardrobe_ui.name = "WardrobeUI"
 	_wardrobe_ui.feedback_message.connect(func(msg: String) -> void: _on_feedback_emitted(msg))
 	$UI.add_child(_wardrobe_ui)
+	_cavern_elevator_ui = CavernElevatorUI.new()
+	_cavern_elevator_ui.name = "CavernElevatorUI"
+	_cavern_elevator_ui.floor_selected.connect(_on_cavern_floor_selected)
+	_cavern_elevator_ui.feedback_message.connect(func(msg: String) -> void: _on_feedback_emitted(msg))
+	$UI.add_child(_cavern_elevator_ui)
 	if IslandManager.has_signal("skyheart_unlocked_changed"):
 		IslandManager.skyheart_unlocked_changed.connect(func(_u: bool) -> void: _refresh_status_hud())
 	if IslandManager.has_signal("altitude_changed"):
@@ -294,6 +301,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 				_skyheart_ui.open_panel()
 		)
 		home.enter_cottage_requested.connect(_on_enter_cottage_requested)
+		home.cavern_entrance_requested.connect(func() -> void:
+			if _cavern_elevator_ui != null:
+				_cavern_elevator_ui.open_panel()
+		)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
 		_weather_overlay.set_indoor_suppressed(false)
@@ -316,6 +327,20 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		cottage.exit_cottage_requested.connect(_on_exit_cottage_requested)
 		_current_island_node = cottage
 		GameManager.current_island_id = IslandManager.COTTAGE_INSTANCE_ID
+		_weather_overlay.set_indoor_suppressed(true)
+		_apply_restored_player_pos_if_needed(restore_saved_pos)
+		return
+
+	if IslandManager.is_cavern_id(instance_id):
+		var cavern: CloudCavern = CLOUD_CAVERN_SCENE.instantiate() as CloudCavern
+		cavern.configure_floor(IslandManager.cavern_current_floor)
+		_island_container.add_child(cavern)
+		cavern.prompt_changed.connect(_on_prompt_changed)
+		cavern.feedback_emitted.connect(_on_feedback_emitted)
+		cavern.exit_cavern_requested.connect(_on_exit_cavern_requested)
+		cavern.descend_floor_requested.connect(_on_cavern_descend_requested)
+		_current_island_node = cavern
+		GameManager.current_island_id = IslandManager.CAVERN_INSTANCE_ID
 		_weather_overlay.set_indoor_suppressed(true)
 		_apply_restored_player_pos_if_needed(restore_saved_pos)
 		return
@@ -1378,3 +1403,54 @@ func _on_exit_cottage_requested() -> void:
 	await t_in.finished
 	GameManager.pop_control_lock()
 	_is_traveling = false
+
+
+func _on_cavern_floor_selected(floor_num: int) -> void:
+	_enter_cavern_floor(floor_num, false)
+
+
+func _on_cavern_descend_requested(next_floor: int) -> void:
+	_enter_cavern_floor(next_floor, true)
+
+
+func _enter_cavern_floor(floor_num: int, from_ladder: bool) -> void:
+	if _is_traveling or _is_sleeping:
+		return
+	var chk: Dictionary = IslandManager.can_enter_cavern_floor(floor_num, from_ladder)
+	if not bool(chk.get("ok", false)):
+		_on_feedback_emitted(String(chk.get("reason", "Không thể xuống tầng này.")))
+		return
+	_is_traveling = true
+	GameManager.push_control_lock()
+	AudioManager.play_sfx(&"ui_click")
+	var t_out: Tween = create_tween()
+	t_out.tween_property(_fade_overlay, "color:a", 1.0, 0.16)
+	await t_out.finished
+	IslandManager.cavern_current_floor = floor_num
+	_load_island_instance(IslandManager.CAVERN_INSTANCE_ID)
+	var t_in: Tween = create_tween()
+	t_in.tween_property(_fade_overlay, "color:a", 0.0, 0.18)
+	await t_in.finished
+	GameManager.pop_control_lock()
+	_is_traveling = false
+	_on_feedback_emitted("Đã xuống Hầm Mỏ Khí Quyển — Tầng %d!" % floor_num)
+
+
+func _on_exit_cavern_requested() -> void:
+	if _is_traveling or _is_sleeping:
+		return
+	_is_traveling = true
+	GameManager.push_control_lock()
+	AudioManager.play_sfx(&"ui_click")
+	var t_out: Tween = create_tween()
+	t_out.tween_property(_fade_overlay, "color:a", 1.0, 0.16)
+	await t_out.finished
+	_load_island_instance(IslandManager.HOME_INSTANCE_ID)
+	if _current_island_node is HomeIsland:
+		(_current_island_node as HomeIsland).move_player_to_entry(&"cavern_entrance")
+	var t_in: Tween = create_tween()
+	t_in.tween_property(_fade_overlay, "color:a", 0.0, 0.18)
+	await t_in.finished
+	GameManager.pop_control_lock()
+	_is_traveling = false
+	_on_feedback_emitted("Đã leo Thang Dây trở về Đảo Nhà an toàn!")

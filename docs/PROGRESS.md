@@ -27,7 +27,7 @@
 | **P15** | Độc bản: Cộng Hưởng Quần Đảo Neo (`Archipelago Wind-Conduit Synergy`) | 🟢 Done | 1/1 | Hoàn thành Dây Gió Cộng Hưởng 4 đảo đặc biệt, 2 món Đồ Lạnh mới, sơ đồ Dây Gió lấp lánh trên `WorldMapUI`, badge HUD & `test_p15_archipelago_synergy.gd` |
 | **P16** | Độc bản: Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`) | 🟢 Done | 1/1 | Hoàn thành Chuông Gió Mây, 3 Sinh vật Mây (Sứa Mây, Cừu Sấm, Rùa Đảo Mini), Tơ Ánh Sáng, Đèn Lồng Tơ Sáng, Bách khoa Sinh vật & `test_p16_sky_creatures.gd` |
 | **P17** | Post-v2.0: Nội Thất Nhà Trên Mây & Tủ Đồ (`Sky Cottage & Wardrobe`) | 🟢 Done | 1/1 | Hoàn thành `CottageInterior`, Bếp nấu (+2 món đặc sản), `WardrobeUI` 4 trang phục/mũ, 5 món nội thất & `test_p17_sky_cottage.gd` |
-| **P18** | Post-v2.0: Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`) | ⚪ Planned | 0/1 | Hầm mỏ 10 tầng theo seed, Thang Máy Tầng 5/10, Tinh Thể Sấm & Ngọc Thiên Thanh, Rương tầng sâu |
+| **P18** | Post-v2.0: Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`) | 🟢 Done | 1/1 | Hoàn thành `CloudCavern` 10 tầng theo seed, `CavernElevatorUI` Tầng 1/5/10, Tinh Thể Sấm & Ngọc Thiên Thanh, Rương mốc & `test_p18_cloud_cavern.gd` |
 | **P19** | Post-v2.0: Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`) | ⚪ Planned | 0/1 | 2 NPC du khách (Lumi Họa Sĩ & Bram Thợ Rèn), Khảm Bùa Công Cụ & Độ Thân Thiết 0–5 Tim |
 
 ---
@@ -102,7 +102,7 @@
 
 ### Lộ trình Mở rộng Post-v2.0 (`P17 → P19`)
 - [x] **P17 (`v2.1.0`)** **Nội Thất Nhà Trên Mây & Tủ Đồ (`Sky Cottage & Wardrobe`)** (`cottage_interior.tscn`, Bếp nấu + Bánh Tart Khế Sao & Lẩu Mây Bốn Mùa, Tủ đồ 4 trang phục/mũ, 5 món nội thất & Kệ trưng bày, lưu Save JSON v1 & `test_p17_sky_cottage.gd`)
-- [ ] **P18 (`v2.2.0`)** **Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`)** (Hầm mỏ 10 tầng theo seed, Thang máy tầng 5/10, Tinh Thể Sấm & Ngọc Thiên Thanh, Rương báu tầng sâu)
+- [x] **P18 (`v2.2.0`)** **Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`)** (`cloud_cavern.tscn`, Cổng Hầm Mỏ Đảo Nhà, Thang Máy Tầng 1/5/10, Tinh Thể Sấm & Ngọc Thiên Thanh, Rương báu mốc Tầng 5/10, lưu Save JSON v1 & `test_p18_cloud_cavern.gd`)
 - [ ] **P19 (`v2.3.0`)** **Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`)** (Lumi Họa Sĩ Mây, Bram Thợ Rèn Bầu Trời, Khảm Bùa Công Cụ & Hệ thống Độ Thân Thiết 0–5 Tim)
 
 ---
@@ -136,4 +136,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ **`Pre-P0 → P17`** (`34/34` test suites = `897/897` pass) đã hoàn thiện. Bước tiếp theo sau khi merge `feat/p17-sky-cottage`: triển khai **P18 (`v2.2.0`) — Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`)**.
+- Không có blocker — toàn bộ **`Pre-P0 → P18`** (`35/35` test suites = `933/933` pass) đã hoàn thiện. Bước tiếp theo sau khi merge `feat/p18-cloud-cavern`: triển khai **P19 (`v2.3.0`) — Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`)**.

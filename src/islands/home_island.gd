@@ -17,6 +17,7 @@ signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 signal skyheart_requested()
 signal enter_cottage_requested()
+signal cavern_entrance_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -66,7 +67,9 @@ const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/or
 const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
 const STARDUST_TEX: Texture2D = preload("res://assets/sprites/items/rare_stardust.png")
 const SKYHEART_CORE_TEX: Texture2D = preload("res://assets/sprites/props/skyheart_core.png")
+const CAVERN_ENTRANCE_TEX: Texture2D = preload("res://assets/sprites/buildings/cavern_entrance.png")
 const SKYHEART_CORE_CELL: Vector2i = Vector2i(18, 4)
+const CAVERN_ENTRANCE_CELL: Vector2i = Vector2i(23, 3)
 const STARDUST_CELLS: Array[Vector2i] = [
 	Vector2i(5, 13),
 	Vector2i(13, 14),
@@ -164,6 +167,8 @@ func move_player_to_entry(entry_id: StringName) -> void:
 			_player.global_position = Vector2(w * 0.5, h - 24.0)
 		&"cottage_door":
 			_player.global_position = GridConstants.cell_to_world_center(Vector2i(4, 5))
+		&"cavern_entrance":
+			_player.global_position = GridConstants.cell_to_world_center(Vector2i(23, 5))
 		_:
 			move_player_to_arrival()
 
@@ -512,6 +517,27 @@ func _build_props_and_interactables() -> void:
 	shop_hut.add_child(shop_col)
 	shop_hut.interacted.connect(_on_prop_interacted)
 	_entities.add_child(shop_hut)
+
+	# 1c. Cloud Cavern Entrance (10-Floor Expedition) at northeast rocky edge
+	var cavern_prop: InteractableProp = InteractableProp.new()
+	cavern_prop.name = "CloudCavernEntrance"
+	cavern_prop.prop_id = &"cavern_entrance"
+	cavern_prop.prompt_text = "[Chuột phải] Vào Hầm Mỏ Khí Quyển (10 Tầng)"
+	cavern_prop.footprint_size = Vector2i(2, 2)
+	cavern_prop.position = GridConstants.cell_to_world_center(CAVERN_ENTRANCE_CELL)
+	var cav_spr: Sprite2D = Sprite2D.new()
+	cav_spr.texture = CAVERN_ENTRANCE_TEX
+	cav_spr.offset = Vector2(0, -6)
+	cav_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	cavern_prop.add_child(cav_spr)
+	var cav_col: CollisionShape2D = CollisionShape2D.new()
+	var cav_shp: RectangleShape2D = RectangleShape2D.new()
+	cav_shp.size = Vector2(26, 16)
+	cav_col.shape = cav_shp
+	cav_col.position = Vector2(0, -2)
+	cavern_prop.add_child(cav_col)
+	cavern_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(cavern_prop)
 
 	# 2. East Balloon Dock Pier
 	var pier_y: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
@@ -1111,6 +1137,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"skyheart_core":
 		skyheart_requested.emit()
+		return
+	if prop_id == &"cavern_entrance":
+		cavern_entrance_requested.emit()
 		return
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()

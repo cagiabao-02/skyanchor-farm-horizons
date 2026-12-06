@@ -74,7 +74,11 @@ func _build_ui() -> void:
 	var close_btn: Button = Button.new()
 	close_btn.icon = CLOSE_ICON_TEX
 	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	close_btn.custom_minimum_size = Vector2(20, 18)
+	close_btn.custom_minimum_size = Vector2(22, 22)
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.add_theme_color_override("icon_normal_color", Color(0.38, 0.18, 0.16, 1.0))
+	close_btn.add_theme_color_override("icon_hover_color", Color(0.55, 0.16, 0.14, 1.0))
+	close_btn.add_theme_color_override("icon_pressed_color", Color(0.45, 0.14, 0.12, 1.0))
 	close_btn.pressed.connect(close_panel)
 	top.add_child(close_btn)
 

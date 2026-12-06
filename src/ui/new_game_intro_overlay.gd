@@ -320,8 +320,8 @@ func _build_stage_for_slide(slide_id: String) -> void:
 		_balloon_atlas.region = Rect2(0.0, 0.0, float(BALLOON_TEX.get_width()) * 0.5, float(BALLOON_TEX.get_height()))
 		_main_actor = TextureRect.new()
 		_main_actor.texture = _balloon_atlas
-		_main_actor.position = Vector2(228, 12)
-		_main_actor.size = Vector2(54, 54)
+		_main_actor.position = Vector2(212, 8)
+		_main_actor.size = Vector2(68, 68)
 		_main_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_main_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_main_actor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

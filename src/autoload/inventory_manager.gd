@@ -126,7 +126,10 @@ func get_recipes_for_station(station: RecipeData.StationType) -> Array[RecipeDat
 	var out: Array[RecipeData] = []
 	for res in _recipe_registry.values():
 		var r: RecipeData = res as RecipeData
-		if r != null and r.station == station:
+		if r != null and (
+			r.station == station
+			or (station == RecipeData.StationType.KITCHEN and r.station == RecipeData.StationType.CAMPFIRE)
+		):
 			out.append(r)
 	out.sort_custom(func(a: RecipeData, b: RecipeData) -> bool:
 		if a.coin_cost != b.coin_cost:
@@ -558,6 +561,13 @@ func get_active_slot() -> Dictionary:
 	if selected_hotbar_index >= 0 and selected_hotbar_index < bag_slots.size():
 		return bag_slots[selected_hotbar_index]
 	return {}
+
+
+func get_selected_hotbar_item_id() -> StringName:
+	var slot: Dictionary = get_active_slot()
+	if slot.is_empty():
+		return &""
+	return StringName(String(slot.get("item_id", "")))
 
 
 func can_add_item(item_id: StringName, count: int) -> bool:

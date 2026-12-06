@@ -153,6 +153,8 @@ func _get_station_title() -> String:
 			return "Bàn nâng cấp"
 		RecipeData.StationType.CAMPFIRE:
 			return "Lửa trại — Nấu ăn"
+		RecipeData.StationType.KITCHEN:
+			return "Bếp Nhà Trên Mây — Nấu ăn"
 		_:
 			return "Xưởng chế tạo"
 
@@ -163,7 +165,7 @@ func _get_action_verb() -> String:
 			return "Nung ngay"
 		RecipeData.StationType.UPGRADE_BENCH:
 			return "Nâng cấp"
-		RecipeData.StationType.CAMPFIRE:
+		RecipeData.StationType.CAMPFIRE, RecipeData.StationType.KITCHEN:
 			return "Nấu ngay"
 		_:
 			return "Chế tạo"

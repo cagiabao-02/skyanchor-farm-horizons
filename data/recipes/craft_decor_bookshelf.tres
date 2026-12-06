@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/recipe_data.gd" id="1_recipe"]
+
+[resource]
+script = ExtResource("1_recipe")
+recipe_id = &"craft_decor_bookshelf"
+display_name = "Kệ Sách Nhỏ"
+description = "Kệ sách gỗ xếp gọn những cuốn nhật ký thám hiểm quần đảo mây."
+station = 0
+effect_type = 0
+ingredients = {
+&"material_wood": 10,
+&"bar_iron": 1
+}
+coin_cost = 0
+output_item_id = &"decor_bookshelf"
+output_count = 1
+target_tool_id = &""
+target_tier = 2
+required_synergy_island_id = &""

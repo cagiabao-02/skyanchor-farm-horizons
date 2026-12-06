@@ -76,6 +76,7 @@ var _sword_reach: float = 28.0
 var _sword_arc_color: Color = Color(0.95, 0.90, 0.76, 0.90)
 var _invuln_timer: float = 0.0
 var _knockback_vel: Vector2 = Vector2.ZERO
+var _outfit_tint: Color = Color.WHITE
 
 @onready var _walk_sprite: Sprite2D = $WalkSprite
 @onready var _action_sprite: Sprite2D = $ActionSprite
@@ -97,7 +98,49 @@ func _ready() -> void:
 	if _held_sword_sprite != null:
 		_held_sword_sprite.visible = false
 	_walk_sprite.visible = true
+	_apply_outfit_visuals()
+	if GameManager != null and GameManager.has_signal("outfit_changed"):
+		if not GameManager.outfit_changed.is_connected(_on_outfit_changed):
+			GameManager.outfit_changed.connect(_on_outfit_changed)
 	_update_walk_frame()
+
+
+func _on_outfit_changed(_outfit_id: StringName) -> void:
+	_apply_outfit_visuals()
+
+
+func _apply_outfit_visuals() -> void:
+	if GameManager == null or not GameManager.has_method("get_outfit_spec"):
+		return
+	var spec: Dictionary = GameManager.get_outfit_spec()
+	_outfit_tint = spec.get("tint", Color.WHITE) as Color
+	if _invuln_timer <= 0.0:
+		modulate = _outfit_tint
+	var walk_path: String = String(spec.get("walk_tex", ""))
+	if not walk_path.is_empty() and _walk_sprite != null:
+		var wt: Texture2D = load(walk_path) as Texture2D
+		if wt != null:
+			_walk_sprite.texture = wt
+	var act_path: String = String(spec.get("actions_tex", ""))
+	if not act_path.is_empty() and _action_sprite != null:
+		var at: Texture2D = load(act_path) as Texture2D
+		if at != null:
+			_action_sprite.texture = at
+	var fish_path: String = String(spec.get("fish_tex", ""))
+	if not fish_path.is_empty() and _fish_sprite != null:
+		var ft: Texture2D = load(fish_path) as Texture2D
+		if ft != null:
+			_fish_sprite.texture = ft
+	var sword_path: String = String(spec.get("sword_tex", ""))
+	if not sword_path.is_empty() and _sword_sprite != null:
+		var st: Texture2D = load(sword_path) as Texture2D
+		if st != null:
+			_sword_sprite.texture = st
+	var eat_path: String = String(spec.get("eat_tex", ""))
+	if not eat_path.is_empty() and _eat_sprite != null:
+		var et: Texture2D = load(eat_path) as Texture2D
+		if et != null:
+			_eat_sprite.texture = et
 
 
 func _physics_process(delta: float) -> void:
@@ -109,9 +152,9 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	if _invuln_timer > 0.0:
 		_invuln_timer = maxf(0.0, _invuln_timer - delta)
-		modulate = Color(1.0, 0.72, 0.72, 0.65) if (int(_invuln_timer * 18.0) % 2 == 0) else Color.WHITE
+		modulate = Color(1.0, 0.72, 0.72, 0.65) if (int(_invuln_timer * 18.0) % 2 == 0) else _outfit_tint
 		if _invuln_timer <= 0.0:
-			modulate = Color.WHITE
+			modulate = _outfit_tint
 
 	if _is_passing_out or _is_eating:
 		velocity = Vector2.ZERO

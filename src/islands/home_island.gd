@@ -16,6 +16,8 @@ signal fishing_requested()
 signal bridge_repair_requested(bridge_key: StringName, spec: Dictionary)
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
 signal skyheart_requested()
+signal enter_cottage_requested()
+signal cavern_entrance_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -41,8 +43,8 @@ const BRIDGE_SPECS: Dictionary = {
 		"dest_name": "Đảo Phía Nam",
 		"target_instance_id": "home_south_garden",
 		"min_balloon_tier": 2,
-		"ingredients": { &"material_wood": 45, &"material_stone": 30, &"bar_iron": 5 },
-		"coins": 350,
+		"ingredients": { &"material_wood": 135, &"material_stone": 90, &"bar_iron": 15 },
+		"coins": 1050,
 		"world_pos": Vector2(224.0, 288.0),
 	},
 }
@@ -65,7 +67,9 @@ const ORE_IRON_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/or
 const ORE_COAL_TEX: Texture2D = preload("res://assets/sprites/resources/nodes/ore_node_coal.png")
 const STARDUST_TEX: Texture2D = preload("res://assets/sprites/items/rare_stardust.png")
 const SKYHEART_CORE_TEX: Texture2D = preload("res://assets/sprites/props/skyheart_core.png")
+const CAVERN_ENTRANCE_TEX: Texture2D = preload("res://assets/sprites/buildings/cavern_entrance.png")
 const SKYHEART_CORE_CELL: Vector2i = Vector2i(18, 4)
+const CAVERN_ENTRANCE_CELL: Vector2i = Vector2i(23, 3)
 const STARDUST_CELLS: Array[Vector2i] = [
 	Vector2i(5, 13),
 	Vector2i(13, 14),
@@ -161,6 +165,10 @@ func move_player_to_entry(entry_id: StringName) -> void:
 			_player.global_position = Vector2(20.0, h * 0.5)
 		&"south_bridge":
 			_player.global_position = Vector2(w * 0.5, h - 24.0)
+		&"cottage_door":
+			_player.global_position = GridConstants.cell_to_world_center(Vector2i(4, 5))
+		&"cavern_entrance":
+			_player.global_position = GridConstants.cell_to_world_center(Vector2i(23, 5))
 		_:
 			move_player_to_arrival()
 
@@ -463,11 +471,11 @@ func _add_wall_rect(parent: StaticBody2D, pos: Vector2, sz: Vector2) -> void:
 
 
 func _build_props_and_interactables() -> void:
-	# 1. Cozy Wooden Cottage (Right-Click to sleep to next day!)
+	# 1. Cozy Wooden Cottage (Right-Click to enter interior: Bed, Kitchen, Wardrobe & Decor!)
 	var house: InteractableProp = InteractableProp.new()
 	house.name = "Farmhouse"
 	house.prop_id = &"farmhouse"
-	house.prompt_text = "[Chuột phải] Ngủ qua ngày mới"
+	house.prompt_text = "[Chuột phải] Vào Ngôi Nhà (Ngủ, Bếp, Tủ đồ & Trang trí)"
 	house.feedback_message = ""
 	house.footprint_size = Vector2i(3, 2)
 	house.position = GridConstants.cell_to_world_center(Vector2i(4, 3))
@@ -792,6 +800,8 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 				continue
 			if cx >= 11 and cx <= 15 and cy >= 1 and cy <= 5:
 				continue
+			if cx >= 17 and cx <= 20 and cy >= 2 and cy <= 5:
+				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue
 			# Keep East pier & West/South bridge walkways clear
@@ -1104,10 +1114,13 @@ func _emit_feedback(message: String, item_ids: Array[StringName] = []) -> void:
 
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"farmhouse":
-		sleep_requested.emit()
+		enter_cottage_requested.emit()
 		return
 	if prop_id == &"skyheart_core":
 		skyheart_requested.emit()
+		return
+	if prop_id == &"cavern_entrance":
+		cavern_entrance_requested.emit()
 		return
 	if prop_id == &"balloon_dock":
 		dock_map_requested.emit()

@@ -14,6 +14,9 @@ const LINE_SNAP_CHANCE: float = 0.10
 const BAR_WIDTH: float = 200.0
 const SWEET_SPOT_WIDTH: float = 46.0
 const BOBBER_SPEED: float = 195.0
+const CATCH_DEBOUNCE_MSEC: int = 140
+const BTN_TEX_REEL: Texture2D = preload("res://assets/ui/panels/button_wood_light.png")
+const BTN_TEX_CANCEL: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
 
 const SKY_FISH_IDS: Array[StringName] = [
 	&"fish_cloud_minnow",
@@ -36,6 +39,9 @@ var _bobber_x: float = 0.0
 var _bobber_dir: float = 1.0
 var _sweet_x: float = 76.0
 var _reel_progress: float = 0.0
+var _last_catch_msec: int = 0
+var _reel_btn: Button = null
+var _cancel_btn: Button = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -91,6 +97,65 @@ static func is_valid_cloud_cast(
 func _ready() -> void:
 	visible = false
 	_rng.randomize()
+	_build_mobile_action_buttons()
+
+
+func _make_btn_box(tex: Texture2D) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 6.0
+	sb.texture_margin_top = 5.0
+	sb.texture_margin_right = 6.0
+	sb.texture_margin_bottom = 6.0
+	sb.content_margin_left = 8.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+func _build_mobile_action_buttons() -> void:
+	var vbox: VBoxContainer = $Center/Panel/VBox as VBoxContainer
+	if vbox == null or _reel_btn != null:
+		return
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "FishingActionRow"
+	row.add_theme_constant_override("separation", 6)
+	vbox.add_child(row)
+
+	var sb_reel: StyleBoxTexture = _make_btn_box(BTN_TEX_REEL)
+	var sb_cancel: StyleBoxTexture = _make_btn_box(BTN_TEX_CANCEL)
+
+	_reel_btn = Button.new()
+	_reel_btn.name = "ReelButton"
+	_reel_btn.text = "KÉO CẦN!"
+	_reel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reel_btn.custom_minimum_size = Vector2(0, 28)
+	_reel_btn.add_theme_font_size_override("font_size", 11)
+	_reel_btn.add_theme_color_override("font_color", Color(0.24, 0.14, 0.11, 1.0))
+	_reel_btn.add_theme_stylebox_override("normal", sb_reel)
+	_reel_btn.add_theme_stylebox_override("hover", sb_reel)
+	_reel_btn.add_theme_stylebox_override("pressed", sb_cancel)
+	_reel_btn.button_down.connect(_on_reel_button_down)
+	row.add_child(_reel_btn)
+
+	_cancel_btn = Button.new()
+	_cancel_btn.name = "CancelFishingButton"
+	_cancel_btn.text = "Hủy"
+	_cancel_btn.custom_minimum_size = Vector2(46, 28)
+	_cancel_btn.add_theme_font_size_override("font_size", 10)
+	_cancel_btn.add_theme_color_override("font_color", Color(0.35, 0.20, 0.16, 1.0))
+	_cancel_btn.add_theme_stylebox_override("normal", sb_cancel)
+	_cancel_btn.add_theme_stylebox_override("hover", sb_reel)
+	_cancel_btn.add_theme_stylebox_override("pressed", sb_cancel)
+	_cancel_btn.pressed.connect(cancel_fishing)
+	row.add_child(_cancel_btn)
+
+
+func _on_reel_button_down() -> void:
+	if not _active:
+		return
+	_resolve_catch()
 
 
 static func roll_sky_fish(season: int, weather: int, hour: int, rng: RandomNumberGenerator = null) -> StringName:
@@ -134,9 +199,14 @@ func start_fishing(consume_energy_now: bool = true) -> void:
 	_bobber_dir = 1.0
 	_bobber.position.x = _bobber_x
 	_reel_progress = 0.0
+	_last_catch_msec = Time.get_ticks_msec()
 	_update_progress_bar(0)
 	var use_key: String = AudioManager.get_action_key_label(&"use_tool")
-	_hint_label.text = "Nhấn [Chuột trái / %s] vào vùng xanh để nạp đầy 100%%! (Esc: Hủy)" % use_key
+	var is_touch: bool = AudioManager != null and AudioManager.is_touch_controls_enabled()
+	if is_touch:
+		_hint_label.text = "Chạm nút [KÉO CẦN!] khi phao vào vùng xanh để nạp đầy 100%%!"
+	else:
+		_hint_label.text = "Nhấn [KÉO CẦN! / Chuột trái / %s] vào vùng xanh! (Esc: Hủy)" % use_key
 
 
 func _update_progress_bar(last_gain: int = -1) -> void:
@@ -180,15 +250,33 @@ func _input(event: InputEvent) -> void:
 		cancel_fishing()
 		get_viewport().set_input_as_handled()
 		return
+	# Let dedicated Reel & Cancel buttons handle pointer/touch directly (prevents double-trigger on mobile!)
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if _cancel_btn != null and _cancel_btn.get_global_rect().has_point(mb.global_position):
+			return
+		if _reel_btn != null and _reel_btn.get_global_rect().has_point(mb.global_position):
+			return
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if _cancel_btn != null and _cancel_btn.get_global_rect().has_point(st.position):
+			return
+		if _reel_btn != null and _reel_btn.get_global_rect().has_point(st.position):
+			return
+		if st.pressed:
+			_resolve_catch()
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("use_tool") or event.is_action_pressed("ui_accept"):
-		_resolve_catch()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		_resolve_catch()
 		get_viewport().set_input_as_handled()
 
 
 func _resolve_catch() -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_catch_msec < CATCH_DEBOUNCE_MSEC:
+		return
+	_last_catch_msec = now_ms
 	var bobber_center: float = _bobber_x + _bobber.size.x * 0.5
 	var hit: bool = bobber_center >= _sweet_x and bobber_center <= (_sweet_x + SWEET_SPOT_WIDTH)
 

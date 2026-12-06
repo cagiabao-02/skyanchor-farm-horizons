@@ -50,6 +50,16 @@ func run() -> Dictionary:
 		var c_res: Dictionary = inv.call("craft_recipe", &"craft_wind_chime", 2) as Dictionary
 		_assert(bool(c_res.get("ok", false)), "Crafting Wind Chime should succeed")
 	_assert(int(inv.call("count_item", &"item_wind_chime")) == 3, "Bag should hold 3 Wind Chimes")
+	var chime_slot: int = -1
+	var slots_arr: Array = inv.get("bag_slots") as Array
+	for si in range(slots_arr.size()):
+		var sd: Dictionary = slots_arr[si] as Dictionary
+		if String(sd.get("item_id", "")) == "item_wind_chime":
+			chime_slot = si
+			break
+	if chime_slot >= 0:
+		inv.call("select_hotbar_slot", chime_slot)
+	_assert(inv.call("get_selected_hotbar_item_id") == &"item_wind_chime", "get_selected_hotbar_item_id should return item_wind_chime")
 
 	# 2. Lure all 3 Sky Creatures & reject duplicate species
 	var lure_jelly: Dictionary = ism.call("lure_sky_creature", "cloud_jelly") as Dictionary

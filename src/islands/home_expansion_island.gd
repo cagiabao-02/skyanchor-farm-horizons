@@ -10,6 +10,7 @@ signal storage_requested(chest_id: String)
 signal crafting_requested(station: RecipeData.StationType)
 signal fishing_requested()
 signal bridge_travel_requested(target_instance_id: String, dest_name: String)
+signal cavern_entrance_requested()
 
 const ISLAND_WIDTH: int = 26
 const ISLAND_HEIGHT: int = 16
@@ -17,6 +18,8 @@ const GARDEN_FARM_RECT: Rect2i = Rect2i(1, 1, ISLAND_WIDTH - 2, ISLAND_HEIGHT - 
 const HILLS_TEXTURE: Texture2D = preload("res://assets/tilesets/hills.png")
 const BRIDGE_TEXTURE: Texture2D = preload("res://assets/tilesets/wood_bridge.png")
 const SIGN_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/wooden_sign.png")
+const CAVERN_ENTRANCE_TEX: Texture2D = preload("res://assets/sprites/buildings/cavern_entrance.png")
+const SOUTH_PORTAL_CELL: Vector2i = Vector2i(13, 12)
 const PANEL_WOOD_TEX: Texture2D = preload("res://assets/ui/panels/panel_wood_main.png")
 const PANEL_INNER_TEX: Texture2D = preload("res://assets/ui/panels/slot_wood_active.png")
 const BTN_WOOD_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
@@ -74,6 +77,7 @@ func _ready() -> void:
 	_build_perimeter_walls()
 	_build_return_bridge()
 	_build_name_sign()
+	_build_south_sky_tower_portal()
 	_build_rename_dialog()
 	_build_farm_controller()
 	_build_placement_controller()
@@ -634,6 +638,35 @@ func _is_cell_blocked_for_placement(cell: Vector2i) -> bool:
 	return false
 
 
+func move_player_to_portal_entry() -> void:
+	if _player != null:
+		_player.global_position = GridConstants.cell_to_world_center(SOUTH_PORTAL_CELL + Vector2i(0, -2))
+
+
+func _build_south_sky_tower_portal() -> void:
+	if not _is_garden_mode():
+		return
+	var portal: InteractableProp = InteractableProp.new()
+	portal.name = "SkyTowerPortal"
+	portal.prop_id = &"cavern_entrance"
+	portal.prompt_text = "[Chuột phải] Bước vào Cổng Tháp Mây Cổ (10 Tầng)"
+	portal.footprint_size = Vector2i(2, 2)
+	portal.position = GridConstants.cell_to_world_center(SOUTH_PORTAL_CELL)
+	var spr: Sprite2D = Sprite2D.new()
+	spr.texture = CAVERN_ENTRANCE_TEX
+	spr.offset = Vector2(0, -6)
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portal.add_child(spr)
+	var col: CollisionShape2D = CollisionShape2D.new()
+	var shp: RectangleShape2D = RectangleShape2D.new()
+	shp.size = Vector2(26, 16)
+	col.shape = shp
+	col.position = Vector2(0, -2)
+	portal.add_child(col)
+	portal.interacted.connect(_on_prop_interacted)
+	_entities.add_child(portal)
+
+
 func _spawn_expansion_resources() -> void:
 	var inst: IslandInstance = IslandManager.get_or_create_expansion_instance(expansion_instance_id)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -657,6 +690,8 @@ func _spawn_expansion_resources() -> void:
 			if _nodes_by_cell.has(cell) or building_cells.has(cell) or cell == _name_sign_cell:
 				continue
 			if cell.distance_to(spawn_cell) < 2.5:
+				continue
+			if _is_garden_mode() and cell.distance_to(SOUTH_PORTAL_CELL) < 2.8:
 				continue
 			if inst != null and inst.farm_plots.has("%d,%d" % [cx, cy]):
 				continue
@@ -803,6 +838,9 @@ func _spawn_fx(cell: Vector2i, color: Color) -> void:
 func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 	if prop_id == &"return_home_bridge":
 		bridge_travel_requested.emit(IslandManager.HOME_INSTANCE_ID, "Đảo Nhà Skyanchor")
+		return
+	if prop_id == &"cavern_entrance":
+		cavern_entrance_requested.emit()
 		return
 	if prop_id == &"island_name_sign":
 		_open_rename_dialog()

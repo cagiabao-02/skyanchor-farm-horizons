@@ -1462,7 +1462,7 @@ func _on_exit_cavern_requested() -> void:
 	var hint_lbl: Label = Label.new()
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.38, 0.25, 0.2, 1.0))
-	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_lbl.text = "Dịch chuyển trở về Đảo Phía Nam an toàn.\nBạn giữ nguyên 100% vật phẩm đã thu thập."
 	_bridge_cost_box.add_child(hint_lbl)
 

@@ -11,6 +11,7 @@ const BTN_CREAM_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_lig
 const BTN_CREAM_PRESSED_TEX: Texture2D = preload("res://assets/ui/panels/button_wood_med.png")
 const ICON_HEART_TEX: Texture2D = preload("res://assets/ui/icons/icon_heart.png")
 const ICON_CHECK_TEX: Texture2D = preload("res://assets/ui/icons/icon_check_pixel.png")
+const CLOSE_ICON_TEX: Texture2D = preload("res://assets/ui/icons/icon_close_x.tres")
 
 var _npc_id: StringName = &"lumi"
 var _portrait_rect: TextureRect = null
@@ -48,22 +49,22 @@ func _build_ui() -> void:
 	add_child(center)
 
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(470, 355)
+	_panel.custom_minimum_size = Vector2(340, 215)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", _make_tex_style(PANEL_WOOD_TEX, 12, 14))
+	_panel.add_theme_stylebox_override("panel", _make_tex_style(PANEL_WOOD_TEX, 8, 8))
 	center.add_child(_panel)
 
 	var root_vb: VBoxContainer = VBoxContainer.new()
-	root_vb.add_theme_constant_override("separation", 8)
+	root_vb.add_theme_constant_override("separation", 5)
 	_panel.add_child(root_vb)
 
 	# Header Row: Portrait + Name/Hearts + Close Button
 	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
+	header.add_theme_constant_override("separation", 6)
 	root_vb.add_child(header)
 
 	_portrait_rect = TextureRect.new()
-	_portrait_rect.custom_minimum_size = Vector2(48, 48)
+	_portrait_rect.custom_minimum_size = Vector2(32, 32)
 	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -71,57 +72,58 @@ func _build_ui() -> void:
 
 	var info_vb: VBoxContainer = VBoxContainer.new()
 	info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vb.add_theme_constant_override("separation", 3)
+	info_vb.add_theme_constant_override("separation", 2)
 	header.add_child(info_vb)
 
 	_title_lbl = Label.new()
-	_title_lbl.add_theme_font_size_override("font_size", 14)
+	_title_lbl.add_theme_font_size_override("font_size", 11)
 	_title_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.12, 1.0))
 	info_vb.add_child(_title_lbl)
 
 	var heart_row: HBoxContainer = HBoxContainer.new()
-	heart_row.add_theme_constant_override("separation", 4)
+	heart_row.add_theme_constant_override("separation", 3)
 	info_vb.add_child(heart_row)
 
 	_hearts_box = HBoxContainer.new()
-	_hearts_box.add_theme_constant_override("separation", 2)
+	_hearts_box.add_theme_constant_override("separation", 1)
 	heart_row.add_child(_hearts_box)
 
 	_hearts_text_lbl = Label.new()
-	_hearts_text_lbl.add_theme_font_size_override("font_size", 10)
+	_hearts_text_lbl.add_theme_font_size_override("font_size", 8)
 	_hearts_text_lbl.add_theme_color_override("font_color", Color(0.42, 0.25, 0.18, 1.0))
 	heart_row.add_child(_hearts_text_lbl)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = "X"
-	close_btn.custom_minimum_size = Vector2(30, 28)
-	_style_button(close_btn)
+	close_btn.icon = CLOSE_ICON_TEX
+	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close_btn.custom_minimum_size = Vector2(20, 18)
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close_btn.pressed.connect(close_menu)
 	header.add_child(close_btn)
 
 	# Dialogue Box
 	_dialogue_lbl = Label.new()
 	_dialogue_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialogue_lbl.custom_minimum_size = Vector2(430, 0)
-	_dialogue_lbl.add_theme_font_size_override("font_size", 11)
+	_dialogue_lbl.custom_minimum_size = Vector2(316, 0)
+	_dialogue_lbl.add_theme_font_size_override("font_size", 9)
 	_dialogue_lbl.add_theme_color_override("font_color", Color(0.32, 0.20, 0.14, 1.0))
 	root_vb.add_child(_dialogue_lbl)
 
 	# Gift & Keepsake Row
 	var gift_row: HBoxContainer = HBoxContainer.new()
-	gift_row.add_theme_constant_override("separation", 8)
+	gift_row.add_theme_constant_override("separation", 6)
 	root_vb.add_child(gift_row)
 
 	_gift_btn = Button.new()
 	_gift_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_gift_btn.custom_minimum_size = Vector2(0, 32)
+	_gift_btn.custom_minimum_size = Vector2(0, 22)
 	_style_button(_gift_btn)
 	_gift_btn.pressed.connect(_on_gift_pressed)
 	gift_row.add_child(_gift_btn)
 
 	_keepsake_btn = Button.new()
 	_keepsake_btn.text = "Nhận Quà 5 Tim!"
-	_keepsake_btn.custom_minimum_size = Vector2(130, 32)
+	_keepsake_btn.custom_minimum_size = Vector2(96, 22)
 	_keepsake_btn.visible = false
 	_style_button(_keepsake_btn)
 	_keepsake_btn.pressed.connect(_on_keepsake_pressed)
@@ -129,7 +131,7 @@ func _build_ui() -> void:
 
 	# Service Title + Scroll List
 	_service_title_lbl = Label.new()
-	_service_title_lbl.add_theme_font_size_override("font_size", 12)
+	_service_title_lbl.add_theme_font_size_override("font_size", 9)
 	_service_title_lbl.add_theme_color_override("font_color", Color(0.30, 0.18, 0.12, 1.0))
 	root_vb.add_child(_service_title_lbl)
 
@@ -140,7 +142,7 @@ func _build_ui() -> void:
 
 	_service_box = VBoxContainer.new()
 	_service_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_service_box.add_theme_constant_override("separation", 6)
+	_service_box.add_theme_constant_override("separation", 4)
 	scroll.add_child(_service_box)
 
 
@@ -176,7 +178,7 @@ func _refresh() -> void:
 	for i in range(IslandManager.MAX_FRIENDSHIP_HEARTS):
 		var hr: TextureRect = TextureRect.new()
 		hr.texture = ICON_HEART_TEX
-		hr.custom_minimum_size = Vector2(14, 14)
+		hr.custom_minimum_size = Vector2(10, 10)
 		hr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		hr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		hr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -236,7 +238,7 @@ func _populate_lumi_shop() -> void:
 
 		var ico: TextureRect = TextureRect.new()
 		ico.texture = data.icon if data != null else null
-		ico.custom_minimum_size = Vector2(28, 28)
+		ico.custom_minimum_size = Vector2(20, 20)
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ico.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -248,20 +250,20 @@ func _populate_lumi_shop() -> void:
 
 		var nm_lbl: Label = Label.new()
 		nm_lbl.text = data.display_name if data != null else String(item_id)
-		nm_lbl.add_theme_font_size_override("font_size", 11)
+		nm_lbl.add_theme_font_size_override("font_size", 9)
 		nm_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.12, 1.0))
 		txt_vb.add_child(nm_lbl)
 
 		var desc_lbl: Label = Label.new()
 		desc_lbl.text = String(entry.get("desc", ""))
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_lbl.add_theme_font_size_override("font_size", 9)
+		desc_lbl.add_theme_font_size_override("font_size", 8)
 		desc_lbl.add_theme_color_override("font_color", Color(0.42, 0.28, 0.20, 1.0))
 		txt_vb.add_child(desc_lbl)
 
 		var buy_btn: Button = Button.new()
 		buy_btn.text = "%d Xu" % price
-		buy_btn.custom_minimum_size = Vector2(82, 30)
+		buy_btn.custom_minimum_size = Vector2(62, 22)
 		buy_btn.disabled = InventoryManager.coins < price
 		_style_button(buy_btn)
 		buy_btn.pressed.connect(func() -> void: _on_buy_lumi_item(item_id))
@@ -285,7 +287,7 @@ func _populate_bram_enchants() -> void:
 
 		var nm_lbl: Label = Label.new()
 		nm_lbl.text = String(spec.get("name", String(enc_key)))
-		nm_lbl.add_theme_font_size_override("font_size", 11)
+		nm_lbl.add_theme_font_size_override("font_size", 9)
 		nm_lbl.add_theme_color_override("font_color", Color(0.28, 0.17, 0.12, 1.0))
 		txt_vb.add_child(nm_lbl)
 
@@ -302,12 +304,12 @@ func _populate_bram_enchants() -> void:
 		var desc_lbl: Label = Label.new()
 		desc_lbl.text = "%s\nNguyên liệu: %s" % [String(spec.get("desc", "")), " • ".join(mat_parts)]
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_lbl.add_theme_font_size_override("font_size", 9)
+		desc_lbl.add_theme_font_size_override("font_size", 8)
 		desc_lbl.add_theme_color_override("font_color", Color(0.42, 0.28, 0.20, 1.0))
 		txt_vb.add_child(desc_lbl)
 
 		var btn: Button = Button.new()
-		btn.custom_minimum_size = Vector2(96, 32)
+		btn.custom_minimum_size = Vector2(74, 24)
 		_style_button(btn)
 		if owned:
 			btn.text = "Đã Khảm"
@@ -330,7 +332,7 @@ func _populate_friendship_info() -> void:
 			fav_names.append(fd.display_name)
 	var lbl: Label = Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_font_size_override("font_size", 9)
 	lbl.add_theme_color_override("font_color", Color(0.34, 0.22, 0.15, 1.0))
 	lbl.text = (
 		"• Mốc 3 Tim: Giảm giá 15% & mở khóa lời thoại thân thiết.\n"
@@ -397,11 +399,11 @@ func _make_tex_style(tex: Texture2D, margin: int, pad: int) -> StyleBoxTexture:
 
 
 func _style_button(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", _make_tex_style(BTN_CREAM_TEX, 8, 6))
-	btn.add_theme_stylebox_override("hover", _make_tex_style(BTN_CREAM_TEX, 8, 6))
-	btn.add_theme_stylebox_override("pressed", _make_tex_style(BTN_CREAM_PRESSED_TEX, 8, 6))
-	btn.add_theme_stylebox_override("disabled", _make_tex_style(BTN_CREAM_PRESSED_TEX, 8, 6))
+	btn.add_theme_stylebox_override("normal", _make_tex_style(BTN_CREAM_TEX, 6, 4))
+	btn.add_theme_stylebox_override("hover", _make_tex_style(BTN_CREAM_TEX, 6, 4))
+	btn.add_theme_stylebox_override("pressed", _make_tex_style(BTN_CREAM_PRESSED_TEX, 6, 4))
+	btn.add_theme_stylebox_override("disabled", _make_tex_style(BTN_CREAM_PRESSED_TEX, 6, 4))
 	btn.add_theme_color_override("font_color", Color(0.28, 0.17, 0.12, 1.0))
 	btn.add_theme_color_override("font_hover_color", Color(0.18, 0.10, 0.06, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.48, 0.38, 0.32, 0.85))
-	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_font_size_override("font_size", 9)

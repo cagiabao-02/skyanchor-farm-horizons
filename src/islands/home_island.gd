@@ -522,7 +522,7 @@ func _build_props_and_interactables() -> void:
 	var cavern_prop: InteractableProp = InteractableProp.new()
 	cavern_prop.name = "CloudCavernEntrance"
 	cavern_prop.prop_id = &"cavern_entrance"
-	cavern_prop.prompt_text = "[Chuột phải] Vào Hầm Mỏ Khí Quyển (10 Tầng)"
+	cavern_prop.prompt_text = "[Chuột phải] Bước vào Cổng Tháp Mây Cổ (10 Tầng)"
 	cavern_prop.footprint_size = Vector2i(2, 2)
 	cavern_prop.position = GridConstants.cell_to_world_center(CAVERN_ENTRANCE_CELL)
 	var cav_spr: Sprite2D = Sprite2D.new()
@@ -820,6 +820,8 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 			if cx >= 2 and cx <= 8 and cy >= 1 and cy <= 5:
 				continue
 			if cx >= 11 and cx <= 15 and cy >= 1 and cy <= 5:
+				continue
+			if cx >= 17 and cx <= 25 and cy >= 1 and cy <= 5:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue

@@ -123,7 +123,7 @@ func _build_cavern_room() -> void:
 
 	# Floor indicator plaque on top wall
 	var plaque: Label = Label.new()
-	plaque.text = "HẦM MỎ KHÍ QUYỂN • TẦNG %d / %d" % [floor_number, IslandManager.CAVERN_MAX_FLOORS]
+	plaque.text = "THÁP MÂY CỔ ĐẠI • TẦNG %d / %d" % [floor_number, IslandManager.CAVERN_MAX_FLOORS]
 	plaque.position = Vector2(16.0, 5.0)
 	plaque.size = Vector2(w - 32.0, 14.0)
 	plaque.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -164,7 +164,7 @@ func _build_exit_ladder() -> void:
 	var exit_l: InteractableProp = InteractableProp.new()
 	exit_l.name = "CavernExitLadder"
 	exit_l.prop_id = &"cavern_exit"
-	exit_l.prompt_text = "[Chuột phải] Leo Thang Dây về Đảo Nhà (An toàn)"
+	exit_l.prompt_text = "[Chuột phải] Dịch chuyển trở về Đảo Nhà (An toàn)"
 	exit_l.footprint_size = Vector2i(1, 1)
 	exit_l.position = GridConstants.cell_to_world_center(Vector2i(2, 2))
 	var spr: Sprite2D = Sprite2D.new()
@@ -324,7 +324,7 @@ func _spawn_down_ladder(cell: Vector2i) -> void:
 	var down_l: InteractableProp = InteractableProp.new()
 	down_l.name = "CavernDownLadder"
 	down_l.prop_id = &"cavern_descend"
-	down_l.prompt_text = "[Chuột phải] Xuống Cầu Thang Mây tới Tầng %d!" % (floor_number + 1)
+	down_l.prompt_text = "[Chuột phải] Lên Cầu Thang Mây tới Tầng %d!" % (floor_number + 1)
 	down_l.footprint_size = Vector2i(1, 1)
 	down_l.position = GridConstants.cell_to_world_center(cell)
 	var spr: Sprite2D = Sprite2D.new()
@@ -345,7 +345,7 @@ func _on_ore_node_state_changed(_marker_id: String, _hp: int, depleted: bool, _i
 			_spawn_down_ladder(cell)
 			AudioManager.play_sfx(&"pickup")
 			var empty_ids: Array[StringName] = []
-			feedback_emitted.emit("Phát hiện Cầu Thang Mây dẫn xuống Tầng %d!" % (floor_number + 1), empty_ids)
+			feedback_emitted.emit("Phát hiện Cầu Thang Mây dẫn lên Tầng %d!" % (floor_number + 1), empty_ids)
 
 
 func _on_resource_feedback(message: String, _world_pos: Vector2, _accent_color: Color, item_ids: Array[StringName]) -> void:

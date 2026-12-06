@@ -1433,7 +1433,7 @@ func _enter_cavern_floor(floor_num: int, from_ladder: bool) -> void:
 	await t_in.finished
 	GameManager.pop_control_lock()
 	_is_traveling = false
-	_on_feedback_emitted("Đã xuống Hầm Mỏ Khí Quyển — Tầng %d!" % floor_num)
+	_on_feedback_emitted("Đã bước vào Tháp Mây Cổ Đại — Tầng %d!" % floor_num)
 
 
 func _on_exit_cavern_requested() -> void:
@@ -1453,4 +1453,4 @@ func _on_exit_cavern_requested() -> void:
 	await t_in.finished
 	GameManager.pop_control_lock()
 	_is_traveling = false
-	_on_feedback_emitted("Đã leo Thang Dây trở về Đảo Nhà an toàn!")
+	_on_feedback_emitted("Đã dịch chuyển trở về Đảo Nhà an toàn!")

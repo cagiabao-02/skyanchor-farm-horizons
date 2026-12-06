@@ -66,7 +66,7 @@ func _build_ui() -> void:
 	var top: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(top)
 	var title: Label = Label.new()
-	title.text = "Hầm Mỏ Khí Quyển (10 Tầng)"
+	title.text = "Tháp Mây Cổ Đại (10 Tầng)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(0.28, 0.17, 0.14, 1.0))
@@ -127,15 +127,15 @@ func _refresh() -> void:
 		child.queue_free()
 
 	var max_f: int = IslandManager.cavern_max_floor
-	_status_label.text = "Độ sâu đã chinh phục: Tầng %d / %d • Rút về bất cứ lúc nào bằng Thang Dây (giữ 100%% vật phẩm)." % [
+	_status_label.text = "Độ cao đã chinh phục: Tầng %d / %d • Dịch chuyển về Đảo Nhà bất cứ lúc nào (giữ 100%% vật phẩm)." % [
 		max_f,
 		IslandManager.CAVERN_MAX_FLOORS,
 	]
 
 	var specs: Array[Dictionary] = [
-		{ "floor": 1, "label": "Tầng 1 — Hang Đá & Quặng Sắt (Cửa vào)" },
-		{ "floor": 5, "label": "Tầng 5 — Thang Máy Mây (Tinh Thể Sấm & Rương Báu)" },
-		{ "floor": 10, "label": "Tầng 10 — Thang Máy Mây (Ngọc Thiên Thanh & Rương Báu)" },
+		{ "floor": 1, "label": "Tầng 1 — Sảnh Đá Mây & Quặng Sắt (Cổng vào)" },
+		{ "floor": 5, "label": "Tầng 5 — Cổng Dịch Chuyển (Tinh Thể Sấm & Rương Báu)" },
+		{ "floor": 10, "label": "Tầng 10 — Cổng Dịch Chuyển (Ngọc Thiên Thanh & Rương Báu)" },
 	]
 	for sp in specs:
 		var fl: int = int(sp["floor"])

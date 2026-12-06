@@ -225,6 +225,14 @@ func _build_exit_portal() -> void:
 	spr.offset = Vector2(0, -4)
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	exit_p.add_child(spr)
+	var exit_body: StaticBody2D = StaticBody2D.new()
+	var exit_col: CollisionShape2D = CollisionShape2D.new()
+	var exit_shp: RectangleShape2D = RectangleShape2D.new()
+	exit_shp.size = Vector2(18.0, 14.0)
+	exit_col.shape = exit_shp
+	exit_col.position = Vector2(0.0, 1.0)
+	exit_body.add_child(exit_col)
+	exit_p.add_child(exit_body)
 	exit_p.interacted.connect(_on_prop_interacted)
 	_entities.add_child(exit_p)
 
@@ -387,6 +395,14 @@ func _spawn_down_ladder(cell: Vector2i) -> void:
 	spr.modulate = Color(0.86, 1.0, 0.96, 1.0)
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	next_p.add_child(spr)
+	var next_body: StaticBody2D = StaticBody2D.new()
+	var next_col: CollisionShape2D = CollisionShape2D.new()
+	var next_shp: RectangleShape2D = RectangleShape2D.new()
+	next_shp.size = Vector2(14.0, 12.0)
+	next_col.shape = next_shp
+	next_col.position = Vector2(0.0, 1.0)
+	next_body.add_child(next_col)
+	next_p.add_child(next_body)
 	next_p.interacted.connect(_on_prop_interacted)
 	_entities.add_child(next_p)
 
@@ -445,11 +461,24 @@ func _on_resource_interact_requested(target_cell: Vector2i) -> void:
 		node.open_chest()
 
 
-func _on_eat_food_requested(slot_index: int) -> void:
+func _on_eat_food_requested(_item_id: StringName, slot_index: int) -> void:
+	if _player.is_performing_action():
+		return
 	var res: Dictionary = InventoryManager.try_eat_from_slot(slot_index)
-	var ids: Array[StringName] = []
-	var eid: StringName = StringName(res.get("item_id", &""))
-	if eid != &"":
-		ids.append(eid)
-	AudioManager.play_sfx(&"pickup" if bool(res.get("ok", false)) else &"error")
-	feedback_emitted.emit(String(res.get("message", "")), ids)
+	if bool(res.get("ok", false)):
+		var eaten_id: StringName = StringName(res.get("item_id", &""))
+		var food_data: ItemData = InventoryManager.get_item_data(eaten_id) if eaten_id != &"" else null
+		var food_icon: Texture2D = food_data.icon if food_data != null else null
+		_player.play_eat_animation(food_icon, int(res.get("restored", 0)))
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.62, 0.94, 0.48)
+		fx.global_position = _player.global_position + Vector2(0, -10)
+		add_child(fx)
+		var ids: Array[StringName] = []
+		if eaten_id != &"":
+			ids.append(eaten_id)
+		feedback_emitted.emit(String(res.get("message", "")), ids)
+	else:
+		AudioManager.play_sfx(&"error")
+		var empty_ids: Array[StringName] = []
+		feedback_emitted.emit(String(res.get("message", "")), empty_ids)

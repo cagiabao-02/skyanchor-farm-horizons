@@ -92,6 +92,7 @@ var _pending_bridge_key: StringName = &""
 var _pending_bridge_travel_id: String = ""
 var _pending_bridge_travel_name: String = ""
 var _pending_helper_action: String = "" # "hire" or "dismiss"
+var _pending_cavern_exit: bool = false
 var _pending_pause_action: StringName = &""
 
 
@@ -1245,6 +1246,7 @@ func _close_bridge_confirm() -> void:
 	_pending_bridge_travel_id = ""
 	_pending_bridge_travel_name = ""
 	_pending_helper_action = ""
+	_pending_cavern_exit = false
 	if _bridge_confirm_overlay.visible:
 		_bridge_confirm_overlay.visible = false
 		GameManager.pop_control_lock()
@@ -1317,7 +1319,12 @@ func _on_bridge_confirm_ok() -> void:
 	var travel_id: String = _pending_bridge_travel_id
 	var travel_name: String = _pending_bridge_travel_name
 	var helper_action: String = _pending_helper_action
+	var cavern_exit: bool = _pending_cavern_exit
 	_close_bridge_confirm()
+
+	if cavern_exit:
+		_execute_exit_cavern()
+		return
 
 	if helper_action == "hire":
 		var h_res: Dictionary = IslandManager.hire_watering_helper(TimeManager.day, TimeManager.current_weather)
@@ -1441,6 +1448,31 @@ func _enter_cavern_floor(floor_num: int, from_ladder: bool) -> void:
 
 
 func _on_exit_cavern_requested() -> void:
+	if _bridge_confirm_overlay.visible or _is_traveling or _is_sleeping:
+		return
+	_pending_bridge_key = &""
+	_pending_bridge_travel_id = ""
+	_pending_bridge_travel_name = ""
+	_pending_helper_action = ""
+	_pending_cavern_exit = true
+	_bridge_confirm_label.text = "Rời Tháp Mây Cổ Đại?"
+
+	for child in _bridge_cost_box.get_children():
+		child.queue_free()
+	var hint_lbl: Label = Label.new()
+	hint_lbl.add_theme_font_size_override("font_size", 11)
+	hint_lbl.add_theme_color_override("font_color", Color(0.38, 0.25, 0.2, 1.0))
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_lbl.text = "Dịch chuyển trở về Đảo Phía Nam an toàn.\nBạn giữ nguyên 100% vật phẩm đã thu thập."
+	_bridge_cost_box.add_child(hint_lbl)
+
+	_bridge_confirm_ok_btn.disabled = false
+	_bridge_confirm_ok_btn.text = "Về Đảo"
+	_bridge_confirm_overlay.visible = true
+	GameManager.push_control_lock()
+
+
+func _execute_exit_cavern() -> void:
 	if _is_traveling or _is_sleeping:
 		return
 	_is_traveling = true

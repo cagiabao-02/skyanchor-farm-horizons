@@ -334,11 +334,24 @@ func _on_placed_interact_requested(target_cell: Vector2i) -> void:
 	feedback_emitted.emit(String(rem.get("message", "")), ids)
 
 
-func _on_eat_food_requested(slot_index: int) -> void:
+func _on_eat_food_requested(_item_id: StringName, slot_index: int) -> void:
+	if _player.is_performing_action():
+		return
 	var res: Dictionary = InventoryManager.try_eat_from_slot(slot_index)
-	var ids: Array[StringName] = []
-	var eid: StringName = StringName(res.get("item_id", &""))
-	if eid != &"":
-		ids.append(eid)
-	AudioManager.play_sfx(&"pickup" if bool(res.get("ok", false)) else &"error")
-	feedback_emitted.emit(String(res.get("message", "")), ids)
+	if bool(res.get("ok", false)):
+		var eaten_id: StringName = StringName(res.get("item_id", &""))
+		var food_data: ItemData = InventoryManager.get_item_data(eaten_id) if eaten_id != &"" else null
+		var food_icon: Texture2D = food_data.icon if food_data != null else null
+		_player.play_eat_animation(food_icon, int(res.get("restored", 0)))
+		var fx: ToolFeedbackEffect = ToolFeedbackEffect.new()
+		fx.accent_color = Color(0.62, 0.94, 0.48)
+		fx.global_position = _player.global_position + Vector2(0, -10)
+		add_child(fx)
+		var ids: Array[StringName] = []
+		if eaten_id != &"":
+			ids.append(eaten_id)
+		feedback_emitted.emit(String(res.get("message", "")), ids)
+	else:
+		AudioManager.play_sfx(&"error")
+		var empty_ids: Array[StringName] = []
+		feedback_emitted.emit(String(res.get("message", "")), empty_ids)

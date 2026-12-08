@@ -388,8 +388,12 @@ func _process(delta: float) -> void:
 		var crystal_synergy_on: bool = ism_glow != null and ism_glow.has_method("has_active_synergy") and bool(ism_glow.call("has_active_synergy", &"special_anchorable_island"))
 		for i in range(_glow_entries.size() - 1, -1, -1):
 			var entry: Dictionary = _glow_entries[i]
-			var g_spr: Sprite2D = entry["sprite"] as Sprite2D
-			if g_spr == null or not is_instance_valid(g_spr):
+			var raw_spr: Variant = entry.get("sprite", null)
+			if not is_instance_valid(raw_spr):
+				_glow_entries.remove_at(i)
+				continue
+			var g_spr: Sprite2D = raw_spr as Sprite2D
+			if g_spr == null:
 				_glow_entries.remove_at(i)
 				continue
 			if bool(entry.get("requires_crystal_synergy", false)) and not crystal_synergy_on:
@@ -407,11 +411,16 @@ func _process(delta: float) -> void:
 			g_spr.modulate = Color(col.r, col.g, col.b, clampf(night_alpha * 0.68 * flicker, 0.0, 0.85))
 
 	# Update Artisan Machine wobble & ready star badges
-	for cell_v in _artisan_badges.keys():
+	for cell_v in _artisan_badges.keys().duplicate():
 		var cell: Vector2i = cell_v as Vector2i
-		var badge: Label = _artisan_badges[cell] as Label
-		var spr: Sprite2D = _placed_sprites.get(cell, null) as Sprite2D
-		if badge == null or not is_instance_valid(badge):
+		var raw_badge: Variant = _artisan_badges.get(cell, null)
+		if not is_instance_valid(raw_badge):
+			_artisan_badges.erase(cell)
+			continue
+		var badge: Label = raw_badge as Label
+		var raw_pspr: Variant = _placed_sprites.get(cell, null)
+		var spr: Sprite2D = (raw_pspr as Sprite2D) if is_instance_valid(raw_pspr) else null
+		if badge == null:
 			continue
 		var b_entry: Dictionary = _get_building_entry(cell)
 		var proc: Variant = b_entry.get("processing", null)

@@ -69,7 +69,7 @@ const SAT_ANCHOR_POST_TEX: Texture2D = preload("res://assets/sprites/props/satel
 const SAT_HOT_SPRING_TEX: Texture2D = preload("res://assets/sprites/props/satellite_hot_spring.png")
 const SAT_PERMAFROST_TEX: Texture2D = preload("res://assets/sprites/props/satellite_permafrost.png")
 const SAT_SAKURA_TEX: Texture2D = preload("res://assets/sprites/props/satellite_sakura.png")
-const SAT_ANCHOR_CELL: Vector2i = Vector2i(10, 2)
+const SAT_ANCHOR_CELL: Vector2i = Vector2i(16, 1)
 const MERCHANT_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
 const LUMI_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_painter_lumi.png")
 const BRAM_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_blacksmith_bram.png")
@@ -958,8 +958,8 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 			# Keep P20 Scout Dock (23, 4) clear of trees/rocks
 			if cx >= 22 and cx <= 25 and cy >= 3 and cy <= 5:
 				continue
-			# Keep P21 Satellite Anchor Post (10, 2) clear
-			if cx >= 9 and cx <= 11 and cy >= 1 and cy <= 3:
+			# Keep P21 Satellite Anchor Post (16, 1) clear
+			if cx >= 15 and cx <= 17 and cy >= 1 and cy <= 2:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue

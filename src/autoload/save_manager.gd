@@ -343,6 +343,8 @@ static func build_snapshot_from_managers(
 			"npc_gifted_today": (island_mgr.npc_gifted_today as Array).duplicate(true) if island_mgr.get("npc_gifted_today") is Array else [],
 			"npc_keepsakes_claimed": (island_mgr.npc_keepsakes_claimed as Array).duplicate(true) if island_mgr.get("npc_keepsakes_claimed") is Array else [],
 			"tool_enchantments": (island_mgr.tool_enchantments as Array).duplicate(true) if island_mgr.get("tool_enchantments") is Array else [],
+			"scout_balloons_unlocked": int(island_mgr.get("scout_balloons_unlocked")) if island_mgr.get("scout_balloons_unlocked") != null else 0,
+			"scout_missions": (island_mgr.scout_missions as Dictionary).duplicate(true) if island_mgr.get("scout_missions") is Dictionary else {},
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -562,6 +564,18 @@ static func apply_snapshot_to_managers(
 		island_mgr.visitor_state_changed.emit()
 	if island_mgr.has_signal("tool_enchantments_changed"):
 		island_mgr.tool_enchantments_changed.emit()
+
+	if island_mgr.get("scout_balloons_unlocked") != null:
+		island_mgr.set("scout_balloons_unlocked", clampi(int(world_d.get("scout_balloons_unlocked", 0)), 0, 3))
+	if island_mgr.get("scout_missions") is Dictionary:
+		island_mgr.scout_missions.clear()
+		var raw_sm: Variant = world_d.get("scout_missions", {})
+		if raw_sm is Dictionary:
+			for sk in (raw_sm as Dictionary).keys():
+				if (raw_sm as Dictionary)[sk] is Dictionary:
+					island_mgr.scout_missions[String(sk)] = ((raw_sm as Dictionary)[sk] as Dictionary).duplicate(true)
+	if island_mgr.has_signal("scout_fleet_changed"):
+		island_mgr.scout_fleet_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

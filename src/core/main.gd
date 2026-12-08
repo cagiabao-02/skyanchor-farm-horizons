@@ -80,6 +80,7 @@ var _skyheart_transition: SkyheartTransitionOverlay = null
 var _wardrobe_ui: WardrobeUI = null
 var _cavern_elevator_ui: CavernElevatorUI = null
 var _visitor_ui: VisitorUI = null
+var _scout_fleet_ui: ScoutFleetUI = null
 var _startup_splash: StartupSplashOverlay = null
 var _new_game_intro: NewGameIntroOverlay = null
 var _synergy_hud_panel: PanelContainer = null
@@ -203,6 +204,10 @@ func _ready() -> void:
 	_visitor_ui.name = "VisitorUI"
 	_visitor_ui.feedback_emitted.connect(_on_feedback_emitted)
 	$UI.add_child(_visitor_ui)
+	_scout_fleet_ui = ScoutFleetUI.new()
+	_scout_fleet_ui.name = "ScoutFleetUI"
+	_scout_fleet_ui.feedback_emitted.connect(_on_feedback_emitted)
+	$UI.add_child(_scout_fleet_ui)
 	_new_game_intro = NewGameIntroOverlay.new()
 	_new_game_intro.name = "NewGameIntroOverlay"
 	_new_game_intro.intro_finished.connect(_on_new_game_intro_finished)
@@ -330,6 +335,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.visitor_interact_requested.connect(func(npc_id: StringName) -> void:
 			if _visitor_ui != null:
 				_visitor_ui.open_for_npc(npc_id)
+		)
+		home.scout_fleet_requested.connect(func() -> void:
+			if _scout_fleet_ui != null:
+				_scout_fleet_ui.open_menu()
 		)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
@@ -692,8 +701,8 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 		_merchant_ui.close_merchant()
 	if _visitor_ui != null and _visitor_ui.visible:
 		_visitor_ui.close_menu()
-		get_viewport().set_input_as_handled()
-		return
+	if _scout_fleet_ui != null and _scout_fleet_ui.visible:
+		_scout_fleet_ui.close_menu()
 	if _fishing_ui.visible:
 		_fishing_ui.cancel_fishing()
 
@@ -944,8 +953,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_merchant_ui.close_merchant()
 	if _visitor_ui != null and _visitor_ui.visible:
 		_visitor_ui.close_menu()
-		get_viewport().set_input_as_handled()
-		return
+	if _scout_fleet_ui != null and _scout_fleet_ui.visible:
+		_scout_fleet_ui.close_menu()
 	if _fishing_ui.visible:
 		_fishing_ui.cancel_fishing()
 		get_viewport().set_input_as_handled()

@@ -19,6 +19,7 @@ signal skyheart_requested()
 signal enter_cottage_requested()
 signal cavern_entrance_requested()
 signal visitor_interact_requested(npc_id: StringName)
+signal scout_fleet_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -60,6 +61,9 @@ const WORKBENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/sta
 const FURNACE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_furnace.png")
 const UPGRADE_BENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_upgrade_bench.png")
 const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
+const SCOUT_BALLOON_TEX: Texture2D = preload("res://assets/sprites/balloon/scout_balloon_mini.png")
+const SCOUT_DOCK_POST_TEX: Texture2D = preload("res://assets/sprites/props/scout_dock_post.png")
+const SCOUT_DOCK_CELL: Vector2i = Vector2i(23, 4)
 const MERCHANT_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
 const LUMI_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_painter_lumi.png")
 const BRAM_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_blacksmith_bram.png")
@@ -109,6 +113,8 @@ var _bram_sprite: Sprite2D = null
 var _helper_npc: WateringHelperNPC = null
 var _skyheart_prop: InteractableProp = null
 var _skyheart_sprite: Sprite2D = null
+var _scout_dock_prop: InteractableProp = null
+var _scout_balloon_sprites: Array[Sprite2D] = []
 var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
 var _sky_creature_nodes: Dictionary = {} # uid -> SkyCreatureCompanion
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
@@ -191,6 +197,13 @@ func _process(delta: float) -> void:
 		_lumi_sprite.frame = int(_balloon_time * 2.0) % 2
 	if _bram_sprite != null and _bram_prop != null and _bram_prop.visible:
 		_bram_sprite.frame = int(_balloon_time * 2.0) % 2
+	for si in range(_scout_balloon_sprites.size()):
+		var sb_spr: Sprite2D = _scout_balloon_sprites[si]
+		if sb_spr != null and sb_spr.visible:
+			var is_ready: bool = IslandManager.is_scout_slot_ready(si)
+			var bob_amp: float = 3.2 if is_ready else 1.8
+			sb_spr.position.y = -24.0 + sin(_balloon_time * (3.6 if is_ready else 2.2) + float(si) * 1.4) * bob_amp
+			sb_spr.frame = int(_balloon_time * 4.0 + float(si)) % 2
 
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
@@ -668,6 +681,44 @@ func _build_props_and_interactables() -> void:
 	if not IslandManager.altitude_changed.is_connected(_on_altitude_changed_for_home):
 		IslandManager.altitude_changed.connect(_on_altitude_changed_for_home)
 
+	# 2e. P20 Scout Balloon Fleet Dock at north-east meadow (23, 4)
+	_scout_dock_prop = InteractableProp.new()
+	_scout_dock_prop.name = "ScoutBalloonDock"
+	_scout_dock_prop.prop_id = &"scout_fleet_dock"
+	_scout_dock_prop.footprint_size = Vector2i(2, 2)
+	_scout_dock_prop.position = GridConstants.cell_to_world_center(SCOUT_DOCK_CELL)
+	var sd_spr: Sprite2D = Sprite2D.new()
+	sd_spr.texture = SCOUT_DOCK_POST_TEX
+	sd_spr.position = Vector2(0.0, -8.0)
+	sd_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_scout_dock_prop.add_child(sd_spr)
+	var sd_body: StaticBody2D = StaticBody2D.new()
+	var sd_col: CollisionShape2D = CollisionShape2D.new()
+	var sd_shp: RectangleShape2D = RectangleShape2D.new()
+	sd_shp.size = Vector2(14.0, 10.0)
+	sd_col.shape = sd_shp
+	sd_col.position = Vector2(0.0, 2.0)
+	sd_body.add_child(sd_col)
+	_scout_dock_prop.add_child(sd_body)
+	_scout_balloon_sprites.clear()
+	var scout_offsets: Array[Vector2] = [Vector2(-18.0, -24.0), Vector2(0.0, -28.0), Vector2(18.0, -24.0)]
+	for si in range(IslandManager.MAX_SCOUT_BALLOONS):
+		var mspr: Sprite2D = Sprite2D.new()
+		mspr.texture = SCOUT_BALLOON_TEX
+		mspr.hframes = 2
+		mspr.position = scout_offsets[si]
+		mspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mspr.z_index = 2
+		_scout_dock_prop.add_child(mspr)
+		_scout_balloon_sprites.append(mspr)
+	_scout_dock_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_scout_dock_prop)
+	_refresh_scout_dock_visual()
+	if not IslandManager.scout_fleet_changed.is_connected(_refresh_scout_dock_visual):
+		IslandManager.scout_fleet_changed.connect(_refresh_scout_dock_visual)
+	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_scout):
+		TimeManager.hour_changed.connect(_on_hour_changed_for_scout)
+
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
@@ -839,6 +890,9 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 				continue
 			# Keep East Sky Port NPC row (Bram 19,7 / Lumi 21,7 / Ti May 23,7 / Pip 25,7) clear of trees/rocks
 			if cx >= 18 and cx <= 26 and cy >= 6 and cy <= 9:
+				continue
+			# Keep P20 Scout Dock (23, 4) clear of trees/rocks
+			if cx >= 22 and cx <= 25 and cy >= 3 and cy <= 5:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue
@@ -1204,6 +1258,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"skyheart_core":
 		skyheart_requested.emit()
+		return
+	if prop_id == &"scout_fleet_dock":
+		scout_fleet_requested.emit()
 		return
 	if prop_id == &"cavern_entrance":
 		cavern_entrance_requested.emit()
@@ -1623,3 +1680,33 @@ func _on_altitude_changed_for_home(_old_layer: int, _new_layer: int) -> void:
 		return
 	_refresh_skyheart_visual()
 	_refresh_meteor_stardust()
+
+
+func _on_hour_changed_for_scout(_d: int, _h: int) -> void:
+	if not is_instance_valid(self):
+		return
+	_refresh_scout_dock_visual()
+
+
+func _refresh_scout_dock_visual() -> void:
+	if _scout_dock_prop == null or not is_instance_valid(_scout_dock_prop):
+		return
+	var unlocked: int = IslandManager.scout_balloons_unlocked
+	var ready_cnt: int = IslandManager.get_ready_scout_count()
+	if unlocked <= 0:
+		_scout_dock_prop.prompt_text = "[Chuột phải] Bến Khinh Khí Cầu Trinh Sát (Đóng hạm đội mini)"
+	elif ready_cnt > 0:
+		_scout_dock_prop.prompt_text = "[Chuột phải] ★ %d Khinh Khí Cầu Trinh Sát đã về — Nhận thưởng!" % ready_cnt
+	else:
+		_scout_dock_prop.prompt_text = "[Chuột phải] Hạm Đội Trinh Sát (%d/%d KKC Mini)" % [unlocked, IslandManager.MAX_SCOUT_BALLOONS]
+	for si in range(_scout_balloon_sprites.size()):
+		var spr: Sprite2D = _scout_balloon_sprites[si]
+		if spr == null or not is_instance_valid(spr):
+			continue
+		if si >= unlocked:
+			spr.visible = false
+		else:
+			var busy: bool = IslandManager.is_scout_slot_busy(si)
+			var ready: bool = IslandManager.is_scout_slot_ready(si)
+			spr.visible = (not busy) or ready
+			spr.modulate = Color(1.08, 1.04, 0.86, 1.0) if ready else Color.WHITE

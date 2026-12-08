@@ -195,7 +195,8 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 		return { "ok": false, "message": "Cây chưa chín để thu hoạch." }
 
 	var yield_count: int = randi_range(crop_data.harvest_min, crop_data.harvest_max)
-	var is_favored: bool = crop_data.favored_season >= 0 and crop_data.favored_season == int(TimeManager.get_season())
+	var is_sat_favored: bool = IslandManager != null and IslandManager.is_season_crop_favored_by_satellite(crop_data.favored_season)
+	var is_favored: bool = (crop_data.favored_season >= 0 and crop_data.favored_season == int(TimeManager.get_season())) or is_sat_favored
 	if is_favored:
 		yield_count += 1
 	if not InventoryManager.can_add_item(crop_data.harvest_item_id, yield_count):

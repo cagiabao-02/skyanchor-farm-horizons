@@ -107,7 +107,7 @@
 
 ### Lộ trình Độc bản Post-v2.3 (`P20 → P22`)
 - [x] **P20 (`v2.4.0`)** **Hạm Đội Khinh Khí Cầu Trinh Sát (`Scout Balloon Fleet`)** (1–3 Khinh Khí Cầu mini tại Bến Trinh Sát `(23,4)`, 3 hải trình *Săn Kho Báu Mây / Khai Thác Quặng Sâu / Giao Thương Thành Phố Mây*, đồng hành Sinh Vật Mây `+25%` thưởng lớn, *Mảnh Bản Đồ Vệ Tinh*, `ScoutFleetUI`, lưu Save JSON v1 & `test_p20_scout_fleet.gd`)
-- [ ] **P21 (`v2.5.0`)** **Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`)** (3 mảnh đảo vệ tinh *Suối Nước Nóng Mây*, *Vườn Băng Vĩnh Cửu*, *Đài Hoa Anh Đào* nối thẳng rìa Đảo Nhà, lưu Save JSON v1 & `test_p21_satellite_grafting.gd`)
+- [x] **P21 (`v2.5.0`)** **Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`)** (Tời Neo Vệ Tinh `(10,2)` + 3 mảnh đảo vệ tinh nổi rìa Bắc *Suối Nước Nóng Mây*, *Vườn Băng Vĩnh Cửu*, *Đài Hoa Anh Đào*, `SatelliteGraftUI`, lưu Save JSON v1 & `test_p21_satellite_grafting.gd`)
 - [ ] **P22 (`v2.6.0`)** **Đoàn Tàu Bay Chợ Đêm & Lễ Hội Thả Đèn Trời (`Floating Night Market & Sky Lanterns`)** (Chợ đêm khinh khí cầu đèn lồng 19:00–00:30, nghi thức thả đèn trời chọn điều ước nhận Buff Chúc Phúc 3 ngày & `test_p22_night_market_lanterns.gd`)
 
 ---
@@ -141,4 +141,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ **`Pre-P0 → P20`** (`37/37` test suites = `1028/1028` pass) đã hoàn thiện! Bước tiếp theo sau khi merge `feat/p20-scout-balloon-fleet`: triển khai **P21 (`v2.5.0`) — Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`)**.
+- Không có blocker — toàn bộ **`Pre-P0 → P21`** (`38/38` test suites = `1051/1051` pass) đã hoàn thiện! Bước tiếp theo sau khi merge `feat/p21-satellite-grafting`: triển khai **P22 (`v2.6.0`) — Đoàn Tàu Bay Chợ Đêm & Lễ Hội Thả Đèn Trời (`Floating Night Market & Sky Lanterns`)**.

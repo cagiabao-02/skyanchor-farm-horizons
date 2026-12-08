@@ -20,6 +20,7 @@ signal enter_cottage_requested()
 signal cavern_entrance_requested()
 signal visitor_interact_requested(npc_id: StringName)
 signal scout_fleet_requested()
+signal satellite_graft_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -64,6 +65,11 @@ const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air
 const SCOUT_BALLOON_TEX: Texture2D = preload("res://assets/sprites/balloon/scout_balloon_mini.png")
 const SCOUT_DOCK_POST_TEX: Texture2D = preload("res://assets/sprites/props/scout_dock_post.png")
 const SCOUT_DOCK_CELL: Vector2i = Vector2i(23, 4)
+const SAT_ANCHOR_POST_TEX: Texture2D = preload("res://assets/sprites/props/satellite_anchor_post.png")
+const SAT_HOT_SPRING_TEX: Texture2D = preload("res://assets/sprites/props/satellite_hot_spring.png")
+const SAT_PERMAFROST_TEX: Texture2D = preload("res://assets/sprites/props/satellite_permafrost.png")
+const SAT_SAKURA_TEX: Texture2D = preload("res://assets/sprites/props/satellite_sakura.png")
+const SAT_ANCHOR_CELL: Vector2i = Vector2i(10, 2)
 const MERCHANT_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
 const LUMI_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_painter_lumi.png")
 const BRAM_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_blacksmith_bram.png")
@@ -115,6 +121,8 @@ var _skyheart_prop: InteractableProp = null
 var _skyheart_sprite: Sprite2D = null
 var _scout_dock_prop: InteractableProp = null
 var _scout_balloon_sprites: Array[Sprite2D] = []
+var _sat_anchor_prop: InteractableProp = null
+var _sat_island_nodes: Dictionary = {} # StringName -> Node2D
 var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
 var _sky_creature_nodes: Dictionary = {} # uid -> SkyCreatureCompanion
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
@@ -204,6 +212,12 @@ func _process(delta: float) -> void:
 			var bob_amp: float = 3.2 if is_ready else 1.8
 			sb_spr.position.y = -24.0 + sin(_balloon_time * (3.6 if is_ready else 2.2) + float(si) * 1.4) * bob_amp
 			sb_spr.frame = int(_balloon_time * 4.0 + float(si)) % 2
+	var sat_i: int = 0
+	for sk in _sat_island_nodes.keys():
+		var snode: Node2D = _sat_island_nodes[sk] as Node2D
+		if snode != null and snode.visible:
+			snode.position.y = -26.0 + sin(_balloon_time * 1.6 + float(sat_i) * 1.8) * 2.4
+		sat_i += 1
 
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
@@ -719,6 +733,56 @@ func _build_props_and_interactables() -> void:
 	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_scout):
 		TimeManager.hour_changed.connect(_on_hour_changed_for_scout)
 
+	# 2f. P21 Satellite Island Anchor Winch at north rim (10, 2) + 3 floating northern satellites
+	_sat_anchor_prop = InteractableProp.new()
+	_sat_anchor_prop.name = "SatelliteAnchorPost"
+	_sat_anchor_prop.prop_id = &"satellite_anchor_post"
+	_sat_anchor_prop.footprint_size = Vector2i(2, 2)
+	_sat_anchor_prop.position = GridConstants.cell_to_world_center(SAT_ANCHOR_CELL)
+	var sa_spr: Sprite2D = Sprite2D.new()
+	sa_spr.texture = SAT_ANCHOR_POST_TEX
+	sa_spr.position = Vector2(0.0, -6.0)
+	sa_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sat_anchor_prop.add_child(sa_spr)
+	var sa_body: StaticBody2D = StaticBody2D.new()
+	var sa_col: CollisionShape2D = CollisionShape2D.new()
+	var sa_shp: RectangleShape2D = RectangleShape2D.new()
+	sa_shp.size = Vector2(14.0, 10.0)
+	sa_col.shape = sa_shp
+	sa_col.position = Vector2(0.0, 2.0)
+	sa_body.add_child(sa_col)
+	_sat_anchor_prop.add_child(sa_body)
+	_sat_anchor_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_sat_anchor_prop)
+
+	_sat_island_nodes.clear()
+	var sat_visual_specs: Array[Dictionary] = [
+		{ "id": &"hot_spring", "x": 152.0, "tex": SAT_HOT_SPRING_TEX },
+		{ "id": &"permafrost", "x": 236.0, "tex": SAT_PERMAFROST_TEX },
+		{ "id": &"sakura_glade", "x": 320.0, "tex": SAT_SAKURA_TEX },
+	]
+	for sv in sat_visual_specs:
+		var holder: Node2D = Node2D.new()
+		holder.name = "Satellite_%s" % String(sv["id"])
+		holder.position = Vector2(float(sv["x"]), -26.0)
+		holder.z_index = -1
+		var chain: Line2D = Line2D.new()
+		chain.width = 2.0
+		chain.default_color = Color(0.56, 0.42, 0.34, 0.92)
+		chain.add_point(Vector2(0.0, 10.0))
+		chain.add_point(Vector2(0.0, 30.0))
+		holder.add_child(chain)
+		var sspr: Sprite2D = Sprite2D.new()
+		sspr.texture = sv["tex"] as Texture2D
+		sspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		holder.add_child(sspr)
+		add_child(holder)
+		_sat_island_nodes[sv["id"]] = holder
+
+	_refresh_satellites_visual()
+	if not IslandManager.satellites_changed.is_connected(_refresh_satellites_visual):
+		IslandManager.satellites_changed.connect(_refresh_satellites_visual)
+
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
@@ -893,6 +957,9 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 				continue
 			# Keep P20 Scout Dock (23, 4) clear of trees/rocks
 			if cx >= 22 and cx <= 25 and cy >= 3 and cy <= 5:
+				continue
+			# Keep P21 Satellite Anchor Post (10, 2) clear
+			if cx >= 9 and cx <= 11 and cy >= 1 and cy <= 3:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue
@@ -1261,6 +1328,9 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"scout_fleet_dock":
 		scout_fleet_requested.emit()
+		return
+	if prop_id == &"satellite_anchor_post":
+		satellite_graft_requested.emit()
 		return
 	if prop_id == &"cavern_entrance":
 		cavern_entrance_requested.emit()
@@ -1710,3 +1780,18 @@ func _refresh_scout_dock_visual() -> void:
 			var ready: bool = IslandManager.is_scout_slot_ready(si)
 			spr.visible = (not busy) or ready
 			spr.modulate = Color(1.08, 1.04, 0.86, 1.0) if ready else Color.WHITE
+
+
+func _refresh_satellites_visual() -> void:
+	if _sat_anchor_prop != null and is_instance_valid(_sat_anchor_prop):
+		var cnt: int = IslandManager.grafted_satellites.size()
+		if cnt == 0:
+			_sat_anchor_prop.prompt_text = "[Chuột phải] Tời Neo Đảo Vệ Tinh (Kéo & ghép 3 mảnh vi khí hậu)"
+		elif IslandManager.can_use_hot_spring():
+			_sat_anchor_prop.prompt_text = "[Chuột phải] Đảo Vệ Tinh (%d/3) • Suối Nóng Mây sẵn sàng!" % cnt
+		else:
+			_sat_anchor_prop.prompt_text = "[Chuột phải] Đảo Vệ Tinh Đã Neo (%d/3)" % cnt
+	for sk in _sat_island_nodes.keys():
+		var snode: Node2D = _sat_island_nodes[sk] as Node2D
+		if snode != null and is_instance_valid(snode):
+			snode.visible = IslandManager.has_satellite(sk as StringName)

@@ -151,6 +151,46 @@ signal visitor_state_changed()
 signal friendship_changed(npc_id: StringName, hearts: int)
 signal tool_enchantments_changed()
 signal scout_fleet_changed()
+signal satellites_changed()
+
+const SATELLITE_SPECS: Dictionary = {
+	&"hot_spring": {
+		"name": "Mảnh Suối Nước Nóng Mây",
+		"short_name": "Suối Nóng Mây",
+		"tex": "res://assets/sprites/props/satellite_hot_spring.png",
+		"desc": "Ngâm mình hồi đầy 100% Năng Lượng & 100% HP miễn phí 1 lần mỗi ngày.",
+		"coins": 350,
+		"materials": [
+			{ "item_id": &"rare_satellite_map_shard", "count": 1 },
+			{ "item_id": &"material_stone", "count": 10 },
+			{ "item_id": &"bar_iron", "count": 2 },
+		],
+	},
+	&"permafrost": {
+		"name": "Mảnh Vườn Băng Vĩnh Cửu",
+		"short_name": "Vườn Băng",
+		"tex": "res://assets/sprites/props/satellite_permafrost.png",
+		"desc": "Vi khí hậu lạnh vĩnh cửu: Cây Mùa Đông luôn được +1 sản lượng thưởng mùa quanh năm.",
+		"coins": 450,
+		"materials": [
+			{ "item_id": &"rare_satellite_map_shard", "count": 1 },
+			{ "item_id": &"material_wood", "count": 10 },
+			{ "item_id": &"crystal_amethyst", "count": 2 },
+		],
+	},
+	&"sakura_glade": {
+		"name": "Mảnh Đài Hoa Anh Đào",
+		"short_name": "Đài Anh Đào",
+		"tex": "res://assets/sprites/props/satellite_sakura.png",
+		"desc": "Vi khí hậu xuân vĩnh viễn: Vật nuôi tăng tim x2 khi vuốt ve & cây Mùa Xuân luôn +1 sản lượng quanh năm.",
+		"coins": 550,
+		"materials": [
+			{ "item_id": &"rare_satellite_map_shard", "count": 1 },
+			{ "item_id": &"material_wood", "count": 10 },
+			{ "item_id": &"rare_light_silk", "count": 1 },
+		],
+	},
+}
 
 const MAX_SCOUT_BALLOONS: int = 3
 const SCOUT_BASE_JACKPOT_CHANCE: float = 0.15
@@ -400,6 +440,8 @@ var npc_keepsakes_claimed: Array[String] = []
 var tool_enchantments: Array[String] = [] # "durable", "bountiful", "swift"
 var scout_balloons_unlocked: int = 0
 var scout_missions: Dictionary = {} # String(slot_idx) -> Dictionary mission state
+var grafted_satellites: Array[String] = [] # "hot_spring", "permafrost", "sakura_glade"
+var hot_spring_used_day: int = 0
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -584,6 +626,8 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	tool_enchantments.clear()
 	scout_balloons_unlocked = 0
 	scout_missions.clear()
+	grafted_satellites.clear()
+	hot_spring_used_day = 0
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
@@ -1216,7 +1260,8 @@ func interact_animal(uid: String) -> Dictionary:
 
 		if not bool(animal.get("petted_today", false)):
 			animal["petted_today"] = true
-			animal["hearts"] = minf(float(MAX_ANIMAL_HEARTS), float(animal.get("hearts", 1.0)) + ANIMAL_PET_HEART_GAIN)
+			var heart_gain: float = ANIMAL_PET_HEART_GAIN * (2.0 if has_satellite(&"sakura_glade") else 1.0)
+			animal["hearts"] = minf(float(MAX_ANIMAL_HEARTS), float(animal.get("hearts", 1.0)) + heart_gain)
 			home_animals[i] = animal
 			animals_changed.emit()
 			if is_inside_tree():
@@ -2440,4 +2485,83 @@ func claim_scout_mission(slot_index: int, cur_day: int = -1, cur_minute: int = -
 		"coins": reward_coins,
 		"item_ids": gained_ids,
 		"message": "%sKhinh Khí Cầu #%d trở về: %s!" % [prefix, slot_index + 1, ", ".join(parts)],
+	}
+
+
+# --- P21: Satellite Island Grafting (Ghép Mảnh Đảo Vệ Tinh) ---
+
+func has_satellite(sat_id: StringName) -> bool:
+	return grafted_satellites.has(String(sat_id))
+
+
+func is_season_crop_favored_by_satellite(favored_season: int) -> bool:
+	if favored_season == 3 and has_satellite(&"permafrost"):
+		return true
+	if favored_season == 0 and has_satellite(&"sakura_glade"):
+		return true
+	return false
+
+
+func can_graft_satellite(sat_id: StringName) -> Dictionary:
+	if not SATELLITE_SPECS.has(sat_id):
+		return { "ok": false, "reason": "Mảnh đảo vệ tinh không hợp lệ." }
+	if has_satellite(sat_id):
+		return { "ok": false, "reason": "Mảnh đảo vệ tinh này đã được neo vào Đảo Nhà rồi!" }
+	var spec: Dictionary = SATELLITE_SPECS[sat_id] as Dictionary
+	var coin_cost: int = int(spec.get("coins", 0))
+	var missing: Array[String] = []
+	if InventoryManager.coins < coin_cost:
+		missing.append("%d Xu" % coin_cost)
+	for m in (spec.get("materials", []) as Array):
+		var mid: StringName = StringName(m["item_id"])
+		var need: int = int(m["count"])
+		var have: int = InventoryManager.count_item(mid)
+		if have < need:
+			var md: ItemData = InventoryManager.get_item_data(mid)
+			missing.append("%s (%d/%d)" % [md.display_name if md != null else String(mid), have, need])
+	if not missing.is_empty():
+		return { "ok": false, "reason": "Thiếu: %s" % ", ".join(missing) }
+	return { "ok": true, "reason": "" }
+
+
+func graft_satellite(sat_id: StringName) -> Dictionary:
+	var chk: Dictionary = can_graft_satellite(sat_id)
+	if not bool(chk.get("ok", false)):
+		return { "ok": false, "message": String(chk.get("reason", "Không thể ghép mảnh đảo vệ tinh.")) }
+	var spec: Dictionary = SATELLITE_SPECS[sat_id] as Dictionary
+	var coin_cost: int = int(spec.get("coins", 0))
+	if coin_cost > 0:
+		InventoryManager.add_coins(-coin_cost)
+	for m in (spec.get("materials", []) as Array):
+		InventoryManager.remove_item(StringName(m["item_id"]), int(m["count"]))
+	grafted_satellites.append(String(sat_id))
+	satellites_changed.emit()
+	var sname: String = String(spec.get("name", String(sat_id)))
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "satellite", "Đã kéo & neo thành công %s sát rìa Bắc Đảo Nhà!" % sname)
+	return {
+		"ok": true,
+		"satellite_id": sat_id,
+		"message": "Đã kéo & neo %s thành công! (%s)" % [sname, String(spec.get("desc", ""))],
+	}
+
+
+func can_use_hot_spring(cur_day: int = -1) -> bool:
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	return has_satellite(&"hot_spring") and hot_spring_used_day != d
+
+
+func use_hot_spring(cur_day: int = -1) -> Dictionary:
+	if not has_satellite(&"hot_spring"):
+		return { "ok": false, "message": "Hãy ghép Mảnh Suối Nước Nóng Mây trước." }
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	if hot_spring_used_day == d:
+		return { "ok": false, "message": "Hôm nay bạn đã ngâm Suối Nước Nóng Mây rồi! Hãy quay lại ngày mai." }
+	hot_spring_used_day = d
+	if GameManager != null:
+		GameManager.restore_energy_full()
+		GameManager.restore_hp_full()
+	satellites_changed.emit()
+	return {
+		"ok": true,
+		"message": "Thư giãn tại Suối Nước Nóng Mây! Hồi đầy 100% Năng Lượng & 100% HP!",
 	}

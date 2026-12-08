@@ -345,6 +345,8 @@ static func build_snapshot_from_managers(
 			"tool_enchantments": (island_mgr.tool_enchantments as Array).duplicate(true) if island_mgr.get("tool_enchantments") is Array else [],
 			"scout_balloons_unlocked": int(island_mgr.get("scout_balloons_unlocked")) if island_mgr.get("scout_balloons_unlocked") != null else 0,
 			"scout_missions": (island_mgr.scout_missions as Dictionary).duplicate(true) if island_mgr.get("scout_missions") is Dictionary else {},
+			"grafted_satellites": (island_mgr.grafted_satellites as Array).duplicate(true) if island_mgr.get("grafted_satellites") is Array else [],
+			"hot_spring_used_day": int(island_mgr.get("hot_spring_used_day")) if island_mgr.get("hot_spring_used_day") != null else 0,
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -576,6 +578,19 @@ static func apply_snapshot_to_managers(
 					island_mgr.scout_missions[String(sk)] = ((raw_sm as Dictionary)[sk] as Dictionary).duplicate(true)
 	if island_mgr.has_signal("scout_fleet_changed"):
 		island_mgr.scout_fleet_changed.emit()
+
+	if island_mgr.get("grafted_satellites") is Array:
+		island_mgr.grafted_satellites.clear()
+		var raw_sat: Variant = world_d.get("grafted_satellites", [])
+		if raw_sat is Array:
+			for sv in raw_sat:
+				var sstr: String = String(sv)
+				if not sstr.is_empty() and not island_mgr.grafted_satellites.has(sstr):
+					island_mgr.grafted_satellites.append(sstr)
+	if island_mgr.get("hot_spring_used_day") != null:
+		island_mgr.set("hot_spring_used_day", maxi(0, int(world_d.get("hot_spring_used_day", 0))))
+	if island_mgr.has_signal("satellites_changed"):
+		island_mgr.satellites_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

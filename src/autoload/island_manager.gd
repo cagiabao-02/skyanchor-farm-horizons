@@ -150,6 +150,134 @@ signal cavern_state_changed()
 signal visitor_state_changed()
 signal friendship_changed(npc_id: StringName, hearts: int)
 signal tool_enchantments_changed()
+signal scout_fleet_changed()
+signal satellites_changed()
+signal night_market_changed()
+
+const NIGHT_MARKET_OPEN_HOUR: int = 19
+const LANTERN_RELEASE_COST: int = 80
+const LANTERN_WISH_DURATION_DAYS: int = 3
+
+const NIGHT_MARKET_OFFERS: Array[Dictionary] = [
+	{ "item_id": &"rare_satellite_map_shard", "price": 280, "desc": "Mảnh bản đồ bầu trời dùng kéo & neo Đảo Vệ Tinh." },
+	{ "item_id": &"rare_light_silk", "price": 220, "desc": "Tơ dệt từ ánh sáng mây dùng khảm bùa & chế tạo đồ hiếm." },
+	{ "item_id": &"rare_stardust", "price": 180, "desc": "Bụi sao lấp lánh rơi từ trận mưa sao băng tầng cao." },
+	{ "item_id": &"seed_starfruit", "price": 140, "desc": "Hạt giống Khế Sao quý giá mang lại lợi nhuận cao." },
+]
+
+const LANTERN_WISH_SPECS: Dictionary = {
+	&"harvest": {
+		"name": "Ước Mùa Màng",
+		"desc": "+25% cơ hội nhận thêm +1 nông sản khi thu hoạch trong 3 ngày.",
+	},
+	&"fortune": {
+		"name": "Ước Tài Lộc",
+		"desc": "+20% giá bán mọi vật phẩm tại Cửa Hàng trong 3 ngày.",
+	},
+	&"treasure": {
+		"name": "Ước Kho Báu",
+		"desc": "+25% cơ hội Nhận Thưởng Lớn cho Hạm Đội Trinh Sát trong 3 ngày.",
+	},
+}
+
+const LANTERN_COLOR_SPECS: Dictionary = {
+	"gold": { "name": "Vàng Nắng", "tint": Color(1.0, 0.88, 0.45, 1.0) },
+	"sakura": { "name": "Hồng Anh Đào", "tint": Color(1.0, 0.72, 0.82, 1.0) },
+	"aurora": { "name": "Xanh Cực Quang", "tint": Color(0.62, 0.96, 0.88, 1.0) },
+}
+
+const SATELLITE_SPECS: Dictionary = {
+	&"hot_spring": {
+		"name": "Mảnh Suối Nước Nóng Mây",
+		"short_name": "Suối Nóng Mây",
+		"tex": "res://assets/sprites/props/satellite_hot_spring.png",
+		"desc": "Ngâm mình hồi đầy 100% Năng Lượng & 100% HP miễn phí 1 lần mỗi ngày.",
+		"coins": 350,
+		"materials": [
+			{ "item_id": &"rare_satellite_map_shard", "count": 1 },
+			{ "item_id": &"material_stone", "count": 10 },
+			{ "item_id": &"bar_iron", "count": 2 },
+		],
+	},
+	&"permafrost": {
+		"name": "Mảnh Vườn Băng Vĩnh Cửu",
+		"short_name": "Vườn Băng",
+		"tex": "res://assets/sprites/props/satellite_permafrost.png",
+		"desc": "Vi khí hậu lạnh vĩnh cửu: Cây Mùa Đông luôn được +1 sản lượng thưởng mùa quanh năm.",
+		"coins": 450,
+		"materials": [
+			{ "item_id": &"rare_satellite_map_shard", "count": 1 },
+			{ "item_id": &"material_wood", "count": 10 },
+			{ "item_id": &"crystal_amethyst", "count": 2 },
+		],
+	},
+	&"sakura_glade": {
+		"name": "Mảnh Đài Hoa Anh Đào",
+		"short_name": "Đài Anh Đào",
+		"tex": "res://assets/sprites/props/satellite_sakura.png",
+		"desc": "Vi khí hậu xuân vĩnh viễn: Vật nuôi tăng tim x2 khi vuốt ve & cây Mùa Xuân luôn +1 sản lượng quanh năm.",
+		"coins": 550,
+		"materials": [
+			{ "item_id": &"rare_satellite_map_shard", "count": 1 },
+			{ "item_id": &"material_wood", "count": 10 },
+			{ "item_id": &"rare_light_silk", "count": 1 },
+		],
+	},
+}
+
+const MAX_SCOUT_BALLOONS: int = 3
+const SCOUT_BASE_JACKPOT_CHANCE: float = 0.15
+const SCOUT_CREATURE_JACKPOT_BONUS: float = 0.25
+
+const SCOUT_UNLOCK_COSTS: Array[Dictionary] = [
+	{
+		"name": "Khinh Khí Cầu Trinh Sát #1",
+		"coins": 300,
+		"materials": [
+			{ "item_id": &"material_wood", "count": 10 },
+			{ "item_id": &"bar_iron", "count": 3 },
+		],
+	},
+	{
+		"name": "Khinh Khí Cầu Trinh Sát #2",
+		"coins": 600,
+		"materials": [
+			{ "item_id": &"material_wood", "count": 12 },
+			{ "item_id": &"bar_gold", "count": 3 },
+			{ "item_id": &"rare_light_silk", "count": 1 },
+		],
+	},
+	{
+		"name": "Khinh Khí Cầu Trinh Sát #3",
+		"coins": 1000,
+		"materials": [
+			{ "item_id": &"material_wood", "count": 15 },
+			{ "item_id": &"ore_thunder_shard", "count": 2 },
+			{ "item_id": &"rare_light_silk", "count": 2 },
+		],
+	},
+]
+
+const SCOUT_MISSION_SPECS: Dictionary = {
+	&"cloud_treasure": {
+		"name": "Săn Kho Báu Mây",
+		"duration_mins": 240,
+		"fee_coins": 40,
+		"desc": "Bay 4 giờ • Thưởng Xu, Bụi Sao/Cổ Vật & cơ hội tìm Mảnh Bản Đồ Vệ Tinh.",
+	},
+	&"deep_ore": {
+		"name": "Khai Thác Quặng Sâu",
+		"duration_mins": 300,
+		"fee_coins": 50,
+		"desc": "Bay 5 giờ • Thưởng Quặng Sắt/Vàng, Tinh Thể Sấm & cơ hội Ngọc Thiên Thanh.",
+	},
+	&"sky_trade": {
+		"name": "Giao Thương Thành Phố Mây",
+		"duration_mins": 180,
+		"fee_coins": 30,
+		"desc": "Bay 3 giờ • Thưởng 180–280 Xu lớn, Hạt giống quý & đặc sản bầu trời.",
+	},
+}
 
 const LUMI_FIRST_DAY: int = 2
 const LUMI_INTERVAL_DAYS: int = 4
@@ -343,6 +471,13 @@ var npc_friendships: Dictionary = {} # npc_id (String) -> int hearts (0..5)
 var npc_gifted_today: Array[String] = []
 var npc_keepsakes_claimed: Array[String] = []
 var tool_enchantments: Array[String] = [] # "durable", "bountiful", "swift"
+var scout_balloons_unlocked: int = 0
+var scout_missions: Dictionary = {} # String(slot_idx) -> Dictionary mission state
+var grafted_satellites: Array[String] = [] # "hot_spring", "permafrost", "sakura_glade"
+var hot_spring_used_day: int = 0
+var lantern_wish_id: StringName = &""
+var lantern_wish_color: String = "gold"
+var lantern_wish_expire_day: int = 0
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -525,6 +660,13 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	npc_gifted_today.clear()
 	npc_keepsakes_claimed.clear()
 	tool_enchantments.clear()
+	scout_balloons_unlocked = 0
+	scout_missions.clear()
+	grafted_satellites.clear()
+	hot_spring_used_day = 0
+	lantern_wish_id = &""
+	lantern_wish_color = "gold"
+	lantern_wish_expire_day = 0
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
@@ -1157,7 +1299,8 @@ func interact_animal(uid: String) -> Dictionary:
 
 		if not bool(animal.get("petted_today", false)):
 			animal["petted_today"] = true
-			animal["hearts"] = minf(float(MAX_ANIMAL_HEARTS), float(animal.get("hearts", 1.0)) + ANIMAL_PET_HEART_GAIN)
+			var heart_gain: float = ANIMAL_PET_HEART_GAIN * (2.0 if has_satellite(&"sakura_glade") else 1.0)
+			animal["hearts"] = minf(float(MAX_ANIMAL_HEARTS), float(animal.get("hearts", 1.0)) + heart_gain)
 			home_animals[i] = animal
 			animals_changed.emit()
 			if is_inside_tree():
@@ -2158,3 +2301,397 @@ func enchant_tools(enchant_id: StringName) -> Dictionary:
 		"enchant_id": enchant_id,
 		"message": "Đã khảm %s thành công! (%s)" % [ename, String(spec.get("desc", ""))],
 	}
+
+
+# --- P20: Scout Balloon Fleet (Hạm Đội Khinh Khí Cầu Trinh Sát) ---
+
+func get_scout_unlock_cost(slot_index: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= SCOUT_UNLOCK_COSTS.size():
+		return {}
+	return SCOUT_UNLOCK_COSTS[slot_index]
+
+
+func can_unlock_next_scout_balloon() -> Dictionary:
+	if scout_balloons_unlocked >= MAX_SCOUT_BALLOONS:
+		return { "ok": false, "reason": "Hạm đội đã đạt tối đa %d Khinh Khí Cầu Trinh Sát!" % MAX_SCOUT_BALLOONS }
+	var spec: Dictionary = SCOUT_UNLOCK_COSTS[scout_balloons_unlocked]
+	var coin_cost: int = int(spec.get("coins", 0))
+	var missing: Array[String] = []
+	if InventoryManager.coins < coin_cost:
+		missing.append("%d Xu" % coin_cost)
+	var mats: Array = spec.get("materials", []) as Array
+	for m in mats:
+		var mid: StringName = StringName(m["item_id"])
+		var need: int = int(m["count"])
+		var have: int = InventoryManager.count_item(mid)
+		if have < need:
+			var md: ItemData = InventoryManager.get_item_data(mid)
+			var mnm: String = md.display_name if md != null else String(mid)
+			missing.append("%s (%d/%d)" % [mnm, have, need])
+	if not missing.is_empty():
+		return { "ok": false, "reason": "Thiếu: %s" % ", ".join(missing) }
+	return { "ok": true, "reason": "", "slot_index": scout_balloons_unlocked }
+
+
+func unlock_next_scout_balloon() -> Dictionary:
+	var chk: Dictionary = can_unlock_next_scout_balloon()
+	if not bool(chk.get("ok", false)):
+		return { "ok": false, "message": String(chk.get("reason", "Không thể chế tạo.")) }
+	var spec: Dictionary = SCOUT_UNLOCK_COSTS[scout_balloons_unlocked]
+	var coin_cost: int = int(spec.get("coins", 0))
+	if coin_cost > 0:
+		InventoryManager.add_coins(-coin_cost)
+	var mats: Array = spec.get("materials", []) as Array
+	for m in mats:
+		InventoryManager.remove_item(StringName(m["item_id"]), int(m["count"]))
+	scout_balloons_unlocked += 1
+	scout_fleet_changed.emit()
+	var bname: String = String(spec.get("name", "Khinh Khí Cầu Trinh Sát"))
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "scout", "Đã hoàn thiện %s tại Bến Trinh Sát!" % bname)
+	return {
+		"ok": true,
+		"unlocked_count": scout_balloons_unlocked,
+		"message": "Đã đóng thành công %s! Bạn có thể phái đi thám hiểm ngay." % bname,
+	}
+
+
+func get_scout_mission(slot_index: int) -> Dictionary:
+	var key: String = str(slot_index)
+	if scout_missions.has(key) and scout_missions[key] is Dictionary:
+		return scout_missions[key] as Dictionary
+	return {}
+
+
+func is_scout_slot_busy(slot_index: int) -> bool:
+	return not get_scout_mission(slot_index).is_empty()
+
+
+func is_companion_on_scout_mission(companion_uid: String) -> bool:
+	if companion_uid.is_empty():
+		return false
+	for k in scout_missions.keys():
+		var m: Dictionary = scout_missions[k] as Dictionary
+		if String(m.get("companion_uid", "")) == companion_uid:
+			return true
+	return false
+
+
+func is_scout_slot_ready(slot_index: int, cur_day: int = -1, cur_minute: int = -1) -> bool:
+	var m: Dictionary = get_scout_mission(slot_index)
+	if m.is_empty():
+		return false
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	var mins: int = cur_minute if cur_minute >= 0 else TimeManager.minutes_in_day
+	var now_abs: int = d * 1440 + mins
+	var ret_abs: int = int(m.get("return_day", 1)) * 1440 + int(m.get("return_minute", 0))
+	return now_abs >= ret_abs
+
+
+func get_scout_remaining_minutes(slot_index: int, cur_day: int = -1, cur_minute: int = -1) -> int:
+	var m: Dictionary = get_scout_mission(slot_index)
+	if m.is_empty():
+		return 0
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	var mins: int = cur_minute if cur_minute >= 0 else TimeManager.minutes_in_day
+	var now_abs: int = d * 1440 + mins
+	var ret_abs: int = int(m.get("return_day", 1)) * 1440 + int(m.get("return_minute", 0))
+	return maxi(0, ret_abs - now_abs)
+
+
+func get_ready_scout_count(cur_day: int = -1, cur_minute: int = -1) -> int:
+	var cnt: int = 0
+	for i in range(scout_balloons_unlocked):
+		if is_scout_slot_ready(i, cur_day, cur_minute):
+			cnt += 1
+	return cnt
+
+
+func dispatch_scout_balloon(slot_index: int, mission_id: StringName, companion_uid: String = "") -> Dictionary:
+	if slot_index < 0 or slot_index >= scout_balloons_unlocked:
+		return { "ok": false, "message": "Hãy chế tạo Khinh Khí Cầu Trinh Sát #%d trước." % (slot_index + 1) }
+	if is_scout_slot_busy(slot_index):
+		return { "ok": false, "message": "Khinh Khí Cầu #%d đang trên chuyến bay!" % (slot_index + 1) }
+	if not SCOUT_MISSION_SPECS.has(mission_id):
+		return { "ok": false, "message": "Hải trình không hợp lệ." }
+
+	var valid_companion: String = ""
+	if not companion_uid.is_empty():
+		if is_companion_on_scout_mission(companion_uid):
+			return { "ok": false, "message": "Sinh vật mây này đang đồng hành ở chuyến bay khác!" }
+		var found: bool = false
+		for c in sky_creatures:
+			if String((c as Dictionary).get("uid", "")) == companion_uid:
+				found = true
+				break
+		if not found:
+			return { "ok": false, "message": "Không tìm thấy sinh vật mây này trên Đảo Nhà." }
+		valid_companion = companion_uid
+
+	var spec: Dictionary = SCOUT_MISSION_SPECS[mission_id] as Dictionary
+	var fee: int = int(spec.get("fee_coins", 0))
+	if InventoryManager.coins < fee:
+		return { "ok": false, "message": "Không đủ %d Xu làm phí nhiên liệu cất cánh." % fee }
+	if fee > 0:
+		InventoryManager.add_coins(-fee)
+
+	var dur: int = int(spec.get("duration_mins", 180))
+	var start_abs: int = TimeManager.day * 1440 + TimeManager.minutes_in_day
+	var ret_abs: int = start_abs + dur
+	var ret_day: int = int(ret_abs / 1440)
+	var ret_min: int = ret_abs % 1440
+	var m_seed: int = int(world_seed) ^ int(start_abs * 1103) ^ int((slot_index + 1) * 7919)
+
+	scout_missions[str(slot_index)] = {
+		"mission_id": String(mission_id),
+		"depart_day": TimeManager.day,
+		"depart_minute": TimeManager.minutes_in_day,
+		"return_day": ret_day,
+		"return_minute": ret_min,
+		"companion_uid": valid_companion,
+		"seed": m_seed,
+	}
+	scout_fleet_changed.emit()
+	var mname: String = String(spec.get("name", String(mission_id)))
+	var comp_note: String = " (+25% Thưởng Lớn cùng Sinh Vật Mây!)" if not valid_companion.is_empty() else ""
+	return {
+		"ok": true,
+		"message": "Khinh Khí Cầu #%d đã cất cánh: %s%s" % [slot_index + 1, mname, comp_note],
+	}
+
+
+func claim_scout_mission(slot_index: int, cur_day: int = -1, cur_minute: int = -1) -> Dictionary:
+	var m: Dictionary = get_scout_mission(slot_index)
+	if m.is_empty():
+		return { "ok": false, "message": "Khinh Khí Cầu #%d chưa có chuyến bay nào." % (slot_index + 1) }
+	if not is_scout_slot_ready(slot_index, cur_day, cur_minute):
+		var rem: int = get_scout_remaining_minutes(slot_index, cur_day, cur_minute)
+		return { "ok": false, "message": "Khinh Khí Cầu #%d còn %dg %dp nữa mới trở về." % [slot_index + 1, int(rem / 60), rem % 60] }
+
+	var mission_id: StringName = StringName(String(m.get("mission_id", "")))
+	var has_comp: bool = not String(m.get("companion_uid", "")).is_empty()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(m.get("seed", 12345))
+
+	var jackpot_chance: float = SCOUT_BASE_JACKPOT_CHANCE + (SCOUT_CREATURE_JACKPOT_BONUS if has_comp else 0.0) + get_lantern_scout_jackpot_bonus(cur_day)
+	var is_jackpot: bool = rng.randf() < jackpot_chance
+
+	var reward_coins: int = 0
+	var reward_items: Array[Dictionary] = []
+
+	if mission_id == &"cloud_treasure":
+		reward_coins = rng.randi_range(120, 200)
+		reward_items.append({ "item_id": &"rare_stardust" if rng.randf() < 0.55 else &"rare_ancient_relic", "count": 1 })
+		if is_jackpot or rng.randf() < 0.35:
+			reward_items.append({ "item_id": &"rare_satellite_map_shard", "count": 1 })
+		if is_jackpot:
+			reward_coins += 120
+	elif mission_id == &"deep_ore":
+		reward_items.append({ "item_id": &"ore_iron" if rng.randf() < 0.5 else &"ore_gold", "count": rng.randi_range(2, 4) })
+		reward_items.append({ "item_id": &"ore_thunder_shard", "count": 2 if is_jackpot else 1 })
+		if is_jackpot:
+			reward_items.append({ "item_id": &"ore_celestial_jade", "count": 1 })
+	else: # sky_trade
+		reward_coins = rng.randi_range(180, 280) + (140 if is_jackpot else 0)
+		reward_items.append({ "item_id": &"seed_starfruit" if is_jackpot else &"seed_berry", "count": 2 })
+
+	# Verify bag capacity BEFORE clearing mission (GDD Invariant #3: zero item loss)
+	for ri in reward_items:
+		var iid: StringName = ri["item_id"] as StringName
+		var cnt: int = int(ri["count"])
+		if not InventoryManager.can_add_item(iid, cnt):
+			InventoryManager.inventory_full.emit(iid)
+			return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ rồi nhận rương thưởng Trinh Sát." }
+
+	var parts: Array[String] = []
+	var gained_ids: Array[StringName] = []
+	if reward_coins > 0:
+		InventoryManager.add_coins(reward_coins)
+		parts.append("+%d Xu" % reward_coins)
+	for ri in reward_items:
+		var iid: StringName = ri["item_id"] as StringName
+		var cnt: int = int(ri["count"])
+		InventoryManager.add_item(iid, cnt)
+		gained_ids.append(iid)
+		var d: ItemData = InventoryManager.get_item_data(iid)
+		parts.append("+%d %s" % [cnt, d.display_name if d != null else String(iid)])
+
+	scout_missions.erase(str(slot_index))
+	scout_fleet_changed.emit()
+	var prefix: String = "★ THƯỞNG LỚN! " if is_jackpot else ""
+	return {
+		"ok": true,
+		"is_jackpot": is_jackpot,
+		"coins": reward_coins,
+		"item_ids": gained_ids,
+		"message": "%sKhinh Khí Cầu #%d trở về: %s!" % [prefix, slot_index + 1, ", ".join(parts)],
+	}
+
+
+# --- P21: Satellite Island Grafting (Ghép Mảnh Đảo Vệ Tinh) ---
+
+func has_satellite(sat_id: StringName) -> bool:
+	return grafted_satellites.has(String(sat_id))
+
+
+func is_season_crop_favored_by_satellite(favored_season: int) -> bool:
+	if favored_season == 3 and has_satellite(&"permafrost"):
+		return true
+	if favored_season == 0 and has_satellite(&"sakura_glade"):
+		return true
+	return false
+
+
+func can_graft_satellite(sat_id: StringName) -> Dictionary:
+	if not SATELLITE_SPECS.has(sat_id):
+		return { "ok": false, "reason": "Mảnh đảo vệ tinh không hợp lệ." }
+	if has_satellite(sat_id):
+		return { "ok": false, "reason": "Mảnh đảo vệ tinh này đã được neo vào Đảo Nhà rồi!" }
+	var spec: Dictionary = SATELLITE_SPECS[sat_id] as Dictionary
+	var coin_cost: int = int(spec.get("coins", 0))
+	var missing: Array[String] = []
+	if InventoryManager.coins < coin_cost:
+		missing.append("%d Xu" % coin_cost)
+	for m in (spec.get("materials", []) as Array):
+		var mid: StringName = StringName(m["item_id"])
+		var need: int = int(m["count"])
+		var have: int = InventoryManager.count_item(mid)
+		if have < need:
+			var md: ItemData = InventoryManager.get_item_data(mid)
+			missing.append("%s (%d/%d)" % [md.display_name if md != null else String(mid), have, need])
+	if not missing.is_empty():
+		return { "ok": false, "reason": "Thiếu: %s" % ", ".join(missing) }
+	return { "ok": true, "reason": "" }
+
+
+func graft_satellite(sat_id: StringName) -> Dictionary:
+	var chk: Dictionary = can_graft_satellite(sat_id)
+	if not bool(chk.get("ok", false)):
+		return { "ok": false, "message": String(chk.get("reason", "Không thể ghép mảnh đảo vệ tinh.")) }
+	var spec: Dictionary = SATELLITE_SPECS[sat_id] as Dictionary
+	var coin_cost: int = int(spec.get("coins", 0))
+	if coin_cost > 0:
+		InventoryManager.add_coins(-coin_cost)
+	for m in (spec.get("materials", []) as Array):
+		InventoryManager.remove_item(StringName(m["item_id"]), int(m["count"]))
+	grafted_satellites.append(String(sat_id))
+	satellites_changed.emit()
+	var sname: String = String(spec.get("name", String(sat_id)))
+	_log_notification(TimeManager.day, TimeManager.get_hour(), "satellite", "Đã kéo & neo thành công %s sát rìa Bắc Đảo Nhà!" % sname)
+	return {
+		"ok": true,
+		"satellite_id": sat_id,
+		"message": "Đã kéo & neo %s thành công! (%s)" % [sname, String(spec.get("desc", ""))],
+	}
+
+
+func can_use_hot_spring(cur_day: int = -1) -> bool:
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	return has_satellite(&"hot_spring") and hot_spring_used_day != d
+
+
+func use_hot_spring(cur_day: int = -1) -> Dictionary:
+	if not has_satellite(&"hot_spring"):
+		return { "ok": false, "message": "Hãy ghép Mảnh Suối Nước Nóng Mây trước." }
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	if hot_spring_used_day == d:
+		return { "ok": false, "message": "Hôm nay bạn đã ngâm Suối Nước Nóng Mây rồi! Hãy quay lại ngày mai." }
+	hot_spring_used_day = d
+	if GameManager != null:
+		GameManager.restore_energy_full()
+		GameManager.restore_hp_full()
+	satellites_changed.emit()
+	return {
+		"ok": true,
+		"message": "Thư giãn tại Suối Nước Nóng Mây! Hồi đầy 100% Năng Lượng & 100% HP!",
+	}
+
+
+# --- P22: Floating Night Market & Sky Lanterns (Chợ Đêm Đèn Lồng & Thả Đèn Trời) ---
+
+func is_night_market_open(cur_day: int = -1, cur_hour: int = -1) -> bool:
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	var h: int = cur_hour if cur_hour >= 0 else TimeManager.get_hour()
+	var is_night_window: bool = (h >= NIGHT_MARKET_OPEN_HOUR) or (h == 0)
+	if not is_night_window:
+		return false
+	var day_in_season: int = ((d - 1) % 7) + 1
+	var is_festival_night: bool = (day_in_season == 5 or day_in_season == 7)
+	var is_aurora_alt: bool = skyheart_unlocked and altitude_layer == AltitudeLayer.AURORA
+	return is_festival_night or is_aurora_alt
+
+
+func buy_night_market_item(item_id: StringName) -> Dictionary:
+	var offer: Dictionary = {}
+	for entry in NIGHT_MARKET_OFFERS:
+		if StringName(entry["item_id"]) == item_id:
+			offer = entry
+			break
+	if offer.is_empty():
+		return { "ok": false, "message": "Chợ Đêm không bán món hàng này." }
+	var price: int = int(offer.get("price", 0))
+	if InventoryManager.coins < price:
+		return { "ok": false, "message": "Không đủ %d Xu!" % price }
+	if not InventoryManager.can_add_item(item_id, 1):
+		InventoryManager.inventory_full.emit(item_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước." }
+	InventoryManager.add_coins(-price)
+	InventoryManager.add_item(item_id, 1)
+	var d: ItemData = InventoryManager.get_item_data(item_id)
+	var nm: String = d.display_name if d != null else String(item_id)
+	return {
+		"ok": true,
+		"item_id": item_id,
+		"message": "Đã mua %s tại Chợ Đêm (-%d Xu)!" % [nm, price],
+	}
+
+
+func release_sky_lantern(wish_id: StringName, color_key: String = "gold", cur_day: int = -1) -> Dictionary:
+	if not LANTERN_WISH_SPECS.has(wish_id):
+		return { "ok": false, "message": "Điều ước không hợp lệ." }
+	var safe_color: String = color_key if LANTERN_COLOR_SPECS.has(color_key) else "gold"
+	if InventoryManager.coins < LANTERN_RELEASE_COST:
+		return { "ok": false, "message": "Cần %d Xu để mua Đèn Trời & gửi điều ước." % LANTERN_RELEASE_COST }
+	InventoryManager.add_coins(-LANTERN_RELEASE_COST)
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	lantern_wish_id = wish_id
+	lantern_wish_color = safe_color
+	lantern_wish_expire_day = d + LANTERN_WISH_DURATION_DAYS - 1
+	night_market_changed.emit()
+	var wspec: Dictionary = LANTERN_WISH_SPECS[wish_id] as Dictionary
+	var wname: String = String(wspec.get("name", String(wish_id)))
+	_log_notification(d, TimeManager.get_hour(), "lantern", "Đã thả Đèn Trời (%s) — hiệu lực đến hết Ngày %d!" % [wname, lantern_wish_expire_day])
+	return {
+		"ok": true,
+		"wish_id": wish_id,
+		"color_key": safe_color,
+		"expire_day": lantern_wish_expire_day,
+		"message": "★ Đã thả Đèn Trời! Nhận %s kéo dài 3 ngày (đến hết Ngày %d)!" % [wname, lantern_wish_expire_day],
+	}
+
+
+func get_active_lantern_wish(cur_day: int = -1) -> StringName:
+	if lantern_wish_id == &"":
+		return &""
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	if d > lantern_wish_expire_day:
+		return &""
+	return lantern_wish_id
+
+
+func get_lantern_wish_days_left(cur_day: int = -1) -> int:
+	if get_active_lantern_wish(cur_day) == &"":
+		return 0
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	return maxi(0, lantern_wish_expire_day - d + 1)
+
+
+func get_lantern_harvest_bonus_chance(cur_day: int = -1) -> float:
+	return 0.25 if get_active_lantern_wish(cur_day) == &"harvest" else 0.0
+
+
+func get_lantern_sell_price_multiplier(cur_day: int = -1) -> float:
+	return 1.20 if get_active_lantern_wish(cur_day) == &"fortune" else 1.0
+
+
+func get_lantern_scout_jackpot_bonus(cur_day: int = -1) -> float:
+	return 0.25 if get_active_lantern_wish(cur_day) == &"treasure" else 0.0

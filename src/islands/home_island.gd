@@ -19,6 +19,9 @@ signal skyheart_requested()
 signal enter_cottage_requested()
 signal cavern_entrance_requested()
 signal visitor_interact_requested(npc_id: StringName)
+signal scout_fleet_requested()
+signal satellite_graft_requested()
+signal night_market_requested()
 
 const ISLAND_WIDTH: int = 28
 const ISLAND_HEIGHT: int = 18
@@ -60,6 +63,17 @@ const WORKBENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/sta
 const FURNACE_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_furnace.png")
 const UPGRADE_BENCH_TEXTURE: Texture2D = preload("res://assets/sprites/buildings/station_upgrade_bench.png")
 const BALLOON_TEXTURE: Texture2D = preload("res://assets/sprites/balloon/hot_air_balloon.png")
+const SCOUT_BALLOON_TEX: Texture2D = preload("res://assets/sprites/balloon/scout_balloon_mini.png")
+const SCOUT_DOCK_POST_TEX: Texture2D = preload("res://assets/sprites/props/scout_dock_post.png")
+const SCOUT_DOCK_CELL: Vector2i = Vector2i(23, 4)
+const SAT_ANCHOR_POST_TEX: Texture2D = preload("res://assets/sprites/props/satellite_anchor_post.png")
+const SAT_HOT_SPRING_TEX: Texture2D = preload("res://assets/sprites/props/satellite_hot_spring.png")
+const SAT_PERMAFROST_TEX: Texture2D = preload("res://assets/sprites/props/satellite_permafrost.png")
+const SAT_SAKURA_TEX: Texture2D = preload("res://assets/sprites/props/satellite_sakura.png")
+const SAT_ANCHOR_CELL: Vector2i = Vector2i(16, 1)
+const NIGHT_SHIP_TEX: Texture2D = preload("res://assets/sprites/balloon/night_market_ship.png")
+const NIGHT_POST_TEX: Texture2D = preload("res://assets/sprites/props/night_market_post.png")
+const NIGHT_MARKET_CELL: Vector2i = Vector2i(24, 13)
 const MERCHANT_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_merchant.png")
 const LUMI_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_painter_lumi.png")
 const BRAM_TEXTURE: Texture2D = preload("res://assets/sprites/npc/sky_blacksmith_bram.png")
@@ -109,6 +123,12 @@ var _bram_sprite: Sprite2D = null
 var _helper_npc: WateringHelperNPC = null
 var _skyheart_prop: InteractableProp = null
 var _skyheart_sprite: Sprite2D = null
+var _scout_dock_prop: InteractableProp = null
+var _scout_balloon_sprites: Array[Sprite2D] = []
+var _sat_anchor_prop: InteractableProp = null
+var _sat_island_nodes: Dictionary = {} # StringName -> Node2D
+var _night_market_post: InteractableProp = null
+var _night_market_ship: Sprite2D = null
 var _animal_nodes: Dictionary = {} # uid -> FarmAnimal
 var _sky_creature_nodes: Dictionary = {} # uid -> SkyCreatureCompanion
 var _nodes_by_cell: Dictionary = {} # Vector2i -> ResourceNode
@@ -191,6 +211,23 @@ func _process(delta: float) -> void:
 		_lumi_sprite.frame = int(_balloon_time * 2.0) % 2
 	if _bram_sprite != null and _bram_prop != null and _bram_prop.visible:
 		_bram_sprite.frame = int(_balloon_time * 2.0) % 2
+	for si in range(_scout_balloon_sprites.size()):
+		var sb_spr: Sprite2D = _scout_balloon_sprites[si]
+		if sb_spr != null and sb_spr.visible:
+			var is_ready: bool = IslandManager.is_scout_slot_ready(si)
+			var bob_amp: float = 3.2 if is_ready else 1.8
+			sb_spr.position.y = -24.0 + sin(_balloon_time * (3.6 if is_ready else 2.2) + float(si) * 1.4) * bob_amp
+			sb_spr.frame = int(_balloon_time * 4.0 + float(si)) % 2
+	var sat_i: int = 0
+	for sk in _sat_island_nodes.keys():
+		var snode: Node2D = _sat_island_nodes[sk] as Node2D
+		if snode != null and snode.visible:
+			snode.position.y = -26.0 + sin(_balloon_time * 1.6 + float(sat_i) * 1.8) * 2.4
+		sat_i += 1
+	if _night_market_ship != null and _night_market_ship.visible:
+		var pier_y_nm: float = float(ISLAND_HEIGHT * GridConstants.TILE_SIZE) * 0.5
+		_night_market_ship.position.y = (pier_y_nm + 52.0) + sin(_balloon_time * 1.9 + 0.8) * 3.5
+		_night_market_ship.frame = int(_balloon_time * 3.0) % 2
 
 	for i in range(_clouds_layer.get_child_count()):
 		var cloud: Node2D = _clouds_layer.get_child(i) as Node2D
@@ -668,6 +705,130 @@ func _build_props_and_interactables() -> void:
 	if not IslandManager.altitude_changed.is_connected(_on_altitude_changed_for_home):
 		IslandManager.altitude_changed.connect(_on_altitude_changed_for_home)
 
+	# 2e. P20 Scout Balloon Fleet Dock at north-east meadow (23, 4)
+	_scout_dock_prop = InteractableProp.new()
+	_scout_dock_prop.name = "ScoutBalloonDock"
+	_scout_dock_prop.prop_id = &"scout_fleet_dock"
+	_scout_dock_prop.footprint_size = Vector2i(2, 2)
+	_scout_dock_prop.position = GridConstants.cell_to_world_center(SCOUT_DOCK_CELL)
+	var sd_spr: Sprite2D = Sprite2D.new()
+	sd_spr.texture = SCOUT_DOCK_POST_TEX
+	sd_spr.position = Vector2(0.0, -8.0)
+	sd_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_scout_dock_prop.add_child(sd_spr)
+	var sd_body: StaticBody2D = StaticBody2D.new()
+	var sd_col: CollisionShape2D = CollisionShape2D.new()
+	var sd_shp: RectangleShape2D = RectangleShape2D.new()
+	sd_shp.size = Vector2(14.0, 10.0)
+	sd_col.shape = sd_shp
+	sd_col.position = Vector2(0.0, 2.0)
+	sd_body.add_child(sd_col)
+	_scout_dock_prop.add_child(sd_body)
+	_scout_balloon_sprites.clear()
+	var scout_offsets: Array[Vector2] = [Vector2(-18.0, -24.0), Vector2(0.0, -28.0), Vector2(18.0, -24.0)]
+	for si in range(IslandManager.MAX_SCOUT_BALLOONS):
+		var mspr: Sprite2D = Sprite2D.new()
+		mspr.texture = SCOUT_BALLOON_TEX
+		mspr.hframes = 2
+		mspr.position = scout_offsets[si]
+		mspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mspr.z_index = 2
+		_scout_dock_prop.add_child(mspr)
+		_scout_balloon_sprites.append(mspr)
+	_scout_dock_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_scout_dock_prop)
+	_refresh_scout_dock_visual()
+	if not IslandManager.scout_fleet_changed.is_connected(_refresh_scout_dock_visual):
+		IslandManager.scout_fleet_changed.connect(_refresh_scout_dock_visual)
+	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_scout):
+		TimeManager.hour_changed.connect(_on_hour_changed_for_scout)
+
+	# 2f. P21 Satellite Island Anchor Winch at north rim (10, 2) + 3 floating northern satellites
+	_sat_anchor_prop = InteractableProp.new()
+	_sat_anchor_prop.name = "SatelliteAnchorPost"
+	_sat_anchor_prop.prop_id = &"satellite_anchor_post"
+	_sat_anchor_prop.footprint_size = Vector2i(2, 2)
+	_sat_anchor_prop.position = GridConstants.cell_to_world_center(SAT_ANCHOR_CELL)
+	var sa_spr: Sprite2D = Sprite2D.new()
+	sa_spr.texture = SAT_ANCHOR_POST_TEX
+	sa_spr.position = Vector2(0.0, -6.0)
+	sa_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sat_anchor_prop.add_child(sa_spr)
+	var sa_body: StaticBody2D = StaticBody2D.new()
+	var sa_col: CollisionShape2D = CollisionShape2D.new()
+	var sa_shp: RectangleShape2D = RectangleShape2D.new()
+	sa_shp.size = Vector2(14.0, 10.0)
+	sa_col.shape = sa_shp
+	sa_col.position = Vector2(0.0, 2.0)
+	sa_body.add_child(sa_col)
+	_sat_anchor_prop.add_child(sa_body)
+	_sat_anchor_prop.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_sat_anchor_prop)
+
+	_sat_island_nodes.clear()
+	var sat_visual_specs: Array[Dictionary] = [
+		{ "id": &"hot_spring", "x": 152.0, "tex": SAT_HOT_SPRING_TEX },
+		{ "id": &"permafrost", "x": 236.0, "tex": SAT_PERMAFROST_TEX },
+		{ "id": &"sakura_glade", "x": 320.0, "tex": SAT_SAKURA_TEX },
+	]
+	for sv in sat_visual_specs:
+		var holder: Node2D = Node2D.new()
+		holder.name = "Satellite_%s" % String(sv["id"])
+		holder.position = Vector2(float(sv["x"]), -26.0)
+		holder.z_index = -1
+		var chain: Line2D = Line2D.new()
+		chain.width = 2.0
+		chain.default_color = Color(0.56, 0.42, 0.34, 0.92)
+		chain.add_point(Vector2(0.0, 10.0))
+		chain.add_point(Vector2(0.0, 30.0))
+		holder.add_child(chain)
+		var sspr: Sprite2D = Sprite2D.new()
+		sspr.texture = sv["tex"] as Texture2D
+		sspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		holder.add_child(sspr)
+		add_child(holder)
+		_sat_island_nodes[sv["id"]] = holder
+
+	_refresh_satellites_visual()
+	if not IslandManager.satellites_changed.is_connected(_refresh_satellites_visual):
+		IslandManager.satellites_changed.connect(_refresh_satellites_visual)
+
+	# 2g. P22 Floating Night Market Lantern Stand at south-east (24, 13) + moored Night Market Airship
+	_night_market_post = InteractableProp.new()
+	_night_market_post.name = "NightMarketPost"
+	_night_market_post.prop_id = &"night_market_post"
+	_night_market_post.footprint_size = Vector2i(2, 2)
+	_night_market_post.position = GridConstants.cell_to_world_center(NIGHT_MARKET_CELL)
+	var nm_spr: Sprite2D = Sprite2D.new()
+	nm_spr.texture = NIGHT_POST_TEX
+	nm_spr.position = Vector2(0.0, -8.0)
+	nm_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_night_market_post.add_child(nm_spr)
+	var nm_body: StaticBody2D = StaticBody2D.new()
+	var nm_col: CollisionShape2D = CollisionShape2D.new()
+	var nm_shp: RectangleShape2D = RectangleShape2D.new()
+	nm_shp.size = Vector2(12.0, 8.0)
+	nm_col.shape = nm_shp
+	nm_col.position = Vector2(0.0, 2.0)
+	nm_body.add_child(nm_col)
+	_night_market_post.add_child(nm_body)
+	_night_market_post.interacted.connect(_on_prop_interacted)
+	_entities.add_child(_night_market_post)
+
+	_night_market_ship = Sprite2D.new()
+	_night_market_ship.name = "NightMarketShip"
+	_night_market_ship.texture = NIGHT_SHIP_TEX
+	_night_market_ship.hframes = 2
+	_night_market_ship.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_night_market_ship.position = Vector2(float(ISLAND_WIDTH * GridConstants.TILE_SIZE) + 46.0, pier_y + 52.0)
+	_night_market_ship.z_index = 1
+	_entities.add_child(_night_market_ship)
+	_refresh_night_market_visual()
+	if not IslandManager.night_market_changed.is_connected(_refresh_night_market_visual):
+		IslandManager.night_market_changed.connect(_refresh_night_market_visual)
+	if not TimeManager.hour_changed.is_connected(_on_hour_changed_for_night_market):
+		TimeManager.hour_changed.connect(_on_hour_changed_for_night_market)
+
 	# 3. Choppable Oak Trees (Tree -> Stump -> Depleted, persisted in home IslandInstance)
 	var home_inst: IslandInstance = IslandManager.get_instance(IslandManager.HOME_INSTANCE_ID)
 	var tree_cells: Array[Vector2i] = [
@@ -839,6 +1000,15 @@ func _spawn_home_wild_scatter(home_inst: IslandInstance) -> void:
 				continue
 			# Keep East Sky Port NPC row (Bram 19,7 / Lumi 21,7 / Ti May 23,7 / Pip 25,7) clear of trees/rocks
 			if cx >= 18 and cx <= 26 and cy >= 6 and cy <= 9:
+				continue
+			# Keep P20 Scout Dock (23, 4) clear of trees/rocks
+			if cx >= 22 and cx <= 25 and cy >= 3 and cy <= 5:
+				continue
+			# Keep P21 Satellite Anchor Post (16, 1) clear
+			if cx >= 15 and cx <= 17 and cy >= 1 and cy <= 2:
+				continue
+			# Keep P22 Night Market Lantern Stand (24, 13) clear
+			if cx >= 23 and cx <= 25 and cy >= 12 and cy <= 14:
 				continue
 			if cell.distance_to(arrival_cell) < 2.2:
 				continue
@@ -1204,6 +1374,18 @@ func _on_prop_interacted(prop_id: StringName, message: String) -> void:
 		return
 	if prop_id == &"skyheart_core":
 		skyheart_requested.emit()
+		return
+	if prop_id == &"scout_fleet_dock":
+		scout_fleet_requested.emit()
+		return
+	if prop_id == &"satellite_anchor_post":
+		satellite_graft_requested.emit()
+		return
+	if prop_id == &"night_market_post":
+		if IslandManager.is_night_market_open():
+			night_market_requested.emit()
+		else:
+			_emit_feedback("Chợ Đêm Đèn Lồng mở từ 19:00–00:30 vào Ngày 5 & 7 mỗi mùa (hoặc mỗi đêm ở Tầng Cực Quang 4.500m)!")
 		return
 	if prop_id == &"cavern_entrance":
 		cavern_entrance_requested.emit()
@@ -1623,3 +1805,65 @@ func _on_altitude_changed_for_home(_old_layer: int, _new_layer: int) -> void:
 		return
 	_refresh_skyheart_visual()
 	_refresh_meteor_stardust()
+
+
+func _on_hour_changed_for_scout(_d: int, _h: int) -> void:
+	if not is_instance_valid(self):
+		return
+	_refresh_scout_dock_visual()
+
+
+func _refresh_scout_dock_visual() -> void:
+	if _scout_dock_prop == null or not is_instance_valid(_scout_dock_prop):
+		return
+	var unlocked: int = IslandManager.scout_balloons_unlocked
+	var ready_cnt: int = IslandManager.get_ready_scout_count()
+	if unlocked <= 0:
+		_scout_dock_prop.prompt_text = "[Chuột phải] Bến Khinh Khí Cầu Trinh Sát (Đóng hạm đội mini)"
+	elif ready_cnt > 0:
+		_scout_dock_prop.prompt_text = "[Chuột phải] ★ %d Khinh Khí Cầu Trinh Sát đã về — Nhận thưởng!" % ready_cnt
+	else:
+		_scout_dock_prop.prompt_text = "[Chuột phải] Hạm Đội Trinh Sát (%d/%d KKC Mini)" % [unlocked, IslandManager.MAX_SCOUT_BALLOONS]
+	for si in range(_scout_balloon_sprites.size()):
+		var spr: Sprite2D = _scout_balloon_sprites[si]
+		if spr == null or not is_instance_valid(spr):
+			continue
+		if si >= unlocked:
+			spr.visible = false
+		else:
+			var busy: bool = IslandManager.is_scout_slot_busy(si)
+			var ready: bool = IslandManager.is_scout_slot_ready(si)
+			spr.visible = (not busy) or ready
+			spr.modulate = Color(1.08, 1.04, 0.86, 1.0) if ready else Color.WHITE
+
+
+func _refresh_satellites_visual() -> void:
+	if _sat_anchor_prop != null and is_instance_valid(_sat_anchor_prop):
+		var cnt: int = IslandManager.grafted_satellites.size()
+		if cnt == 0:
+			_sat_anchor_prop.prompt_text = "[Chuột phải] Tời Neo Đảo Vệ Tinh (Kéo & ghép 3 mảnh vi khí hậu)"
+		elif IslandManager.can_use_hot_spring():
+			_sat_anchor_prop.prompt_text = "[Chuột phải] Đảo Vệ Tinh (%d/3) • Suối Nóng Mây sẵn sàng!" % cnt
+		else:
+			_sat_anchor_prop.prompt_text = "[Chuột phải] Đảo Vệ Tinh Đã Neo (%d/3)" % cnt
+	for sk in _sat_island_nodes.keys():
+		var snode: Node2D = _sat_island_nodes[sk] as Node2D
+		if snode != null and is_instance_valid(snode):
+			snode.visible = IslandManager.has_satellite(sk as StringName)
+
+
+func _on_hour_changed_for_night_market(_d: int, _h: int) -> void:
+	if not is_instance_valid(self):
+		return
+	_refresh_night_market_visual()
+
+
+func _refresh_night_market_visual() -> void:
+	var is_open: bool = IslandManager.is_night_market_open()
+	if _night_market_ship != null and is_instance_valid(_night_market_ship):
+		_night_market_ship.visible = is_open
+	if _night_market_post != null and is_instance_valid(_night_market_post):
+		if is_open:
+			_night_market_post.prompt_text = "[Chuột phải] ★ Đoàn Tàu Bay Chợ Đêm & Thả Đèn Trời (Đang mở!)"
+		else:
+			_night_market_post.prompt_text = "[Chuột phải] Cổng Đèn Chợ Đêm (Mở 19:00 Ngày 5 & 7 hoặc Tầng Cực Quang)"

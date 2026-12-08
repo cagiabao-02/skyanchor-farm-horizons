@@ -7,10 +7,14 @@
 In **Skyanchor Farm: Horizons!**, you live on a floating home island above the clouds. Each day, the sky brings one new drifting island within reach. Tend your farm across four seasons, raise livestock, craft artisan goods, fish off sky ledges, and board your automated hot-air balloon to explore frontier islands—then permanently anchor rare special islands with a **Sky Anchor** to expand your own sky archipelago.
 
 ### Key Features
+- **Scout Balloon Fleet (`v2.4`):** Build up to **3 miniature Scout Balloons** at your rounded wooden Scout Landing Pad and dispatch them on 3 expeditions (*Cloud Treasure*, *Deep Ore Run*, *Sky City Trade*). Assign a **Sky Creature** companion for `+25%` Jackpot rewards and discover **Satellite Map Shards**.
+- **Satellite Island Grafting (`v2.5`):** Use the northern **Satellite Anchor Winch** to moor up to **3 floating micro-biome satellite islands** along the northern cliff of Home Island — **Cloud Hot Spring** (free full Energy + HP soak once/day), **Permafrost Garden** (year-round `+1` Winter crop bonus), and **Sakura Glade** (`2x` animal petting hearts & year-round `+1` Spring crop bonus).
+- **Floating Night Market & Sky Lantern Ceremony (`v2.6`):** On **Day 5 & Day 7 nights (`19:00–00:30`)** — or any night at the **Aurora Layer (`4,500m`)** — a festive lantern-lit **Night Market Airship** moors off your island, offering rare goods and the **Sky Lantern Release Ceremony** (choose lantern color & a 3-day Blessing: *Harvest* `+25%`, *Fortune* `+20%` sell price, or *Treasure* `+25%` Scout Jackpot).
+- **Startup Intro & 4-Slide New Game Cutscene:** Animated Sprout Lands loading splash screen and a 4-slide handcrafted pixel-art storybook opening cutscene with typewriter narration, Back/Next/Skip controls.
 - **Sky Cottage Interior & Full-Body Wardrobe (`v2.1`):** Step inside your cozy **Sky Cottage** (`12×9` Sprout Lands interior) with a Bedroom, **Cottage Kitchen** (*Starfruit Tart* & *Four-Season Cloud Hotpot*), **Wardrobe** with 4 full-body outfits (complete with walk, tool, fishing, sword, and eat animations), and indoor furniture decoration.
 - **10-Floor Ancient Sky Tower (`v2.2`):** Repair the South Island bridge to enter the **Ancient Sky Tower** — 10 open floating sky terraces with seeded Sky Monsters, **Floor 5 & 10 Elevator Milestones & Treasure Chests**, exclusive deep minerals (*Thunder Shard*, *Celestial Jade*), solid teleport portals, and safe return confirmation (zero item loss).
 - **Sky Port Visitors, Friendship & Tool Enchantments (`v2.3`):** Welcome periodic visitors to your East Sky Port — **Lumi the Cloud Painter** (every 4 days, selling exclusive sky paintings & aurora tapestries) and **Bram the Sky Blacksmith** (every 5 days, forging permanent **Tool Enchantments**: *Durable* `-25%` energy cost, *Bountiful* `+20%` extra drops, and *Swift* `+12%` move speed). Build **0–5 Heart Friendship** with **Pip, Tí Mây, Lumi & Bram** via daily gifting to unlock `15%` discounts (3 Hearts) and displayable **Keepsakes** (5 Hearts).
-- **Skyheart Core & 3 Cloud Altitude Layers (`v1.8+`):** Awaken the ancient **Skyheart Core** on your Home Island to physically ascend or descend between **Mist Layer (`1,000m`, 50% overnight soil moisture)**, **Sunwind Layer (`2,500m`)**, and **Aurora Layer (`4,500m`, 3x meteor showers & Astral Dew harvest mutations)** with dramatic cloud parallax and altitude transitions.
+- **Skyheart Core & 3 Cloud Altitude Layers (`v1.8+`):** Awaken the ancient **Skyheart Core** on your Home Island to physically ascend or descend between **Mist Layer (`1,000m`, 50% overnight soil moisture, `+30%` artisan speed & `2x` passive energy regen)**, **Sunwind Layer (`2,500m`, `+50%` animal double products & `25%` double crop growth)**, and **Aurora Layer (`4,500m`, 3x meteor showers & 35% Astral Dew harvest mutations)** with dramatic cloud parallax and altitude transitions.
 - **Archipelago Wind-Conduit Synergy (`v1.9+`):** Permanently anchor all 4 special frontier islands (**Crystal Sanctuary**, **Frost Spire**, **Sakura Sanctuary**, **Ancient Ruins**) and link shimmering **Wind Conduits** on the Sky Map to unlock `2x` artisan speed + night glow, exclusive **Cold Food** recipes (*Cloud Snow Cream*, *Frost Cheese*), pollinating cloud butterflies (`+35%` bonus crop yield), and `+30%` rare ore/relic mining drops.
 - **Sky-Creature Companions (`v2.0`):** Craft a **Wind Chime** to lure 3 magical sky creatures from high-tier & anchored islands to live on your farm: **Cloud Jelly** (auto-waters up to 4 nearby plots at dawn), **Storm Ram** (charges in Rain/Wind/Aurora to yield *Light Silk* for *Wind Lanterns*), and **Terrapin Isle** (carries a sunny mini-planter on its shell that grows crops at `2x` speed).
 - **Cozy Home Farm & Four Seasons:** Till, plant, water, and harvest seasonal crops across Spring, Summer, Autumn, and Winter, assisted by your Watering Helper (**Tí Mây**), livestock (**Chickens & Cows** with petting, renaming, and Coop Expansion up to 10 animals), and artisan machines (**Cheese Press & Mayo Machine**).
@@ -54,7 +58,7 @@ Pre-built binaries for all 5 platforms are published on **[GitHub Releases](http
 *(Internal design and planning docs are maintained in Vietnamese.)*
 - [Game Design Document (`docs/GDD.md`)](docs/GDD.md)
 - [Technical Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)
-- [Development Plan `Pre-P0 → P19` (`docs/PLAN.md`)](docs/PLAN.md)
+- [Development Plan `Pre-P0 → P22` (`docs/PLAN.md`)](docs/PLAN.md)
 - [Progress Tracker (`docs/PROGRESS.md`)](docs/PROGRESS.md)
 - [Git & PR Workflow (`docs/GIT_WORKFLOW.md`)](docs/GIT_WORKFLOW.md)
 
@@ -62,7 +66,7 @@ Pre-built binaries for all 5 platforms are published on **[GitHub Releases](http
 
 - **Engine:** Godot **4.7.2** (`GL Compatibility`)
 - Open `project.godot` in the Godot Editor to run or edit the project.
-- Run the full headless unit test suite (`36/36` suites, `993` assertions with Autoloads):
+- Run the full headless unit test suite (`39/39` suites, `1,079` assertions with Autoloads):
   ```powershell
   godot --headless --path . res://tests/test_runner.tscn
   ```

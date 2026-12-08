@@ -332,3 +332,38 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
   - Tặng tối đa 1 món quà/ngày cho **Pip, Tí Mây, Lumi, Bram**; đạt mốc **3 Tim** & **5 Tim** mở khóa giảm giá 15%, thoại đặc biệt và **Quà Kỷ Niệm** trưng bày được trong Ngôi Nhà.
 - **Lưu trữ & Kiểm thử:**
   - Lưu `npc_friendships`, `npc_gifted_today`, `tool_enchantments` trong `SaveManager` JSON v1 + unit test `tests/test_p19_sky_visitors.gd`.
+
+---
+
+## Lộ Trình Độc Bản Post-v2.3 (`P20 → P22`, `v2.4.0 → v2.6.0`)
+
+> **Tầm nhìn:** Khai thác sâu bản sắc riêng của game nông trại đảo bay — biến người chơi thành **Thuyền Trưởng Quần Đảo Bầu Trời**: phái hạm đội khinh khí cầu trinh sát (`P20`), kéo & ghép các mảnh đảo vệ tinh mang vi khí hậu riêng (`P21`), và chào đón Đoàn Tàu Bay Chợ Đêm cùng Nghi Thức Thả Đèn Trời (`P22`).
+
+### Mốc P20 (`v2.4.0`) — Hạm Đội Khinh Khí Cầu Trinh Sát (`Scout Balloon Fleet`)
+- **Bến Khinh Khí Cầu Trinh Sát (`Scout Dock`):**
+  - Chế tạo & mở khóa tối đa **3 Khinh Khí Cầu Trinh Sát Mini** neo tại bến phụ trên Đảo Nhà (sprite chuẩn Sprout Lands, có hoạt ảnh cất cánh bay đi & trở về).
+- **3 Hải Trình Thám Hiểm Theo Hướng Gió:**
+  1. **Săn Kho Báu Mây (`Cloud Treasure`):** Mang về Xu, Cổ Vật, Bụi Sao & *Mảnh Bản Đồ Vệ Tinh*.
+  2. **Khai Thác Quặng Sâu (`Deep Ore Run`):** Mang về Quặng Sắt, Vàng, *Tinh Thể Sấm* & *Ngọc Thiên Thanh*.
+  3. **Giao Thương Thành Phố Mây (`Sky City Trade`):** Mang về Xu lớn, Hạt giống quý & nguyên liệu đặc sản.
+- **Đồng hành Sinh Vật Mây (`P16` Synergy):** Cử 1 Sinh Vật Mây (*Sứa Mây / Cừu Sấm / Rùa Đảo Mini*) đi cùng chuyến bay để tăng **`+25%` cơ hội Nhận Thưởng Lớn (Jackpot)**!
+- **Lưu trữ & Kiểm thử:**
+  - Lưu `scout_balloons_unlocked`, `scout_missions` trong `SaveManager` JSON v1 + unit test `tests/test_p20_scout_fleet.gd`.
+
+### Mốc P21 (`v2.5.0`) — Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`)
+- **3 Mảnh Đảo Vệ Tinh có thể kéo & xích neo sát rìa Đảo Nhà** (mở khóa bằng *Mảnh Bản Đồ Vệ Tinh* từ `P20` hoặc chế tạo Dây Xích Neo, nối thẳng bằng cầu gỗ nhỏ):
+  1. **Mảnh Suối Nước Nóng Mây (`Cloud Hot Spring`):** Ngâm mình hồi đầy `100` Năng Lượng & `100` HP miễn phí **1 lần/ngày**.
+  2. **Mảnh Vườn Băng Vĩnh Cửu (`Permafrost Garden`):** Vi khí hậu lạnh cho phép trồng & thu hoạch cây Mùa Đông quanh năm bất kể mùa hiện tại.
+  3. **Mảnh Đài Hoa Anh Đào (`Sakura Glade`):** Vi khí hậu xuân vĩnh viễn + cánh hoa bay, giúp vật nuôi tăng tim nhanh gấp đôi & tăng chất lượng thu hoạch.
+- **Lưu trữ & Kiểm thử:**
+  - Lưu `grafted_satellites`, `hot_spring_used_day` trong `SaveManager` JSON v1 + unit test `tests/test_p21_satellite_grafting.gd`.
+
+### Mốc P22 (`v2.6.0`) — Đoàn Tàu Bay Chợ Đêm & Lễ Hội Thả Đèn Trời (`Floating Night Market & Sky Lanterns`)
+- **Đoàn Tàu Bay Chợ Đêm (`Floating Night Market`):**
+  - Cập sát rìa Đảo Nhà vào **đêm Ngày 5 & Ngày 7 mỗi mùa (`19:00 → 00:30`)** (hoặc bất kỳ đêm nào khi Đảo Nhà ở Tầng Cực Quang `4.500m`), với chuỗi khinh khí cầu thắp đèn lồng lấp lánh trên nền trời sao.
+  - Mở sạp hàng hiếm ban đêm & cổ vật đặc biệt.
+- **Nghi Thức Thả Đèn Trời (`Sky Lantern Release`):**
+  - Chọn **màu đèn lồng** (Vàng Nắng / Hồng Anh Đào / Xanh Cực Quang) + **1 trong 3 Điều Ước**: *Ước Mùa Màng* (`+25%` sản lượng thu hoạch), *Ước Tài Lộc* (`+20%` giá bán), *Ước Kho Báu* (`+25%` thưởng Khinh Khí Cầu Trinh Sát & mỏ quặng).
+  - Hiệu ứng hàng chục đèn trời pixel bay vút lên giữa bầu trời sao & kích hoạt **Buff Chúc Phúc kéo dài 3 ngày** (hiển thị trên HUD).
+- **Lưu trữ & Kiểm thử:**
+  - Lưu `lantern_wish_id`, `lantern_wish_expire_day` trong `SaveManager` JSON v1 + unit test `tests/test_p22_night_market_lanterns.gd`.

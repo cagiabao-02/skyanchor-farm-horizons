@@ -347,6 +347,9 @@ static func build_snapshot_from_managers(
 			"scout_missions": (island_mgr.scout_missions as Dictionary).duplicate(true) if island_mgr.get("scout_missions") is Dictionary else {},
 			"grafted_satellites": (island_mgr.grafted_satellites as Array).duplicate(true) if island_mgr.get("grafted_satellites") is Array else [],
 			"hot_spring_used_day": int(island_mgr.get("hot_spring_used_day")) if island_mgr.get("hot_spring_used_day") != null else 0,
+			"lantern_wish_id": String(island_mgr.get("lantern_wish_id")) if island_mgr.get("lantern_wish_id") != null else "",
+			"lantern_wish_color": String(island_mgr.get("lantern_wish_color")) if island_mgr.get("lantern_wish_color") != null else "gold",
+			"lantern_wish_expire_day": int(island_mgr.get("lantern_wish_expire_day")) if island_mgr.get("lantern_wish_expire_day") != null else 0,
 			"quest_state": _export_quest_state(island_mgr),
 		},
 		"inventory": {
@@ -591,6 +594,15 @@ static func apply_snapshot_to_managers(
 		island_mgr.set("hot_spring_used_day", maxi(0, int(world_d.get("hot_spring_used_day", 0))))
 	if island_mgr.has_signal("satellites_changed"):
 		island_mgr.satellites_changed.emit()
+
+	if island_mgr.get("lantern_wish_id") != null:
+		island_mgr.set("lantern_wish_id", StringName(String(world_d.get("lantern_wish_id", ""))))
+	if island_mgr.get("lantern_wish_color") != null:
+		island_mgr.set("lantern_wish_color", String(world_d.get("lantern_wish_color", "gold")))
+	if island_mgr.get("lantern_wish_expire_day") != null:
+		island_mgr.set("lantern_wish_expire_day", maxi(0, int(world_d.get("lantern_wish_expire_day", 0))))
+	if island_mgr.has_signal("night_market_changed"):
+		island_mgr.night_market_changed.emit()
 
 	# 3. Restore InventoryManager
 	inv_mgr.coins = maxi(0, int(inv_d.get("coins", 100)))

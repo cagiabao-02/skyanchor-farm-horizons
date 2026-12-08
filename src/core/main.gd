@@ -82,6 +82,8 @@ var _cavern_elevator_ui: CavernElevatorUI = null
 var _visitor_ui: VisitorUI = null
 var _scout_fleet_ui: ScoutFleetUI = null
 var _satellite_graft_ui: SatelliteGraftUI = null
+var _night_market_ui: NightMarketUI = null
+var _sky_lantern_overlay: SkyLanternOverlay = null
 var _startup_splash: StartupSplashOverlay = null
 var _new_game_intro: NewGameIntroOverlay = null
 var _synergy_hud_panel: PanelContainer = null
@@ -213,6 +215,17 @@ func _ready() -> void:
 	_satellite_graft_ui.name = "SatelliteGraftUI"
 	_satellite_graft_ui.feedback_emitted.connect(_on_feedback_emitted)
 	$UI.add_child(_satellite_graft_ui)
+	_sky_lantern_overlay = SkyLanternOverlay.new()
+	_sky_lantern_overlay.name = "SkyLanternOverlay"
+	$UI.add_child(_sky_lantern_overlay)
+	_night_market_ui = NightMarketUI.new()
+	_night_market_ui.name = "NightMarketUI"
+	_night_market_ui.feedback_emitted.connect(_on_feedback_emitted)
+	_night_market_ui.lantern_released.connect(func(color_key: String) -> void:
+		if _sky_lantern_overlay != null:
+			_sky_lantern_overlay.play_release(color_key)
+	)
+	$UI.add_child(_night_market_ui)
 	_new_game_intro = NewGameIntroOverlay.new()
 	_new_game_intro.name = "NewGameIntroOverlay"
 	_new_game_intro.intro_finished.connect(_on_new_game_intro_finished)
@@ -348,6 +361,10 @@ func _load_island_instance(instance_id: String, restore_saved_pos: bool = false,
 		home.satellite_graft_requested.connect(func() -> void:
 			if _satellite_graft_ui != null:
 				_satellite_graft_ui.open_menu()
+		)
+		home.night_market_requested.connect(func() -> void:
+			if _night_market_ui != null:
+				_night_market_ui.open_menu(0)
 		)
 		_current_island_node = home
 		GameManager.current_island_id = IslandManager.HOME_INSTANCE_ID
@@ -714,6 +731,8 @@ func _on_day_limit_reached(_ended_day: int) -> void:
 		_scout_fleet_ui.close_menu()
 	if _satellite_graft_ui != null and _satellite_graft_ui.visible:
 		_satellite_graft_ui.close_menu()
+	if _night_market_ui != null and _night_market_ui.visible:
+		_night_market_ui.close_menu()
 	if _fishing_ui.visible:
 		_fishing_ui.cancel_fishing()
 
@@ -968,6 +987,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_scout_fleet_ui.close_menu()
 	if _satellite_graft_ui != null and _satellite_graft_ui.visible:
 		_satellite_graft_ui.close_menu()
+	if _night_market_ui != null and _night_market_ui.visible:
+		_night_market_ui.close_menu()
 	if _fishing_ui.visible:
 		_fishing_ui.cancel_fishing()
 		get_viewport().set_input_as_handled()

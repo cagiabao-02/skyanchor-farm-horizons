@@ -199,6 +199,9 @@ func try_harvest(cell: Vector2i) -> Dictionary:
 	var is_favored: bool = (crop_data.favored_season >= 0 and crop_data.favored_season == int(TimeManager.get_season())) or is_sat_favored
 	if is_favored:
 		yield_count += 1
+	if IslandManager != null and IslandManager.get_lantern_harvest_bonus_chance() > 0.0:
+		if randf() < IslandManager.get_lantern_harvest_bonus_chance():
+			yield_count += 1
 	if not InventoryManager.can_add_item(crop_data.harvest_item_id, yield_count):
 		InventoryManager.inventory_full.emit(crop_data.harvest_item_id)
 		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước khi thu hoạch." }

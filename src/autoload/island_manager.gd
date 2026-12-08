@@ -152,6 +152,39 @@ signal friendship_changed(npc_id: StringName, hearts: int)
 signal tool_enchantments_changed()
 signal scout_fleet_changed()
 signal satellites_changed()
+signal night_market_changed()
+
+const NIGHT_MARKET_OPEN_HOUR: int = 19
+const LANTERN_RELEASE_COST: int = 80
+const LANTERN_WISH_DURATION_DAYS: int = 3
+
+const NIGHT_MARKET_OFFERS: Array[Dictionary] = [
+	{ "item_id": &"rare_satellite_map_shard", "price": 280, "desc": "Mảnh bản đồ bầu trời dùng kéo & neo Đảo Vệ Tinh." },
+	{ "item_id": &"rare_light_silk", "price": 220, "desc": "Tơ dệt từ ánh sáng mây dùng khảm bùa & chế tạo đồ hiếm." },
+	{ "item_id": &"rare_stardust", "price": 180, "desc": "Bụi sao lấp lánh rơi từ trận mưa sao băng tầng cao." },
+	{ "item_id": &"seed_starfruit", "price": 140, "desc": "Hạt giống Khế Sao quý giá mang lại lợi nhuận cao." },
+]
+
+const LANTERN_WISH_SPECS: Dictionary = {
+	&"harvest": {
+		"name": "Ước Mùa Màng",
+		"desc": "+25% cơ hội nhận thêm +1 nông sản khi thu hoạch trong 3 ngày.",
+	},
+	&"fortune": {
+		"name": "Ước Tài Lộc",
+		"desc": "+20% giá bán mọi vật phẩm tại Cửa Hàng trong 3 ngày.",
+	},
+	&"treasure": {
+		"name": "Ước Kho Báu",
+		"desc": "+25% cơ hội Nhận Thưởng Lớn cho Hạm Đội Trinh Sát trong 3 ngày.",
+	},
+}
+
+const LANTERN_COLOR_SPECS: Dictionary = {
+	"gold": { "name": "Vàng Nắng", "tint": Color(1.0, 0.88, 0.45, 1.0) },
+	"sakura": { "name": "Hồng Anh Đào", "tint": Color(1.0, 0.72, 0.82, 1.0) },
+	"aurora": { "name": "Xanh Cực Quang", "tint": Color(0.62, 0.96, 0.88, 1.0) },
+}
 
 const SATELLITE_SPECS: Dictionary = {
 	&"hot_spring": {
@@ -442,6 +475,9 @@ var scout_balloons_unlocked: int = 0
 var scout_missions: Dictionary = {} # String(slot_idx) -> Dictionary mission state
 var grafted_satellites: Array[String] = [] # "hot_spring", "permafrost", "sakura_glade"
 var hot_spring_used_day: int = 0
+var lantern_wish_id: StringName = &""
+var lantern_wish_color: String = "gold"
+var lantern_wish_expire_day: int = 0
 
 var _island_registry: Dictionary = {} # island_id (StringName) -> IslandData
 var _helper_bg_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -628,6 +664,9 @@ func reset_world(new_world_seed: int = 20261129) -> void:
 	scout_missions.clear()
 	grafted_satellites.clear()
 	hot_spring_used_day = 0
+	lantern_wish_id = &""
+	lantern_wish_color = "gold"
+	lantern_wish_expire_day = 0
 	_reset_helper_bg_timers()
 	_ensure_home_instance()
 	ensure_merchant_stock_for_day(1)
@@ -2433,7 +2472,7 @@ func claim_scout_mission(slot_index: int, cur_day: int = -1, cur_minute: int = -
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(m.get("seed", 12345))
 
-	var jackpot_chance: float = SCOUT_BASE_JACKPOT_CHANCE + (SCOUT_CREATURE_JACKPOT_BONUS if has_comp else 0.0)
+	var jackpot_chance: float = SCOUT_BASE_JACKPOT_CHANCE + (SCOUT_CREATURE_JACKPOT_BONUS if has_comp else 0.0) + get_lantern_scout_jackpot_bonus(cur_day)
 	var is_jackpot: bool = rng.randf() < jackpot_chance
 
 	var reward_coins: int = 0
@@ -2565,3 +2604,94 @@ func use_hot_spring(cur_day: int = -1) -> Dictionary:
 		"ok": true,
 		"message": "Thư giãn tại Suối Nước Nóng Mây! Hồi đầy 100% Năng Lượng & 100% HP!",
 	}
+
+
+# --- P22: Floating Night Market & Sky Lanterns (Chợ Đêm Đèn Lồng & Thả Đèn Trời) ---
+
+func is_night_market_open(cur_day: int = -1, cur_hour: int = -1) -> bool:
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	var h: int = cur_hour if cur_hour >= 0 else TimeManager.get_hour()
+	var is_night_window: bool = (h >= NIGHT_MARKET_OPEN_HOUR) or (h == 0)
+	if not is_night_window:
+		return false
+	var day_in_season: int = ((d - 1) % 7) + 1
+	var is_festival_night: bool = (day_in_season == 5 or day_in_season == 7)
+	var is_aurora_alt: bool = skyheart_unlocked and altitude_layer == AltitudeLayer.AURORA
+	return is_festival_night or is_aurora_alt
+
+
+func buy_night_market_item(item_id: StringName) -> Dictionary:
+	var offer: Dictionary = {}
+	for entry in NIGHT_MARKET_OFFERS:
+		if StringName(entry["item_id"]) == item_id:
+			offer = entry
+			break
+	if offer.is_empty():
+		return { "ok": false, "message": "Chợ Đêm không bán món hàng này." }
+	var price: int = int(offer.get("price", 0))
+	if InventoryManager.coins < price:
+		return { "ok": false, "message": "Không đủ %d Xu!" % price }
+	if not InventoryManager.can_add_item(item_id, 1):
+		InventoryManager.inventory_full.emit(item_id)
+		return { "ok": false, "message": "Túi đồ đã đầy! Hãy cất bớt đồ trước." }
+	InventoryManager.add_coins(-price)
+	InventoryManager.add_item(item_id, 1)
+	var d: ItemData = InventoryManager.get_item_data(item_id)
+	var nm: String = d.display_name if d != null else String(item_id)
+	return {
+		"ok": true,
+		"item_id": item_id,
+		"message": "Đã mua %s tại Chợ Đêm (-%d Xu)!" % [nm, price],
+	}
+
+
+func release_sky_lantern(wish_id: StringName, color_key: String = "gold", cur_day: int = -1) -> Dictionary:
+	if not LANTERN_WISH_SPECS.has(wish_id):
+		return { "ok": false, "message": "Điều ước không hợp lệ." }
+	var safe_color: String = color_key if LANTERN_COLOR_SPECS.has(color_key) else "gold"
+	if InventoryManager.coins < LANTERN_RELEASE_COST:
+		return { "ok": false, "message": "Cần %d Xu để mua Đèn Trời & gửi điều ước." % LANTERN_RELEASE_COST }
+	InventoryManager.add_coins(-LANTERN_RELEASE_COST)
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	lantern_wish_id = wish_id
+	lantern_wish_color = safe_color
+	lantern_wish_expire_day = d + LANTERN_WISH_DURATION_DAYS - 1
+	night_market_changed.emit()
+	var wspec: Dictionary = LANTERN_WISH_SPECS[wish_id] as Dictionary
+	var wname: String = String(wspec.get("name", String(wish_id)))
+	_log_notification(d, TimeManager.get_hour(), "lantern", "Đã thả Đèn Trời (%s) — hiệu lực đến hết Ngày %d!" % [wname, lantern_wish_expire_day])
+	return {
+		"ok": true,
+		"wish_id": wish_id,
+		"color_key": safe_color,
+		"expire_day": lantern_wish_expire_day,
+		"message": "★ Đã thả Đèn Trời! Nhận %s kéo dài 3 ngày (đến hết Ngày %d)!" % [wname, lantern_wish_expire_day],
+	}
+
+
+func get_active_lantern_wish(cur_day: int = -1) -> StringName:
+	if lantern_wish_id == &"":
+		return &""
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	if d > lantern_wish_expire_day:
+		return &""
+	return lantern_wish_id
+
+
+func get_lantern_wish_days_left(cur_day: int = -1) -> int:
+	if get_active_lantern_wish(cur_day) == &"":
+		return 0
+	var d: int = cur_day if cur_day > 0 else TimeManager.day
+	return maxi(0, lantern_wish_expire_day - d + 1)
+
+
+func get_lantern_harvest_bonus_chance(cur_day: int = -1) -> float:
+	return 0.25 if get_active_lantern_wish(cur_day) == &"harvest" else 0.0
+
+
+func get_lantern_sell_price_multiplier(cur_day: int = -1) -> float:
+	return 1.20 if get_active_lantern_wish(cur_day) == &"fortune" else 1.0
+
+
+func get_lantern_scout_jackpot_bonus(cur_day: int = -1) -> float:
+	return 0.25 if get_active_lantern_wish(cur_day) == &"treasure" else 0.0

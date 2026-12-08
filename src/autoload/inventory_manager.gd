@@ -775,6 +775,11 @@ func sell_from_bag(slot_index: int, count: int = 1) -> Dictionary:
 	if not consume_from_slot(slot_index, qty):
 		return { "ok": false, "earned": 0, "sold": 0, "message": "Không thể trừ vật phẩm." }
 	var earned: int = qty * data.sell_price
+	var im_sell: Node = get_node_or_null("/root/IslandManager") if is_inside_tree() else null
+	if im_sell != null and im_sell.has_method("get_lantern_sell_price_multiplier"):
+		var sell_mult: float = float(im_sell.call("get_lantern_sell_price_multiplier"))
+		if sell_mult > 1.001:
+			earned = int(round(float(earned) * sell_mult))
 	add_coins(earned)
 	return {
 		"ok": true,

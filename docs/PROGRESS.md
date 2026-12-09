@@ -28,7 +28,14 @@
 | **P16** | Độc bản: Hệ Sinh Thái Sinh Vật Mây Hoang Dã (`Sky-Creature Companions`) | 🟢 Done | 1/1 | Hoàn thành Chuông Gió Mây, 3 Sinh vật Mây (Sứa Mây, Cừu Sấm, Rùa Đảo Mini), Tơ Ánh Sáng, Đèn Lồng Tơ Sáng, Bách khoa Sinh vật & `test_p16_sky_creatures.gd` |
 | **P17** | Post-v2.0: Nội Thất Nhà Trên Mây & Tủ Đồ (`Sky Cottage & Wardrobe`) | 🟢 Done | 1/1 | Hoàn thành `CottageInterior`, Bếp nấu (+2 món đặc sản), `WardrobeUI` 4 trang phục/mũ, 5 món nội thất & `test_p17_sky_cottage.gd` |
 | **P18** | Post-v2.0: Hầm Mỏ Khí Quyển 10 Tầng (`Cloud Cavern Expedition`) | 🟢 Done | 1/1 | Hoàn thành `CloudCavern` 10 tầng theo seed, `CavernElevatorUI` Tầng 1/5/10, Tinh Thể Sấm & Ngọc Thiên Thanh, Rương mốc & `test_p18_cloud_cavern.gd` |
-| **P19** | Post-v2.0: Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`) | ⚪ Planned | 0/1 | 2 NPC du khách (Lumi Họa Sĩ & Bram Thợ Rèn), Khảm Bùa Công Cụ & Độ Thân Thiết 0–5 Tim |
+| **P19** | Post-v2.0: Bến Cảng Mây & Du Khách Bầu Trời (`Sky Port & Visitors`) | 🟢 Done | 1/1 | 2 NPC du khách (Lumi Họa Sĩ & Bram Thợ Rèn), Khảm Bùa Công Cụ & Độ Thân Thiết 0–5 Tim (`test_p19_sky_visitors.gd`) |
+| **P20** | Post-v2.3: Hạm Đội Khinh Khí Cầu Trinh Sát (`Scout Balloon Fleet`) | 🟢 Done | 1/1 | 1–3 KKC trinh sát, 3 hải trình, đồng hành Sinh vật Mây `+25%` jackpot, `ScoutFleetUI` & `test_p20_scout_fleet.gd` |
+| **P21** | Post-v2.3: Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`) | 🟢 Done | 1/1 | Tời Neo Vệ Tinh `(16,1)` + 3 đảo vệ tinh (Suối Nước Nóng, Vườn Băng, Đài Anh Đào), `SatelliteGraftUI` & `test_p21_satellite_grafting.gd` |
+| **P22** | Post-v2.3: Chợ Đêm Trên Mây & Thả Đèn Trời (`Night Market & Lanterns`) | 🟢 Done | 1/1 | Tàu bay Chợ Đêm `(24,13)`, 4 món đêm hiếm, Nghi thức Thả Đèn Trời + Buff 3 ngày & `test_p22_night_market_lanterns.gd` |
+| **P23** | Post-v2.6: Xuất / Nhập File Save `.json` cho Web & Mobile | ⚪ Planned | 0/1 | Export/Import `.json` trên Web (`JavaScriptBridge`) & Desktop/Mobile, validate schema + backup `.bak` |
+| **P24** | Post-v2.6: Hệ Thống Song Ngữ Việt / Anh (`VI / EN`) | ⚪ Planned | 0/1 | `LocaleManager` dịch toàn bộ UI & nội dung cốt lõi, công tắc đổi ngôn ngữ tại TitleScreen & Cài đặt |
+| **P25** | Post-v2.6: Tự Động Hóa Deploy Web (`GitHub Pages` & `itch.io`) | ⚪ Planned | 0/1 | `.github/workflows/deploy-web.yml` auto-deploy GitHub Pages + tùy chọn `butler` đẩy itch.io |
+| **P26** | Post-v2.6: Đánh Bóng 15 Phút Đầu & Game Feel (`FTUE & Juice`) | ⚪ Planned | 0/1 | Tinh chỉnh FTUE Ngày 1–7, bổ sung SFX/micro-VFX cho P14–P22 & cân bằng từ feedback bản Web |
 
 ---
 
@@ -107,8 +114,14 @@
 
 ### Lộ trình Độc bản Post-v2.3 (`P20 → P22`)
 - [x] **P20 (`v2.4.0`)** **Hạm Đội Khinh Khí Cầu Trinh Sát (`Scout Balloon Fleet`)** (1–3 Khinh Khí Cầu mini tại Bến Trinh Sát `(23,4)`, 3 hải trình *Săn Kho Báu Mây / Khai Thác Quặng Sâu / Giao Thương Thành Phố Mây*, đồng hành Sinh Vật Mây `+25%` thưởng lớn, *Mảnh Bản Đồ Vệ Tinh*, `ScoutFleetUI`, lưu Save JSON v1 & `test_p20_scout_fleet.gd`)
-- [x] **P21 (`v2.5.0`)** **Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`)** (Tời Neo Vệ Tinh `(10,2)` + 3 mảnh đảo vệ tinh nổi rìa Bắc *Suối Nước Nóng Mây*, *Vườn Băng Vĩnh Cửu*, *Đài Hoa Anh Đào*, `SatelliteGraftUI`, lưu Save JSON v1 & `test_p21_satellite_grafting.gd`)
+- [x] **P21 (`v2.5.0`)** **Ghép Mảnh Đảo Vệ Tinh (`Satellite Island Grafting`)** (Tời Neo Vệ Tinh `(16,1)` + 3 mảnh đảo vệ tinh nổi rìa Bắc *Suối Nước Nóng Mây*, *Vườn Băng Vĩnh Cửu*, *Đài Hoa Anh Đào*, `SatelliteGraftUI`, lưu Save JSON v1 & `test_p21_satellite_grafting.gd`)
 - [x] **P22 (`v2.6.0`)** **Đoàn Tàu Bay Chợ Đêm & Lễ Hội Thả Đèn Trời (`Floating Night Market & Sky Lanterns`)** (Tàu bay chợ đêm đèn lồng & Cổng Đèn `(24,13)` mở 19:00–00:30 Ngày 5 & 7 hoặc mỗi đêm Tầng Cực Quang, 4 món hiếm ban đêm, Nghi thức Thả Đèn Trời `SkyLanternOverlay` chọn màu + điều ước nhận Buff Chúc Phúc 3 ngày, `NightMarketUI`, lưu Save JSON v1 & `test_p22_night_market_lanterns.gd`)
+
+### Lộ trình Đánh Bóng & Ra Mắt Web/Quốc Tế Post-v2.6 (`P23 → P26`)
+- [ ] **P23 (`v2.7.0`)** **Xuất / Nhập File Save `.json` cho Web & Mobile (`Portable Save Export/Import`)** (Export/Import trên `TitleScreen` & Tab Cài đặt, `JavaScriptBridge` cho Web, validate schema + xoay `.bak` & `test_p23_portable_save.gd`)
+- [ ] **P24 (`v2.8.0`)** **Hệ Thống Song Ngữ Việt / Anh (`Bilingual Localization VI/EN`)** (`LocaleManager`, bảng dịch UI & vật phẩm/đảo/nhiệm vụ cốt lõi, công tắc `VI / EN` tại `TitleScreen` & Cài đặt, lưu `settings.cfg` & `test_p24_localization.gd`)
+- [ ] **P25 (`v2.9.0`)** **Tự Động Hóa Deploy Web (`GitHub Pages` & `itch.io butler`)** (`.github/workflows/deploy-web.yml` tự động export HTML5 lên GitHub Pages + tùy chọn đẩy itch.io qua `butler`, tinh chỉnh giao diện tải trang Web)
+- [ ] **P26 (`v2.10.0`)** **Đánh Bóng 15 Phút Đầu & Game Feel (`FTUE & Juice Polish`)** (Cải thiện gợi ý Ngày 1–7, SFX/micro-VFX cho các mốc P14–P22, cân bằng kinh tế theo phản hồi Web/itch.io & `test_p26_polish_balance.gd`)
 
 ---
 
@@ -130,6 +143,7 @@
 | 2026-12-04 | Bổ sung **Mốc P13 (`v1.7.0`) — Hỗ trợ Di động (Android & iOS)** vào `PLAN.md` & `PROGRESS.md` | Tận dụng renderer `GL Compatibility` sẵn có để hỗ trợ điều khiển cảm ứng, Safe Area, auto-save khi vào nền và xuất bản tự động Android `.apk`/`.aab` + iOS Xcode project qua `release.yml`. |
 | 2026-12-05 | Chốt lộ trình độc bản **`P14 → P16`** (`Lõi Khinh Đảo 3 Tầng Mây`, `Cộng Hưởng Quần Đảo Neo`, `Sinh Vật Mây Hoang Dã`) | Tạo bản sắc gameplay độc nhất vô nhị cho game đảo bay, khác biệt rõ rệt với công thức Stardew Valley truyền thống; ưu tiên hiệu ứng chuyển động nâng/hạ đảo chân thực ở P14. |
 | 2026-12-06 | Chốt lộ trình Post-v2.0 **`P17 → P19`** (`Sky Cottage & Wardrobe`, `Cloud Cavern 10 Tầng`, `Sky Port & Visitors`) | Liên kết chặt 3 vòng lặp: thám hiểm hầm mỏ (`P18`) → rèn bùa & kết thân NPC du khách (`P19`) → trang trí & trưng bày trong Ngôi Nhà (`P17`). |
+| 2026-12-09 | Chốt lộ trình Post-v2.6 theo **Hướng 1 — Đánh Bóng & Ra Mắt Web/Quốc Tế (`P23 → P26`)** | Sau khi game đạt độ hoàn thiện gameplay cao (`v2.6.0`) và lên Web/itch.io, ưu tiên Xuất/Nhập Save (`.json`), Song ngữ `VI/EN`, Tự động Deploy Web và đánh bóng FTUE/Game Feel để tiếp cận và giữ chân người chơi toàn cầu. |
 
 ---
 
@@ -141,4 +155,4 @@
 
 ## Vấn đề tồn đọng / Blockers
 
-- Không có blocker — toàn bộ **`Pre-P0 → P22`** (`39/39` test suites = `1079/1079` pass) đã hoàn thiện trọn vẹn! Sẵn sàng playtest, merge vào `main`, cập nhật `README.md` và phát hành **`v2.6.0`**.
+- Không có blocker — toàn bộ **`Pre-P0 → P22`** (`39/39` test suites = `1079/1079` pass) đã phát hành ổn định ở **`v2.6.0`**. Chuẩn bị triển khai lát cắt tiếp theo **`P23` (Xuất/Nhập Save `.json`)**.

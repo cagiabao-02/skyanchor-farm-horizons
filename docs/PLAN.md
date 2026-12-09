@@ -367,3 +367,40 @@ Chỉ triển khai sau khi **P7** đã có bản chơi Beta ổn định và ph�
   - Hiệu ứng hàng chục đèn trời pixel bay vút lên giữa bầu trời sao & kích hoạt **Buff Chúc Phúc kéo dài 3 ngày** (hiển thị trên HUD).
 - **Lưu trữ & Kiểm thử:**
   - Lưu `lantern_wish_id`, `lantern_wish_expire_day` trong `SaveManager` JSON v1 + unit test `tests/test_p22_night_market_lanterns.gd`.
+
+---
+
+## Lộ Trình Đánh Bóng & Ra Mắt Web/Quốc Tế Post-v2.6 (`P23 → P26`, `v2.7.0 → v2.10.0`)
+
+> **Tầm nhìn:** Tối ưu hóa trải nghiệm phát hành thực tế trên Web (`itch.io` / GitHub Pages) và đa nền tảng để kéo & giữ chân người chơi toàn cầu — bảo vệ dữ liệu lưu trữ trên trình duyệt (`P23`), mở rộng sang song ngữ Việt/Anh (`P24`), tự động hóa pipeline deploy web (`P25`), và đánh bóng trải nghiệm 15 phút đầu cùng cảm giác chơi (`P26`).
+
+### Mốc P23 (`v2.7.0`) — Xuất / Nhập File Save Di Động (`.json`) cho Web & Mobile (`Portable Save Export/Import`)
+- **Bảo vệ dữ liệu người chơi Web/Mobile:**
+  - Bổ sung nút **Xuất Save (`.json`)** và **Nhập Save (`.json`)** trực tiếp trên từng Save Slot ở `TitleScreen` và trong Tab Cài đặt (`GameMenuUI`).
+  - Trên **Web HTML5**: dùng `JavaScriptBridge` kích hoạt tải file `.json` về máy (`Blob` download) và mở hộp thoại chọn file trình duyệt (`<input type="file">`) để khôi phục.
+  - Trên **Desktop / Mobile**: dùng `FileDialog` (hoặc lưu vào thư mục người dùng) với tên file chuẩn hóa (`skyanchor_slot1_dayXX.json`).
+- **An toàn & Kiểm thử:**
+  - Luôn kiểm tra cấu trúc JSON hợp lệ (`SaveManager.validate_save_dict`) trước khi ghi đè; tự động xoay bản sao lưu `.bak` trước khi nạp đè slot.
+  - Unit test `tests/test_p23_portable_save.gd` (export/import round-trip, từ chối JSON hỏng/sai phiên bản, giữ nguyên dữ liệu cũ khi import lỗi).
+
+### Mốc P24 (`v2.8.0`) — Hệ Thống Song Ngữ Việt / Anh (`Bilingual Localization VI/EN`)
+- **Chuyển đổi ngôn ngữ mượt mà:**
+  - Xây dựng `LocaleManager` (hoặc `TranslationServer` nhẹ) kèm bảng dịch đầy đủ `VI / EN` cho toàn bộ giao diện người chơi (`TitleScreen`, `HUD`, `GameMenuUI`, `WorldMapUI`, `ShopUI`, `CraftUI`, `NightMarketUI`, `ScoutFleetUI`, `SatelliteGraftUI`, `SkyheartUI`, `VisitorUI`, `NewGameIntroOverlay`, thông báo Toast, tên vật phẩm/đảo/nhiệm vụ cốt lõi).
+  - Thêm công tắc đổi ngôn ngữ **`Tiếng Việt / English`** ngay tại `TitleScreen` và Tab Cài đặt; lưu tùy chọn vào `user://settings.cfg` và tự nhận diện ngôn ngữ hệ thống/trình duyệt lần đầu mở game.
+- **Kiểm thử:**
+  - Unit test `tests/test_p24_localization.gd` (đảm bảo mọi khóa dịch đều có đủ cả `vi` và `en`, chuyển đổi runtime không mất khóa, persist cài đặt).
+
+### Mốc P25 (`v2.9.0`) — Tự Động Hóa Deploy Web (`GitHub Pages` & `itch.io butler`)
+- **CI/CD Web không cần upload tay:**
+  - Bổ sung workflow `.github/workflows/deploy-web.yml` tự động chạy headless export preset `"Web"` và deploy thẳng lên **GitHub Pages** mỗi khi merge vào `main` hoặc phát hành tag `v*.*.*`.
+  - Tích hợp bước tùy chọn đẩy tự động bản HTML5 lên **itch.io** qua `butler` (kích hoạt khi repo có `BUTLER_API_KEY` trong GitHub Secrets).
+- **Tối ưu trải nghiệm tải trang HTML5:**
+  - Tùy biến thanh loading / icon / màu nền khởi động của bản Web đồng bộ thẩm mỹ Sprout Lands, cập nhật hướng dẫn vận hành trong `README.md` & `docs/GIT_WORKFLOW.md`.
+
+### Mốc P26 (`v2.10.0`) — Đánh Bóng 15 Phút Đầu & Game Feel (`FTUE & Juice Polish`)
+- **Trải nghiệm người mới (Ngày 1–7):**
+  - Tinh chỉnh gợi ý khởi đầu, bảng hướng dẫn nhanh các tính năng mở rộng (`P14–P22`) để người chơi mới dễ nắm bắt mà không bị ngợp.
+  - Điều chỉnh cân bằng kinh tế & nhịp độ đầu game dựa trên phản hồi thực tế từ bản chơi thử Web/itch.io.
+- **Cảm giác chơi (`Juice` & Âm thanh):**
+  - Bổ sung SFX & micro-VFX cho các điểm nhấn mới: thả đèn trời, mở rương tầng sâu, cất cánh hạm đội trinh sát, ngâm suối nước nóng, ghép đảo vệ tinh, số nổi `+Xu` / `+Năng lượng` mượt mà.
+  - Unit test `tests/test_p26_polish_balance.gd` kiểm chứng các mốc cân bằng & trạng thái hướng dẫn.
